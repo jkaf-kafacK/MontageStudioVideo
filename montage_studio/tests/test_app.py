@@ -311,6 +311,22 @@ def test_bouton_theme_a_cote_des_langues():
     assert ".dark #entete .theme-btn .ic-soleil" in app.CSS
 
 
+def test_bouton_editeur_selon_la_licence(monkeypatch):
+    """Bouton « Éditeur » : ouvert avec MSV Pro et sa licence, sinon cadenas et lien vers la page Pro."""
+    import app
+    from core import licence
+    monkeypatch.setattr(licence, "allowed", lambda feature: False)
+    monkeypatch.delenv("MSV_EDITION", raising=False)
+    monkeypatch.setattr("core.edition.EDITION_FILE", Path("inexistant_EDITION"))
+    ferme = app.editor_link("fr")
+    assert 'class="editeur-lien verrouille"' in ferme and 'href="/pro?lang=fr"' in ferme and "🔒" in ferme
+    assert "MSV Pro" in ferme                                            # l'infobulle dit pourquoi
+    monkeypatch.setattr(licence, "allowed", lambda feature: True)
+    ouvert = app.editor_link("fr")
+    assert 'class="editeur-lien"' in ouvert and 'href="/editeur"' in ouvert and "🎬" in ouvert
+    assert "/api/editeur/acces" in app.PAGE_JS                           # remis à jour à chaque chargement
+
+
 def test_decouper_en_scenes_grille_et_menu():
     """Grille des scènes : menu du clic droit complet ; les actions envoyées par la page modifient la liste."""
     import gradio as gr

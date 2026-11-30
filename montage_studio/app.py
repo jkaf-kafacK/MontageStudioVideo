@@ -36,6 +36,8 @@ from PIL import Image, ImageDraw
 
 from core import pro as pro_page  # noqa: E402  (page /pro : passage à l'édition pro)
 from core import miniature as miniature_page  # noqa: E402  (page /miniature : miniatures Pro)
+from core import miniature_studio  # noqa: E402  (page /miniature/studio : éditeur de miniatures)
+from core import i18n_editeurs  # noqa: E402  (langue des éditeurs du navigateur)
 from core import autoshorts, licence  # noqa: E402  (Long → Shorts automatique, extras Pro)
 from core import (audiostudio, barapi, batch, beats, denoise, djdeck, editor, effects, errors, ff, keyframes, keying,
                   layers, luts, paths, ranking, rhythm, scenecut, scenes, screenrec, separation, sfx, share, splitscreen,
@@ -1963,6 +1965,25 @@ LOGO_SVG = (ASSETS / "logo_icon.svg").read_text(encoding="utf-8") if (ASSETS / "
 CSS = """
 .gradio-container {max-width: 1480px !important; margin: 0 auto !important;}
 
+/* ---- attente : la petite miniature animée de MSV (editeur/attente.css) à la place du logo de Gradio, pendant
+   chaque traitement ; les barres de progression et les textes de Gradio restent. */
+div:has(> svg[viewBox="-1200 -1200 3000 3000"]) > svg {display: none !important;}
+div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .progress-level::before {content: "";
+  display: block; width: 92px; aspect-ratio: 16 / 9;
+  margin: 6px auto; border-radius: 8px; border: 2px solid var(--color-accent, #f97316);
+  background: radial-gradient(circle, #f1f1f1 0 46%, transparent 50%) right 8% top 22% / 22% 39% no-repeat,
+    linear-gradient(#f97316, #f97316) 9px 20% / 52% 13% no-repeat,
+    linear-gradient(#FFD60A, #FFD60A) 9px 47% / 40% 13% no-repeat,
+    linear-gradient(#E53935, #E53935) 9px 74% / 26% 13% no-repeat,
+    linear-gradient(110deg, #20242d 30%, #343a48 45%, #20242d 60%) 0 0 / 250% 100%;
+  animation: msv-attente 1.3s ease-in-out infinite;}
+@keyframes msv-attente {50% {background-size: 18% 32%, 18% 13%, 14% 13%, 9% 13%, 250% 100%;
+  background-position: right 8% top 22%, 9px 20%, 9px 47%, 9px 74%, -150% 0;}}
+.gradio-container .progress-level::before {width: 64px; margin-bottom: 8px;}      /* au-dessus de la barre de progression */
+@media (prefers-reduced-motion: reduce) {
+  div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .progress-level::before {animation: none;}
+}
+
 /* ---- en-tête */
 #entete {display: flex; align-items: center; gap: 16px; padding: 18px 22px; margin-bottom: 6px;
          border-radius: 18px; border: 1px solid var(--border-color-primary);
@@ -1987,6 +2008,8 @@ CSS = """
 #entete .editeur-lien {font-size: 0.8rem; font-weight: 700; padding: 5px 11px; border-radius: 9px; text-decoration: none;
                        color: #fff; background: linear-gradient(135deg, #C47A12, #A85F05);}
 #entete .editeur-lien:hover {filter: brightness(1.1);}
+#entete .editeur-lien.verrouille {color: #A85F05; background: #FFF4DF; border: 1.5px dashed #E7B566; padding: 4px 10px;}
+.dark #entete .editeur-lien.verrouille {color: #F5C67A; background: #2A2116; border-color: #7A5420;}
 #entete .pro-lien {font-size: 0.8rem; font-weight: 700; padding: 4px 11px; border-radius: 9px; text-decoration: none;
                    color: #A85F05; background: #FFF4DF; border: 1.5px solid #E7B566;}
 .dark #entete .pro-lien {color: #F5C67A; background: #2A2116; border-color: #7A5420;}
@@ -2642,7 +2665,20 @@ MODE_JS = """() => {
   const wait = (n = 0) => { if (document.getElementById('mode-btn')) apply(mode); else if (n < 60) setTimeout(() => wait(n + 1), 250); };
   wait();
 }"""
-PAGE_JS = f"() => {{ ({THEME_JS})(); ({MODE_JS})(); ({TAB_JS})(); {f'({FOND_JS})();' if FOND_JS else ''} }}"
+# Bouton « Éditeur » : réservé à MSV Pro avec licence ; remis à jour à chaque chargement (voir editor_link)
+EDITOR_JS = """() => {
+  const a = document.getElementById("editeur-lien");
+  if (!a) return;
+  fetch("/api/editeur/acces", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((st) => {
+    if (!st) return;
+    a.classList.toggle("verrouille", !st.ok);
+    a.textContent = st.ok ? a.dataset.tOpen : a.dataset.tLock;
+    a.href = st.ok ? "/editeur" : a.dataset.pro;
+    a.title = st.ok ? a.dataset.tipOpen : st.message;
+  }).catch(() => {});
+}"""
+PAGE_JS = (f"() => {{ ({THEME_JS})(); ({MODE_JS})(); ({TAB_JS})(); ({EDITOR_JS})(); "
+           f"{f'({FOND_JS})();' if FOND_JS else ''} }}")
 
 SYSTEM_FONT = ["Segoe UI Variable Text", "Segoe UI", "ui-sans-serif", "system-ui", "-apple-system", "Roboto",
                "Helvetica Neue", "Arial", "sans-serif"]
@@ -2699,6 +2735,26 @@ def pro_link(lang: str) -> str:
     return f'<a class="pro-lien" href="/pro?lang={lang}" title="{tip}">⭐ {_("Passer à Pro")}</a>'
 
 
+def editor_link(lang: str) -> str:
+    """Bouton « 🎬 Éditeur » ; sans MSV Pro ou sans licence active : « 🔒 Éditeur · Pro », vers la page Pro.
+    L'en-tête est construit au démarrage : EDITOR_JS remet le bouton à jour à chaque chargement de la page
+    (licence activée ou retirée entre-temps)."""
+    from core import licence
+    from core.errors import UserError
+    open_txt, lock_txt = "🎬 " + _("Éditeur"), "🔒 " + _("Éditeur") + " · Pro"
+    open_tip = _("Timeline, aperçu en temps réel, images clés à la souris")
+    pro = f"/pro?lang={lang}"
+    try:
+        licence.require("editeur")
+        locked, tip = False, open_tip
+    except UserError as e:
+        locked, tip = True, f"{e.problem} {e.fix}".strip()
+    return (f'<a class="editeur-lien{" verrouille" if locked else ""}" id="editeur-lien" '
+            f'href="{pro if locked else "/editeur"}" title="{html_escape(tip)}" data-pro="{pro}" '
+            f'data-t-open="{html_escape(open_txt)}" data-t-lock="{html_escape(lock_txt)}" '
+            f'data-tip-open="{html_escape(open_tip)}">{html_escape(lock_txt if locked else open_txt)}</a>')
+
+
 def entete(lang: str) -> str:
     langues = "".join('<a href="/langue/{0}" class="{1}" title="{2}">{3}</a>'.format(
         code, "actif" if code == lang else "", nom, code.upper()) for code, nom in LANGS.items())
@@ -2711,7 +2767,7 @@ def entete(lang: str) -> str:
   </div>
   <div class="droite">
     <div class="reglages-haut">
-      <a class="editeur-lien" href="/editeur" title="{_("Timeline, aperçu en temps réel, images clés à la souris")}">🎬 {_("Éditeur")}</a>
+      {editor_link(lang)}
       {pro_link(lang)}
       <nav class="langues" aria-label="{_("Langue de l'interface")}">{langues}</nav>
       <button type="button" id="theme-btn" class="theme-btn" aria-pressed="false"
@@ -6489,6 +6545,7 @@ def build_app():
     """Application web : /fr/, /en/, /it/, /es/ ; « / » ouvre la dernière langue choisie ou celle du navigateur."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(LocalOnly)
+    app.add_middleware(i18n_editeurs.LangueCookie)   # messages des /api/ dans la langue choisie
 
     @app.get("/")
     def racine(request: Request):
@@ -6517,6 +6574,8 @@ def build_app():
     app.include_router(editor.router())         # éditeur dans le navigateur : /editeur (timeline, aperçu temps réel)
     app.include_router(pro_page.router())       # /pro : présentation de l'édition pro, ouverture si installée
     app.include_router(miniature_page.router())  # /miniature : miniatures YouTube de tendance (extra Pro)
+    app.include_router(miniature_studio.router())  # /miniature/studio : éditeur libre façon Canva (extra Pro)
+    app.include_router(i18n_editeurs.router())  # /api/langue : langue des éditeurs (menu FR EN IT ES)
 
     if FOND_VIDEO:
         @app.get("/fond-video", include_in_schema=False)

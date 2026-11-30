@@ -4,7 +4,8 @@ Une clé ressemble à « MSV-PRO-<contenu>.<signature> » (base64 url). Le conte
 et jusqu'à quand (vide : licence permanente). Seul le vendeur, avec sa clé privée (outils/licence_vendeur.py), peut en
 créer ; l'application ne contient que la clé publique.
 
-Les extras de la version pro (FEATURES : export 4K, export en série, export vers Premiere Pro et DaVinci Resolve)
+Les extras de la version pro (FEATURES : éditeur vidéo, export 4K, export en série, export vers Premiere Pro et
+DaVinci Resolve, miniatures Pro, Shorts automatiques)
 demandent l'édition pro ET une licence active. Le reste de MSV fonctionne sans licence.
 
 Limite : MSV est écrit en Python, dont le code se lit et se modifie ; la clé décourage la copie sans l'empêcher
@@ -26,6 +27,7 @@ PRODUCT = "msv-pro"
 PUBLIC_KEY_HEX = "b38bf9149d61f629ed29bcc4c1532c4e2584a9c519cf8a350ee642aae22d4bef"
 LICENCE_FILE = paths.PRIVATE_DIR / "licence_pro.txt"
 FEATURES = {
+    "editeur": "L'éditeur vidéo (timeline, calques, effets, images clés)",
     "4k": "L'export en 4K",
     "serie": "L'export en série (plusieurs vidéos d'un coup)",
     "nle": "L'export vers Premiere Pro et DaVinci Resolve",

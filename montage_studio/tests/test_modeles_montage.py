@@ -22,6 +22,14 @@ from core.render import FORMATS, TRANSITIONS, render_project  # noqa: E402
 from core import layers  # noqa: E402
 
 
+
+@pytest.fixture(autouse=True)
+def editeur_autorise(monkeypatch):
+    """L'éditeur demande MSV Pro et une licence (testé dans test_export_pro) : ici, il est autorisé."""
+    from core import licence
+    allowed = licence.allowed
+    monkeypatch.setattr(licence, "allowed", lambda feature: feature == "editeur" or allowed(feature))
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     for name in ("MEDIA_DIR", "OUT_DIR", "PROJ_DIR"):

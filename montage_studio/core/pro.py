@@ -87,6 +87,8 @@ def start() -> dict:
 
 INCLUDED = [
     ("🛡", "Aucun composant GPL : pensée pour un usage professionnel et commercial."),
+    ("✂", "L'éditeur vidéo avec timeline : calques, effets, images clés, courbes de vitesse, suivi d'objet, "
+          "modèles de montage."),
     ("🎞", "Export en 4K."),
     ("🔁", "Plusieurs vidéos d'un coup : les mêmes réglages appliqués à toutes."),
     ("🎛", "Export vers Premiere Pro et DaVinci Resolve, pour finir le montage dans ces logiciels."),
@@ -94,8 +96,7 @@ INCLUDED = [
     ("⚡", "Vidéo encodée par la carte graphique (NVIDIA, Intel, AMD) ou par Windows."),
     ("🖥", "Application de bureau : l'éditeur dans sa propre fenêtre, sans navigateur."),
     ("🔑", "Clé de licence personnelle, vérifiée sans connexion Internet."),
-    ("🎬", "Les mêmes outils de montage : sous-titres animés, recadrage sur le visage, images clés, filtres LUT, "
-          "éditeur avec timeline."),
+    ("🎬", "Les outils de montage de l'édition libre : sous-titres animés, recadrage sur le visage, filtres LUT."),
 ]
 
 
@@ -109,7 +110,11 @@ def page_html(lang: str) -> str:
               "late": _("MSV Pro met du temps à démarrer. Regarde sa fenêtre noire pour voir où il en est."),
               "error": _("Impossible de démarrer MSV Pro."),
               "confirm": _("Retirer la licence de cet ordinateur ? Les extras Pro seront verrouillés jusqu'à la "
-                           "prochaine activation.")}
+                           "prochaine activation."),
+              # écran d'attente et question communs (editeur/attente.js)
+              "starting_title": _("Démarrage de MSV Pro…"), "activating": _("Activation de la licence…"),
+              "checking_key": _("Vérification de la clé"), "remove_title": _("Retirer la licence ?"),
+              "remove": _("Retirer"), "keep": _("Garder la licence"), "updating": _("Mise à jour de MSV…")}
     if edition.is_pro():                          # édition pro : la page sert à la licence
         action = licence_card()
     elif st["state"] == "absent":
@@ -163,35 +168,40 @@ textarea {{ width:100%; font:13px/1.4 Consolas, monospace; border:1px solid var(
   <p class="note" id="maj-msg" role="status" aria-live="polite"></p>
 </section>
 </main>
+<script src="/editeur/attente.js"></script>
 <script>
 const L = {json.dumps(labels, ensure_ascii=False)};
 const LANG_PATH = "langue/{lang}";                     // la Pro s'ouvre dans la même langue
 const go = document.getElementById("go"), msg = document.getElementById("msg");
 async function etat() {{ return (await fetch("/api/pro/etat")).json(); }}
-async function attendre(url) {{
+async function attendre(url, w) {{
   for (let i = 0; i < 400; i++) {{                      // jusqu'à 10 minutes (première installation)
     const s = await etat().catch(() => ({{}}));
     if (s.state === "ouvert") {{ location.href = s.url + LANG_PATH; return; }}
-    if (i === 120) msg.textContent = L.late;
+    if (i === 120) {{ msg.textContent = L.late; w.step(L.starting_title, L.late); }}
     await new Promise((r) => setTimeout(r, 1500));
   }}
+  w.done(); go.disabled = false;
 }}
 if (go) go.onclick = async () => {{
   if (go.dataset.state === "ouvert") {{ location.href = "{st.get('url', '')}" + LANG_PATH; return; }}
   go.disabled = true; msg.textContent = L.starting;
+  const w = MSV.attente(L.starting_title, L.starting, {{ now: true }});
   try {{
     const s = await (await fetch("/api/pro/ouvrir", {{ method: "POST" }})).json();
-    if (s.state === "ouvert") location.href = s.url + LANG_PATH; else await attendre(s.url);
-  }} catch (err) {{ msg.textContent = L.error; go.disabled = false; }}
+    if (s.state === "ouvert") location.href = s.url + LANG_PATH; else await attendre(s.url, w);
+  }} catch (err) {{ w.done(); msg.textContent = L.error; go.disabled = false; }}
 }};
 if (go && go.dataset.state === "demarrage") go.click();   // déjà en train de démarrer : on attend
 const act = document.getElementById("lic-activer"), del = document.getElementById("lic-retirer");
 const lmsg = document.getElementById("lic-msg");
 if (act) act.onclick = async () => {{
   act.disabled = true; lmsg.textContent = "";
+  const w = MSV.attente(L.activating, L.checking_key, {{ now: true }});
   const r = await fetch("/api/pro/licence", {{ method: "POST", headers: {{ "Content-Type": "application/json" }},
     body: JSON.stringify({{ cle: document.getElementById("lic-cle").value }}) }});
   if (r.ok) {{ location.reload(); return; }}
+  w.done();
   lmsg.textContent = (await r.json().catch(() => ({{}}))).detail || "Erreur";
   act.disabled = false;
 }};
@@ -212,13 +222,15 @@ document.getElementById("maj-verifier").onclick = majVerifier;
 document.getElementById("maj-installer").onclick = async () => {{
   const msg = document.getElementById("maj-msg"), inst = document.getElementById("maj-installer");
   inst.disabled = true; msg.textContent = MAJ.downloading;
+  const w = MSV.attente(L.updating, MAJ.downloading, {{ now: true }});
   const r = await fetch("/api/maj/installer", {{ method: "POST" }});
+  w.done();
   msg.textContent = r.ok ? MAJ.launched : ((await r.json().catch(() => ({{}}))).detail || "Erreur");
   inst.disabled = false;
 }};
 majVerifier();
 if (del) del.onclick = async () => {{
-  if (!confirm(L.confirm)) return;
+  if (!(await MSV.question({{ titre: L.remove_title, texte: L.confirm, oui: L.remove, non: L.keep, ico: "🔑", danger: true }}))) return;
   await fetch("/api/pro/licence", {{ method: "DELETE" }}); location.reload();
 }};
 </script>

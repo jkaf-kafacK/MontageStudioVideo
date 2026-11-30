@@ -45,7 +45,8 @@ def test_bouton_seulement_dans_l_edition_libre(libre, monkeypatch):
         finally:
             LANG.reset(token)
     haut = app.entete("fr").split('class="reglages-haut"')[1]
-    assert haut.index('class="editeur-lien"') < haut.index('class="pro-lien"') < haut.index('class="langues"')
+    assert haut.index('class="editeur-lien') < haut.index('class="pro-lien"') < haut.index('class="langues"')
+    assert 'class="editeur-lien verrouille"' in haut                    # édition libre : éditeur réservé à Pro
     monkeypatch.setenv("MSV_EDITION", "pro")                                   # édition pro : la licence à la place
     h = app.entete("fr")
     assert "Passer à Pro" not in h and "Licence Pro" in h and 'href="/pro?lang=fr"' in h

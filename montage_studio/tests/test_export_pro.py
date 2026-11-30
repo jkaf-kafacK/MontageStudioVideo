@@ -72,7 +72,35 @@ def test_extras_verrouilles_sans_pro(client):
                       ("/api/editeur/rendu", {**_projet(clip), "quality": "4K"})):
         r = client.post(url, json=body)
         assert r.status_code == 403 and "MSV Pro" in r.json()["detail"], url
-    assert client.get("/api/editeur/config").json()["extras"] == {"4k": False, "serie": False, "nle": False, "miniature": False, "shorts": False}
+    assert client.get("/api/editeur/config").json()["extras"] == {"editeur": False, "4k": False, "serie": False,
+                                                                 "nle": False, "miniature": False, "shorts": False}
+
+
+def test_editeur_verrouille_sans_pro(client):
+    """Édition libre ou licence absente : page qui explique, bouton vers la page Pro, actions refusées."""
+    page = client.get("/editeur").text
+    assert "🔒" in page and 'href="/pro?lang=fr"' in page and "Découvrir MSV Pro" in page and "editeur.js" not in page
+    assert "Editor" in client.get("/editeur", params={"lang": "en"}).text
+    st = client.get("/api/editeur/acces").json()
+    assert st["ok"] is False and "MSV Pro" in st["message"]
+    clip = _clip(paths.MEDIA_DIR / "a.mp4")
+    for url, body in (("/api/editeur/rendu", _projet(clip)), ("/api/editeur/projet", _projet(clip)),
+                      ("/api/editeur/modele", {"name": "top_3"}),
+                      ("/api/editeur/suivi", {"path": str(clip), "box": [0.1, 0.1, 0.2, 0.2], "t0": 0, "t1": 1})):
+        r = client.post(url, json=body)
+        assert r.status_code == 403 and "éditeur" in r.json()["detail"], url
+    assert client.get("/api/editeur/medias").status_code == 200        # partagé avec la page Miniatures : ouvert
+
+
+def test_editeur_licence_pro_sans_cle(client, monkeypatch):
+    monkeypatch.setenv("MSV_EDITION", "pro")
+    page = client.get("/editeur").text
+    assert "Activer ma licence" in page and "licence" in client.get("/api/editeur/acces").json()["message"]
+
+
+def test_editeur_ouvert_avec_pro(client, pro):
+    assert "editeur.js" in client.get("/editeur").text
+    assert client.get("/api/editeur/acces").json() == {"ok": True, "message": ""}
 
 
 def test_export_premiere_resolve(client, pro):

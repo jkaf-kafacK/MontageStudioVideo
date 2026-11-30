@@ -14,7 +14,8 @@ gros plan (texte énorme, flèche, emoji), avant / après, classement (« TOP 5 
   * dessin en double résolution puis réduit (bords nets), JPG de 2 Mo au plus (limite de YouTube) ;
   * « 3 variantes » : couleurs et côté différents, pour la fonction « Tester et comparer » de YouTube ;
   * « ma charte » : couleurs, police et logo enregistrés (CHARTE_FILE), appliqués à chaque ouverture de la page.
-Modèles ajoutés ensuite : gaming (néon, webcam dans un rond), cuisine, finance, vlog.
+Modèles ajoutés ensuite : gaming (néon, webcam dans un rond), cuisine, finance, vlog, puis d'autres (20 ici) ; la
+bibliothèque core/miniature_library.py en ajoute 39 : 59 modèles en 7 catégories (STYLES).
 
 Extra de MSV Pro (licence « miniature ») : sans lui, l'aperçu porte un filigrane et la création est refusée.
 """
@@ -29,11 +30,12 @@ import time
 from pathlib import Path
 
 import numpy as np
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from . import edition, ff, licence, paths
+from .i18n import LANG
 from .textimg import list_fonts, load_font
 
 WEB_FILE = paths.APP_DIR / "editeur" / "miniature.html"
@@ -141,13 +143,8 @@ TEMPLATES["survie"] = {
             "fumée et couleurs dramatiques (le logo de ta charte en haut à gauche).",
     "fields": ["numero", "titre"],
     "example": {"numero": "JOUR 67", "titre": ""}}
-STYLES = {"viral": ["podcast", "choc", "versus", "horreur", "mot_geant", "defi", "reaction_sujet", "survie", "collage",
-                     "gaming", "top", "alerte"],
-          "minimaliste": ["minimaliste", "vlog", "cuisine"],
-          "tuto": ["tuto", "probleme_solution", "avant_apres", "note", "finance"]}
-for _style, _keys in STYLES.items():
-    for _k in _keys:
-        TEMPLATES[_k]["style"] = _style
+TEMPLATES["podcast"]["labels"] = {"bandeau": "Bandeau : nom"}
+TEMPLATES["alerte"]["labels"] = {"bandeau": "Bandeau défilant"}
 CUTOUT = {"podcast", "choc", "top", "reaction_sujet", "mot_geant", "survie"}
 ALWAYS_CUTOUT = {"mot_geant", "survie"}            # le mot passe derrière la personne : détourage toujours
 LOGO_POS = ["haut droite", "haut gauche", "bas gauche", "bas droite"]
@@ -450,8 +447,11 @@ def _alpha_at(canvas: Image.Image, im: Image.Image, x: int, y: int) -> None:
 
 def _tokens(text: str, quotes: bool = False, upper: bool = True) -> list:
     """Mots du texte (en capitales), chacun une liste de morceaux (texte, en couleur d'accent ?) ; "\\n" = retour à la
-    ligne voulu. Les *étoiles* ouvrent et ferment la couleur d'accent, même au milieu d'un mot."""
+    ligne voulu. Les *étoiles* ouvrent et ferment la couleur d'accent, même au milieu d'un mot. Typographie française :
+    « ? ! : ; » restent collés au mot d'avant (espace insécable), jamais seuls en début de ligne."""
     text = (text or "").replace("\r", "")
+    text = re.sub(r"(?<=\S) +(?=[?!:;»])", "\u00a0", text)
+    text = re.sub(r"« +", "«\u00a0", text)
     text = text.upper() if upper else text
     toks: list = []
     word: list = []
@@ -540,12 +540,12 @@ def _text(canvas: Image.Image, text: str, box: tuple, *, font: str = TITLE_FONT,
           color=WHITE, stroke: float = 0, shadow: float = 0, align: str = "center", valign: str = "center",
           max_lines: int = 4, quotes: bool = False, hl_box: str | None = None, angle: float = 0,
           pitch_k: float = 1.22, hl_ink: str | None = None, line_box: str | None = None,
-          glow: str | None = None, stroke_color=BLACK) -> tuple[float, float]:
+          glow: str | None = None, stroke_color=BLACK, upper: bool = True) -> tuple[float, float]:
     """Dessine le texte ajusté dans box = (x0, y0, x1, y1). Renvoie (haut, bas) du bloc dessiné.
     hl_box : couleur du fond derrière les mots en accent (sinon ces mots changent seulement de couleur) ;
     hl_ink : couleur de ces mots (accent par défaut) ; line_box : bande de couleur derrière chaque ligne (style
-    « surligneur ») ; glow : lueur néon de cette couleur autour des lettres."""
-    upper = True
+    « surligneur ») ; glow : lueur néon de cette couleur autour des lettres ; upper=False : jamais en capitales
+    (écriture manuscrite, titre d'article)."""
     cur = getattr(_TITLE, "d", None) or {}
     tt = cur.get("s")
     if tt and text and text == tt["titre"]:          # le titre : réglages de « Personnaliser »
@@ -560,10 +560,13 @@ def _text(canvas: Image.Image, text: str, box: tuple, *, font: str = TITLE_FONT,
         angle += tt["titre_angle"]
         if tt["titre_couleur"]:
             color = _rgb(tt["titre_couleur"])
-        stroke = stroke * tt["contour"] if stroke else cur["u"] * 4 * tt["contour"]
+        if stroke:
+            stroke *= tt["contour"]
+        elif tt["contour"] > 1.0 or tt["contour_couleur"] != "#000000":   # modèle sans contour (texte foncé ou doux) :
+            stroke = cur["u"] * 4 * tt["contour"]                         # seulement si on le demande
         stroke_color = _rgb(tt["contour_couleur"])
         glow = tt["lueur"] or glow
-        upper = tt["majuscules"]
+        upper = tt["majuscules"] and upper
     toks = _tokens(text, quotes, upper)
     if not toks:
         return box[1], box[1]
@@ -601,7 +604,8 @@ def _text(canvas: Image.Image, text: str, box: tuple, *, font: str = TITLE_FONT,
         for word in line:
             for s, hl in word:
                 ww = f.getlength(s)
-                d.text((x, base), s, font=f, fill=acc if hl else color, anchor="ls", stroke_width=sw, stroke_fill=stroke_color)
+                d.text((x, base), s, font=f, fill=acc if hl else color, anchor="ls",   # mot dans un cadre : sans contour
+                       stroke_width=0 if (hl and hl_box) else sw, stroke_fill=stroke_color)
                 x += ww
             x += sp
     if angle:
@@ -1635,6 +1639,28 @@ RENDERERS = {"podcast": _podcast, "choc": _choc, "avant_apres": _avant_apres, "t
              "reaction_sujet": _reaction_sujet, "note": _note, "collage": _collage, "minimaliste": _minimaliste,
              "probleme_solution": _probleme_solution, "survie": _survie}
 
+# Bibliothèque : 39 modèles de plus (core/miniature_library.py), 59 en tout
+from . import miniature_library  # noqa: E402
+
+TEMPLATES.update(miniature_library.TEMPLATES)
+RENDERERS.update(miniature_library.RENDERERS)
+CUTOUT |= miniature_library.CUTOUT
+STYLE_NAMES = {"viral": "🔥 Viral", "gaming": "🎮 Gaming", "tuto": "🎓 Tuto & tech", "business": "💼 Business",
+               "actu": "📰 Actu & docu", "lifestyle": "🌿 Lifestyle", "minimaliste": "◻ Minimaliste"}
+STYLES = {"viral": ["podcast", "choc", "versus", "horreur", "mot_geant", "defi", "reaction_sujet", "collage", "top",
+                    "question", "zoom", "cercle_rouge", "meme", "prix_choc", "reaction_ecran", "chrono", "pop"],
+          "gaming": ["gaming", "survie", "retro", "tier_list", "boss"],
+          "tuto": ["tuto", "probleme_solution", "avant_apres", "note", "tech", "unboxing", "checklist", "code",
+                   "tableau_noir", "espace"],
+          "business": ["finance", "interview", "business", "crypto"],
+          "actu": ["alerte", "journal", "documentaire", "enquete", "chiffre_geant", "debat", "fait_divers"],
+          "lifestyle": ["vlog", "cuisine", "carte_postale", "sport", "beaute", "magazine", "musique", "visite",
+                        "motivation", "blog", "moodboard", "manuscrit"],
+          "minimaliste": ["minimaliste", "bicolore", "calme", "affiche"]}
+for _style, _keys in STYLES.items():
+    for _k in _keys:
+        TEMPLATES[_k]["style"] = _style
+
 
 # --------------------------------------------------------------------------- rendu
 
@@ -1826,18 +1852,21 @@ def _check_images(spec: dict) -> dict:
 
 
 def config() -> dict:
-    return {"templates": TEMPLATES, "formats": {k: list(v) for k, v in SIZES.items()}, "fonts": list_fonts(),
+    return {"templates": TEMPLATES, "styles": STYLE_NAMES, "formats": {k: list(v) for k, v in SIZES.items()},
+            "fonts": list_fonts(),
             "palettes": PALETTES, "defaults": DEFAULTS, "allowed": licence.allowed("miniature"),
             "logo_positions": LOGO_POS, "charte": load_charte(),
-            "edition": edition.edition(), "pro_page": "/pro?lang=fr"}
+            "edition": edition.edition(), "pro_page": f"/pro?lang={LANG.get()}"}
 
 
 def router() -> APIRouter:
     r = APIRouter(include_in_schema=False)
 
     @r.get("/miniature")
-    def page():
-        return HTMLResponse(WEB_FILE.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+    def page(request: Request, lang: str | None = None):
+        from . import i18n_editeurs
+        html = i18n_editeurs.page(WEB_FILE.read_text(encoding="utf-8"), i18n_editeurs.lang_of(request, lang))
+        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
     @r.get("/api/miniature/config")
     def cfg():

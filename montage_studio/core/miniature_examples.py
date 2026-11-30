@@ -27,6 +27,13 @@ ROLES = {
     "podcast": "pp", "choc": "p", "avant_apres": "ss", "top": "p", "tuto": "p", "alerte": "p", "gaming": "gp",
     "cuisine": "s", "finance": "p", "vlog": "s", "versus": "pp", "horreur": "s", "mot_geant": "p", "defi": "p",
     "reaction_sujet": "ps", "note": "g", "collage": "ss", "minimaliste": "s", "probleme_solution": "ss", "survie": "pg",
+    # bibliothèque (core/miniature_library.py)
+    "question": "p", "zoom": "p", "cercle_rouge": "s", "meme": "p", "prix_choc": "p", "reaction_ecran": "ps",
+    "chrono": "p", "journal": "s", "documentaire": "s", "enquete": "ps", "chiffre_geant": "p", "interview": "p",
+    "business": "p", "crypto": "p", "tech": "s", "unboxing": "s", "checklist": "s", "code": "p", "tableau_noir": "p",
+    "espace": "s", "carte_postale": "s", "sport": "p", "beaute": "p", "magazine": "p", "musique": "s", "retro": "s",
+    "tier_list": "pp", "boss": "g", "bicolore": "s", "calme": "s", "pop": "p", "debat": "pp", "visite": "sp", "fait_divers": "ps",
+    "motivation": "p", "blog": "s", "moodboard": "sp", "affiche": "s", "manuscrit": "p",
 }
 GAME_WORDS = ("gta", "game", "jeu", "gaming", "fortnite", "minecraft", "fifa", "ps5", "xbox", "nintendo", "call of")
 

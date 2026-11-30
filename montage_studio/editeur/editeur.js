@@ -198,15 +198,19 @@ async function showTemplates() {
     b.innerHTML = `<span class="ico" aria-hidden="true">${esc(m.ico)}</span><b>${esc(m.title)}</b><small>${esc(m.description)}</small>
       <span class="infos">${esc(m.format)} · ${m.slots} plan${m.slots > 1 ? "s" : ""} · ${String(m.duration).replace(".", ",")} s</span>`;
     b.onclick = async () => {
-      if (S.dirty && (S.P.clips.length || S.P.texts.length) && !confirm("Remplacer le montage en cours par ce modèle ? (pense à l'enregistrer d'abord)")) return;
+      if (S.dirty && (S.P.clips.length || S.P.texts.length) && !(await MSV.question({ titre: "Remplacer le montage en cours ?",
+        texte: "Le modèle remplace tes clips et tes textes. Pense à enregistrer ton projet d'abord.", oui: "Remplacer", ico: "🧩" }))) return;
+      $("#dlg-modeles").close();
+      const w = MSV.attente("Ouverture du modèle…", m.title, { astuces: true });
       try {
         const p = await api("/api/editeur/modele", { method: "POST", body: { name: m.name } });
-        $("#dlg-modeles").close();
+        w.step("Préparation de la timeline…", `${m.slots} plan${m.slots > 1 ? "s" : ""} à remplir`);
         await openProject(p);
         $("#nom").value = S.P.name;
         for (const c of S.P.clips) thumbs(c.path);
         toast(`Modèle « ${m.title} » : remplace les ${m.slots} plans par tes vidéos (double-clic sur un média).`);
       } catch (e) { toast("Modèle impossible : " + e.message); }
+      w.done();
     };
     box.append(b);
   }
@@ -361,13 +365,14 @@ async function stickerLibrary() {
   return stickerLib;
 }
 async function addAnimated(a, at = S.t) {   // sticker animé de la bibliothèque, préparé par le serveur si besoin
-  if (!a.path) toast("Préparation de l'animation (quelques secondes)…");
+  if ($("#dlg-stickers").open) $("#dlg-stickers").close();
+  const w = MSV.attente("Préparation de l'animation…", a.name || "", { now: !a.path });
   try {
     const m = await api("/api/editeur/sticker-anime", { method: "POST", body: { key: a.key } });
     a.path = m.path; S.medias.set(m.path, m);
-    if ($("#dlg-stickers").open) $("#dlg-stickers").close();
     addOverlay({ ...m, name: a.name }, at);
   } catch (e) { toast("Animation indisponible : " + e.message); }
+  w.done();
 }
 async function addCta(at = S.t) {   // animation « Like, abonne-toi, commente, partage » posée en calque
   try { const lib = await stickerLibrary(); await addAnimated(lib.animated[0], at); }
@@ -1277,10 +1282,11 @@ async function runTrack(rect) {
   const box = [clamp(u0, 0, 1), clamp(v0, 0, 1), clamp(u1, 0, 1) - clamp(u0, 0, 1), clamp(v1, 0, 1) - clamp(v0, 0, 1)];
   const tEnd = Math.min(layerEnd(it), o.t1) - 0.02;
   const t0 = clipSrcAt(c, S.t - o.t0).src, t1 = clipSrcAt(c, tEnd - o.t0).src;
-  toast("Suivi de l'objet en cours…");
+  const w = MSV.attente("Suivi de l'objet…", "L'objet est retrouvé image par image dans la vidéo", { now: true, astuces: true });
   let res;
   try { res = await api("/api/editeur/suivi", { method: "POST", body: { path: c.path, t0, t1, box } }); }
-  catch (err) { toast("Suivi impossible : " + err.message); return; }
+  catch (err) { w.done(); toast("Suivi impossible : " + err.message); return; }
+  w.done();
   const base = baseOf(kind, it), local = S.t - num(it.start);
   const kpts = kfParse(it.keyframes, base), now = kpts.length ? kfState(kpts, local) : { x: base.x, y: base.y, scale: 1, opacity: 1, rotation: base.rotation };
   const first = res.points[0], [fx, fy] = map.toCanvas(first.x, first.y);
@@ -1578,8 +1584,10 @@ async function showOpen() {
   for (const p of list) {
     box.append(button(`${p.name}  ·  ${new Date(p.modified * 1000).toLocaleString()}`, async () => {
       $("#dlg-ouvrir").close();
+      const w = MSV.attente("Ouverture du projet…", p.name);
       try { await openProject(await api(`/api/editeur/projet?nom=${enc(p.name)}`)); toast("Projet ouvert : " + p.name); }
       catch (e) { toast("Ouverture impossible : " + e.message); }
+      w.done();
     }));
   }
 }
@@ -1698,10 +1706,12 @@ function fillSeries() {
   }
 }
 
-function openExport() {
+async function openExport() {
   play(false);
   const empty = emptySlots().length;
-  if (empty && !confirm(`${empty} plan${empty > 1 ? "s" : ""} du modèle ${empty > 1 ? "sont" : "est"} encore à remplir (il${empty > 1 ? "s" : ""} apparaîtra${empty > 1 ? "ont" : ""} comme une consigne grise). Exporter quand même ?`)) return;
+  if (empty && !(await MSV.question({ titre: `${empty} plan${empty > 1 ? "s" : ""} encore à remplir`, ico: "⚠️",
+    texte: `${empty > 1 ? "Ils apparaîtront" : "Il apparaîtra"} dans la vidéo comme une consigne grise. Double-clique sur un média pour remplir un plan.`,
+    oui: "Exporter quand même" }))) return;
   $("#export-choix").hidden = false; $("#export-suivi").hidden = true;
   fillSeries(); updateExportChoice();
   $("#dlg-export").showModal();
@@ -1847,6 +1857,7 @@ function bind() {
 }
 
 async function main() {
+  const w0 = MSV.attente("Ouverture de l'éditeur…", "Réglages", { now: true });
   S.cfg = await api("/api/editeur/config");
   if (S.cfg.edition === "pro") {
     $("#edition").hidden = false;
@@ -1856,14 +1867,18 @@ async function main() {
   if (S.cfg.api !== API_VERSION) alerte(OLD_SERVER);
   try { if (localStorage.getItem("msv-editeur-grand") === "oui") setBig(true); } catch (e) { /* stockage indisponible */ }
   for (const [k, [w, h]] of Object.entries(S.cfg.formats)) { const o = document.createElement("option"); o.value = k; o.textContent = `${k} (${w}×${h})`; $("#format").append(o); }
+  w0.step("Chargement des polices…", `${S.cfg.fonts.length} polices pour tes textes`);
   for (const f of S.cfg.fonts) { try { const ff = new FontFace(fontFamily(f), `url(/editeur/polices/${enc(f)})`); document.fonts.add(await ff.load()); } catch (e) { /* police système à la place */ } }
   bind();
+  w0.step("Lecture de la médiathèque…", "Tes vidéos, photos et musiques");
   await loadMedias().catch(() => { $("#liste-medias").innerHTML = "<p class='vide'>Médiathèque illisible.</p>"; });
   const q = new URLSearchParams(location.search);
   let saved = null;
   if (q.get("projet")) { try { saved = await api(`/api/editeur/projet?nom=${enc(q.get("projet"))}`); } catch (e) { toast("Projet introuvable : " + q.get("projet")); } }
   if (!saved) { try { saved = JSON.parse(localStorage.getItem("msv-editeur") || "null"); } catch (e) { saved = null; } }
+  w0.step("Ouverture du montage…", saved && saved.name ? saved.name : "Nouveau projet");
   await openProject(saved || newProject());
+  w0.done();
   fitCanvas();
   if (q.get("t")) setTime(num(q.get("t")));
   for (const c of S.P.clips) thumbs(c.path);
@@ -1873,4 +1888,5 @@ async function main() {
   requestAnimationFrame((ts) => { S.lastTs = ts; loop(ts); });
 }
 
-main().catch((e) => { document.body.innerHTML = `<p style="padding:20px">L'éditeur n'a pas pu démarrer : ${e.message}</p>`; });
+main().catch((e) => {
+  document.querySelectorAll(".msv-attente").forEach((x) => x.remove()); document.body.innerHTML = `<p style="padding:20px">L'éditeur n'a pas pu démarrer : ${e.message}</p>`; });

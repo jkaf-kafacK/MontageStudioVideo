@@ -60,6 +60,19 @@ payant (OpenH264 de Cisco et l'encodeur de Windows couvrent H.264).
 |---|---|---|
 | `fonts/Anton-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Anton.txt`) | Oui |
 | `fonts/Montserrat.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Montserrat.txt`) | Oui |
+| `editeur/fabric.min.js` (Fabric.js 6.9.1, dessin du studio miniature `/miniature/studio`) | MIT (`editeur/fabric.LICENSE.txt`) | Oui |
+| `fonts/ArchivoBlack-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-ArchivoBlack.txt`) | Oui |
+| `fonts/Bangers-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Bangers.txt`) | Oui |
+| `fonts/BebasNeue-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-BebasNeue.txt`) | Oui |
+| `fonts/Caveat.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Caveat.txt`) | Oui |
+| `fonts/Lobster-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Lobster.txt`) | Oui |
+| `fonts/Oswald.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Oswald.txt`) | Oui |
+| `fonts/PlayfairDisplay.ttf` | SIL Open Font License 1.1 (`fonts/OFL-PlayfairDisplay.txt`) | Oui |
+| `fonts/Poppins-Black.ttf`, `fonts/Poppins-Bold.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Poppins.txt`) | Oui |
+| `fonts/PressStart2P-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-PressStart2P.txt`) | Oui |
+| `fonts/RussoOne-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-RussoOne.txt`) | Oui |
+| `fonts/UnifrakturMaguntia-Book.ttf` | SIL Open Font License 1.1 (`fonts/OFL-UnifrakturMaguntia.txt`) | Oui |
+| `fonts/PermanentMarker-Regular.ttf` | Apache-2.0 (`fonts/LICENSE-PermanentMarker.txt`) | Oui |
 
 ## Application de bureau `MSV-Editeur.exe` (dossier `desktop/`, installateur de l'édition pro)
 

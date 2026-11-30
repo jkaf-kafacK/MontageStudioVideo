@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio miniature</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/editeur/studio.css">
+<script src="/editeur/langue.js"></script>
+</head>
+<body>
+<header class="barre">
+  <a class="retour" href="/miniature" title="Revenir aux modèles de miniatures">← Miniatures</a>
+  <h1>🎨 Studio <b>miniature</b></h1>
+  <input id="nom" type="text" value="Sans titre" maxlength="60" aria-label="Nom du projet" title="Nom du projet">
+  <div class="groupe">
+    <button id="annuler" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
+    <button id="refaire" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷</button>
+  </div>
+  <label class="compact" title="Format de l'image : YouTube, statut WhatsApp, Instagram, X ou format libre">Format
+    <select id="format"></select></label>
+  <label class="compact" title="Taille de l'image exportée"><span class="lecteur">Résolution</span>
+    <select id="resolution"></select></label>
+  <div class="groupe zoom">
+    <button id="zoom-moins" aria-label="Zoom arrière">−</button>
+    <button id="zoom-ajuster" title="Ajuster à la fenêtre"><span id="zoom-val">100 %</span></button>
+    <button id="zoom-plus" aria-label="Zoom avant">+</button>
+  </div>
+  <span class="espace"></span>
+  <span data-msv-langue></span>
+  <button id="nouveau" title="Repartir d'une toile vide">Nouveau</button>
+  <button id="projets" title="Ouvrir un projet enregistré">📂 Projets</button>
+  <button id="enregistrer" title="Enregistrer le projet (Ctrl+S)">💾 Enregistrer</button>
+  <div class="export">
+    <select id="export-format" aria-label="Type de fichier"><option value="jpg">JPG (YouTube)</option><option value="png">PNG</option></select>
+    <button id="exporter" class="primaire">⬇ Exporter</button>
+  </div>
+</header>
+<div id="verrou" class="verrou" hidden>Aperçu avec filigrane : l'export et le détourage demandent <b>MSV Pro</b>
+  avec l'extra « Miniatures ». <a id="lien-pro" href="/pro?lang=fr" target="_blank" rel="noopener">En savoir plus</a></div>
+
+<div class="atelier">
+  <nav class="rail" role="tablist" aria-label="Outils">
+    <button role="tab" data-onglet="modele" aria-selected="true"><span>🧩</span>Modèle</button>
+    <button role="tab" data-onglet="medias" aria-selected="false"><span>🖼</span>Images</button>
+    <button role="tab" data-onglet="cadres" aria-selected="false"><span>▦</span>Cadres</button>
+    <button role="tab" data-onglet="textes" aria-selected="false"><span>𝐓</span>Textes</button>
+    <button role="tab" data-onglet="elements" aria-selected="false"><span>⬛</span>Éléments</button>
+    <button role="tab" data-onglet="styles" aria-selected="false"><span>🎨</span>Styles</button>
+    <button role="tab" data-onglet="calques" aria-selected="false"><span>☰</span>Calques</button>
+  </nav>
+
+  <aside class="panneau" id="panneau-gauche">
+    <!-- Modèle -->
+    <section data-panneau="modele">
+      <h2>Partir d'un modèle</h2>
+      <p class="aide">Le fond du modèle est posé en image. Ses textes deviennent des calques que tu peux déplacer et
+        styliser comme tu veux.</p>
+      <label class="champ"><span>Modèle</span><select id="m-modele"></select></label>
+      <label class="champ"><span>Image 1</span><select id="m-img1"></select></label>
+      <label class="champ" id="m-img2-champ"><span>Image 2</span><select id="m-img2"></select></label>
+      <label class="champ"><span>Titre (les *mots* entre étoiles prennent la couleur d'accent)</span>
+        <input id="m-titre" type="text" maxlength="200" placeholder="LA VAGUE QUI A FRAPPÉ *BOSTON*"></label>
+      <div class="ligne2">
+        <label class="champ"><span>Accent</span><input id="m-accent" type="color" value="#FFD60A"></label>
+        <label class="champ"><span>Badge</span><input id="m-badge" type="color" value="#E53935"></label>
+      </div>
+      <div class="pile">
+        <button id="m-appliquer" class="primaire">Poser le modèle (textes modifiables)</button>
+        <button id="m-fige">Poser le modèle tel quel (textes figés)</button>
+      </div>
+      <p class="aide" id="m-recu" hidden></p>
+      <h2>Repartir de zéro</h2>
+      <div class="pile">
+        <button id="toile-vide">✨ Nouvelle miniature…</button>
+      </div>
+    </section>
+
+    <!-- Images -->
+    <section data-panneau="medias" hidden>
+      <h2>Images</h2>
+      <div class="pile">
+        <button id="importer">⬆ Importer une image…</button>
+        <input id="fichier" type="file" accept="image/*,video/*" hidden multiple>
+      </div>
+      <div class="ligne2">
+        <span class="seg" role="group" aria-label="Poser l'image comme">
+          <button data-pose="fond" aria-pressed="true">Fond</button><button data-pose="calque" aria-pressed="false">Calque</button>
+        </span>
+        <label class="compact" title="Pour une vidéo : moment de l'image (en secondes)">Moment <input id="moment" type="number" min="0" step="0.5" value="0" style="width:64px"> s</label>
+      </div>
+      <p class="aide">Clique sur une image pour la poser. Les vidéos donnent l'image du moment choisi.</p>
+      <div id="medias" class="medias"></div>
+    </section>
+
+    <!-- Cadres photo -->
+    <section data-panneau="cadres" hidden>
+      <h2>Mises en page photo</h2>
+      <p class="aide">Des cadres à remplir : clique sur un cadre, puis sur une image de la médiathèque, ou glisse une photo
+        dessus. La mise en page suit le format (YouTube, Shorts, carré, portrait) et les photos se recadrent sans déformation.</p>
+      <div id="grilles" class="tuiles grilles"></div>
+      <label class="curseur"><span>Espacement entre les photos <output id="o-espace">0</output></span><input id="g-espace" type="range" min="0" max="40" value="0"></label>
+      <h2>Cadre seul</h2>
+      <div id="cadres-seuls" class="tuiles"></div>
+      <p class="aide">Double-clique sur une photo dans son cadre pour la repositionner ; la molette zoome. Les poignées
+        changent la taille du cadre.</p>
+    </section>
+
+    <!-- Textes -->
+    <section data-panneau="textes" hidden>
+      <h2>Niveaux de texte</h2>
+      <div class="niveaux">
+        <button data-niveau="titre"><b style="font:400 26px/1 'Anton',Impact,sans-serif">TITRE PRINCIPAL</b><small>Énorme, contour noir</small></button>
+        <button data-niveau="sous"><b style="font:800 18px/1.1 'Montserrat',sans-serif">Sous-titre</b><small>Complète le titre</small></button>
+        <button data-niveau="accroche"><b class="etiquette">ACCROCHE</b><small>Badge sur fond de couleur</small></button>
+        <button data-niveau="chiffre"><b style="font:400 30px/1 'Anton',Impact,sans-serif;color:#FFD60A">#1</b><small>Chiffre ou prix géant</small></button>
+        <button data-niveau="legende"><b style="font:600 15px/1.2 'Montserrat',sans-serif">Légende, petit texte</b><small>Nom, source, date</small></button>
+        <button data-niveau="manuscrit"><b style="font:700 22px/1 'Caveat','Permanent Marker',cursive">Note manuscrite</b><small>Annotation à la main</small></button>
+      </div>
+      <h2>Styles de texte</h2>
+      <p class="aide">S'applique au texte choisi (sinon crée un nouveau texte).</p>
+      <div id="styles-texte" class="styles-texte"></div>
+      <h2>Forme du texte</h2>
+      <p class="aide">Arc, parabole, hyperbole, diagonale ou vague : s'applique au texte choisi (sinon crée un titre).
+        La courbure se règle dans « Propriétés ».</p>
+      <div id="formes-texte" class="formes-texte"></div>
+    </section>
+
+    <!-- Éléments -->
+    <section data-panneau="elements" hidden>
+      <h2>Bandeaux</h2>
+      <div id="bandeaux" class="tuiles"></div>
+      <h2>Formes et flèches</h2>
+      <div id="formes" class="tuiles"></div>
+      <h2>Emojis</h2>
+      <div id="emojis" class="emojis"></div>
+    </section>
+
+    <!-- Styles -->
+    <section data-panneau="styles" hidden>
+      <h2>Traitement des couleurs</h2>
+      <p class="aide">S'applique à l'image choisie, ou à toutes les images si rien n'est choisi.</p>
+      <div id="looks" class="looks"></div>
+      <h2>Finition</h2>
+      <label class="curseur"><span>Vignettage <output id="o-vignette">0</output></span><input id="g-vignette" type="range" min="0" max="100" value="0"></label>
+      <label class="curseur"><span>Éclairage (halo de lumière) <output id="o-lumiere">0</output></span><input id="g-lumiere" type="range" min="0" max="100" value="0"></label>
+      <div class="seg petit" role="group" aria-label="Position de la lumière" id="g-lumiere-pos">
+        <button data-pos="hg" aria-pressed="true">↖</button><button data-pos="h" aria-pressed="false">↑</button><button data-pos="hd" aria-pressed="false">↗</button><button data-pos="c" aria-pressed="false">●</button>
+      </div>
+      <label class="curseur"><span>Couleur d'ambiance <output id="o-teinte">0</output></span><input id="g-teinte" type="range" min="0" max="100" value="0"></label>
+      <label class="champ ligne"><span>Teinte d'ambiance</span><input id="g-teinte-couleur" type="color" value="#0E6BA8"></label>
+      <label class="curseur"><span>Grain de film <output id="o-grain">0</output></span><input id="g-grain" type="range" min="0" max="100" value="0"></label>
+      <label class="curseur"><span>Bordure <output id="o-bordure">0</output></span><input id="g-bordure" type="range" min="0" max="40" value="0"></label>
+      <label class="champ ligne"><span>Couleur de bordure</span><input id="g-bordure-couleur" type="color" value="#FFFFFF"></label>
+      <h2>Palettes</h2>
+      <div id="palettes" class="palettes"></div>
+    </section>
+
+    <!-- Calques -->
+    <section data-panneau="calques" hidden>
+      <h2>Calques <small class="aide">(du premier plan au fond)</small></h2>
+      <ol id="calques" class="calques"></ol>
+    </section>
+  </aside>
+
+  <main class="scene" id="scene">
+    <div class="depot-scene" aria-hidden="true"><span>⬆ Lâche l'image ici</span></div>
+    <div class="feuille" id="feuille">
+      <canvas id="toile"></canvas>
+      <div id="filigrane" class="filigrane" hidden></div>
+      <div id="grille" class="grille" hidden></div>
+      <div id="zone-yt" class="zone-yt" hidden><span>12:34</span></div>
+    </div>
+    <div class="outils-scene">
+      <label title="Lignes des tiers pour composer l'image"><input type="checkbox" id="v-tiers"> Tiers</label>
+      <label title="Endroits que l'application recouvre : durée sur YouTube, nom et champ de réponse d'un statut ou d'une story, photo de profil sur une bannière X (zones approximatives)"><input type="checkbox" id="v-yt"> Zones masquées</label>
+      <label title="Aligner tout seul sur le centre et les bords"><input type="checkbox" id="v-aimant" checked> Magnétisme</label>
+      <label title="Petit aperçu à la taille réelle sur YouTube"><input type="checkbox" id="v-apercu"> Aperçu YouTube</label>
+    </div>
+    <figure id="apercu-yt" class="apercu-yt" hidden>
+      <div class="vignette-yt"><img id="apercu-img" alt="Aperçu à la taille de YouTube"><span>12:34</span></div>
+      <figcaption><b id="apercu-titre">Titre de ta vidéo</b><small>Ta chaîne · 12 k vues</small></figcaption>
+    </figure>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+  </main>
+
+  <aside class="panneau proprietes" id="proprietes" aria-label="Propriétés"></aside>
+</div>
+
+<dialog id="dlg-nouveau" class="dlg-nouveau" aria-labelledby="dlg-nouveau-titre">
+  <div class="dlg-tete"><h2 id="dlg-nouveau-titre">✨ Nouvelle miniature</h2><button data-fermer aria-label="Fermer">✕</button></div>
+  <div id="nv-attention" class="attention" hidden>
+    <span>⚠ La miniature en cours sera remplacée.</span>
+    <button id="nv-garder" type="button">💾 L'enregistrer d'abord</button>
+  </div>
+  <h3>1. Le format</h3>
+  <div id="nv-formats" class="nv-formats" role="group" aria-label="Format"></div>
+  <h3>2. Pour commencer</h3>
+  <div class="departs">
+    <button data-depart="importer" class="depart principal"><span class="ico" aria-hidden="true">⬆</span>
+      <b>Importer une image</b><small>Une photo de ton ordinateur devient le fond, prête à éditer</small></button>
+    <button data-depart="medias" class="depart"><span class="ico" aria-hidden="true">🖼</span>
+      <b>Depuis la médiathèque</b><small>Une image ou un moment de tes vidéos</small></button>
+    <button data-depart="modele" class="depart"><span class="ico" aria-hidden="true">🧩</span>
+      <b>Partir d'un modèle</b><small>59 modèles, textes modifiables</small></button>
+    <button data-depart="cadres" class="depart"><span class="ico" aria-hidden="true">▦</span>
+      <b>Mise en page photos</b><small>1 à 4 photos dans des cadres, adaptés au format</small></button>
+    <button data-depart="vide" class="depart"><span class="ico" aria-hidden="true">⬜</span>
+      <b>Toile vide</b><small>Une couleur de fond, et tu construis tout</small></button>
+  </div>
+  <div id="nv-depot" class="depot">ou glisse une image ici</div>
+</dialog>
+
+
+
+<dialog id="dlg-projets" aria-labelledby="dlg-projets-titre">
+  <div class="dlg-tete"><h2 id="dlg-projets-titre">Projets enregistrés</h2><button data-fermer aria-label="Fermer">✕</button></div>
+  <div id="liste-projets" class="liste-projets"></div>
+</dialog>
+<dialog id="dlg-export" aria-labelledby="dlg-export-titre">
+  <div class="dlg-tete"><h2 id="dlg-export-titre">Miniature exportée</h2><button data-fermer aria-label="Fermer">✕</button></div>
+  <div id="export-res"></div>
+</dialog>
+
+<script src="/editeur/fabric.min.js"></script>
+<script src="/editeur/attente.js"></script>
+<script src="/editeur/studio.js"></script>
+</body>
+</html>

@@ -23,11 +23,11 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
 from . import edition, ff, layers, licence, luts, paths, speedcurve, stickers, subanim, timeline
-from .i18n import _
+from .i18n import LANG, _
 
 WEB_DIR = paths.APP_DIR / "editeur"
 FONTS_DIR = paths.APP_DIR / "fonts"
@@ -204,6 +204,51 @@ def _run_render(job: dict, project: dict, out: Path) -> None:
         job.update(state="erreur", error=str(e)[-1500:])
 
 
+def _locked_page(lang: str) -> str:
+    """Page /editeur sans MSV Pro ou sans licence active : pourquoi, et le bouton vers la page Pro (achat ou clé)."""
+    from html import escape as e
+
+    from .errors import UserError
+    from .i18n import LANG, LANGS
+    lang = lang if lang in LANGS else "fr"
+    token = LANG.set(lang)
+    try:
+        try:
+            licence.require("editeur")
+            problem, fix = "", ""
+        except UserError as err:
+            problem, fix = err.problem, err.fix
+        button = "🔑 " + _("Activer ma licence") if edition.is_pro() else "⭐ " + _("Découvrir MSV Pro")
+        title, back = _("Éditeur MSV"), "◀ " + _("Retour à MSV")
+    finally:
+        LANG.reset(token)
+    return f"""<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><link rel="icon" href="/favicon.ico">
+<style>
+:root {{ --fond:#FBF7F1; --carte:#fff; --texte:#2B2118; --doux:#6B5D50; --ligne:#EBD7BC; --accent:#A85F05;
+  color-scheme:light; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --fond:#17130E; --carte:#211B14; --texte:#F3E9DC; --doux:#BFAE99;
+  --ligne:#42372A; --accent:#D9943A; color-scheme:dark; }} }}
+body {{ margin:0; background:var(--fond); color:var(--texte); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }}
+main {{ max-width:560px; margin:12vh auto 0; padding:0 16px; text-align:center; }}
+.carte {{ background:var(--carte); border:1px solid var(--ligne); border-radius:16px; padding:32px 24px; }}
+.cadenas {{ font-size:44px; line-height:1; }}
+h1 {{ font-size:24px; margin:12px 0 8px; }}
+p {{ color:var(--doux); margin:0 0 20px; }}
+.bouton {{ display:inline-block; background:linear-gradient(135deg,#C47A12,#A85F05); color:#fff; font-weight:700;
+  padding:11px 20px; border-radius:12px; text-decoration:none; }}
+.bouton:focus-visible, .retour:focus-visible {{ outline:2px solid var(--accent); outline-offset:3px; }}
+.retour {{ display:inline-block; margin-top:18px; color:var(--doux); font-size:14px; }}
+</style></head><body><main><div class="carte">
+<div class="cadenas" aria-hidden="true">🔒</div>
+<h1>{e(problem)}</h1>
+<p>{e(fix)}</p>
+<a class="bouton" href="/pro?lang={lang}">{e(button)}</a><br>
+<a class="retour" href="/">{e(back)}</a>
+</div></main></body></html>"""
+
+
 def _need(feature: str) -> None:
     """Extra de MSV Pro (4K, série, Premiere / Resolve, miniatures) : erreur 403 claire si l'édition ou la licence ne le permet pas."""
     from .errors import UserError
@@ -240,9 +285,24 @@ def router() -> APIRouter:
     r = APIRouter(include_in_schema=False)
 
     @r.get("/editeur")
-    def page():
-        return HTMLResponse((WEB_DIR / "index.html").read_text(encoding="utf-8"),
-                            headers={"Cache-Control": "no-cache"})
+    def page(request: Request, lang: str | None = None):
+        """L'éditeur, réservé à MSV Pro avec une licence active ; sinon une page qui explique comment l'obtenir."""
+        from . import i18n_editeurs
+        lang = i18n_editeurs.lang_of(request, lang)
+        if not licence.allowed("editeur"):
+            return HTMLResponse(_locked_page(lang), headers={"Cache-Control": "no-cache"})
+        html = i18n_editeurs.page((WEB_DIR / "index.html").read_text(encoding="utf-8"), lang)
+        return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+    @r.get("/api/editeur/acces")
+    def acces():
+        """L'éditeur est-il utilisable ici ? (bouton 🎬 Éditeur de la page principale)"""
+        from .errors import UserError
+        try:
+            licence.require("editeur")
+            return {"ok": True, "message": ""}
+        except UserError as e:
+            return {"ok": False, "message": f"{e.problem} {e.fix}".strip(), "edition": edition.edition()}
 
     @r.get("/editeur/{name}")
     def static(name: str):
@@ -263,7 +323,7 @@ def router() -> APIRouter:
                 "transitions": list(TRANSITIONS), "sub_animations": subanim.ANIMATIONS,
                 "layer_animations": layers.ANIMATIONS, "luts": luts.names(), "edition": edition.edition(),
                 "speed_curves": {k: [list(p) for p in v] for k, v in speedcurve.PRESETS.items()},
-                "api": API_VERSION, "pro_page": "/pro?lang=fr", "licence": licence.status(),
+                "api": API_VERSION, "pro_page": f"/pro?lang={LANG.get()}", "licence": licence.status(),
                 "extras": {f: licence.allowed(f) for f in licence.FEATURES}, "sticker_shapes": stickers.SHAPES, "sticker_corners": list(stickers.CORNERS),
                 "fonts": sorted(p.name for p in FONTS_DIR.glob("*.ttf"))}
 
@@ -330,6 +390,7 @@ def router() -> APIRouter:
     @r.post("/api/editeur/projet")
     def enregistrer(project: dict):
         from .render import merge_defaults
+        _need("editeur")
         proj = merge_defaults(project)
         paths.PROJ_DIR.mkdir(parents=True, exist_ok=True)
         dest = paths.PROJ_DIR / f"{_slug(proj.get('name'))}.json"
@@ -340,6 +401,7 @@ def router() -> APIRouter:
     def rendu(project: dict):
         from .render import merge_defaults
         from .render import PRO_QUALITY
+        _need("editeur")
         proj = merge_defaults(project)
         if not proj.get("clips"):
             raise HTTPException(400, _("La timeline est vide : ajoute au moins un clip."))
@@ -479,6 +541,7 @@ def router() -> APIRouter:
     @r.post("/api/editeur/modele")
     def modele(body: dict):
         from . import montage_templates
+        _need("editeur")
         try:
             return montage_templates.instantiate(str(body.get("name") or ""), PROXY_DIR)
         except ValueError as e:
@@ -488,6 +551,7 @@ def router() -> APIRouter:
     def suivi(body: dict):
         """Suivi d'objet : positions de l'objet du cadre `box` (fractions de la source) entre t0 et t1 (core/tracking.py)."""
         from . import tracking
+        _need("editeur")
         p = allowed(str(body.get("path") or ""))
         try:
             return tracking.track(str(p), float(body.get("t0") or 0), float(body.get("t1") or 0),

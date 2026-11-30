@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Miniatures Pro</title>
 <link rel="icon" href="/favicon.ico">
+<script src="/editeur/langue.js"></script>
 <style>
 :root {
   --fond: #0f1115; --panneau: #171a21; --panneau-2: #1e222b; --ligne: #2a2f3a; --texte: #e8eaef;
@@ -125,10 +126,15 @@ details.carte > .corps { padding: 0 14px 12px; }
 .filtres { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .filtres button { padding: 3px 10px; border-radius: 999px; font-size: 12px; }
 .filtres button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
-.galerie { display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 8px; overflow-x: auto; padding-bottom: 6px;
-  scroll-snap-type: x proximity; }
-.galerie button { flex-direction: column; align-items: stretch; padding: 4px; gap: 4px; white-space: normal; scroll-snap-align: start;
+.galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: 360px;
+  overflow-y: auto; padding: 2px 4px 6px 2px; overscroll-behavior: contain; }
+.galerie button { flex-direction: column; align-items: stretch; padding: 4px; gap: 4px; white-space: normal;
   text-align: left; font-size: 11.5px; line-height: 1.25; }
+.galerie .vide { grid-column: 1 / -1; color: var(--doux); font-size: 13px; padding: 10px 2px; }
+.cherche-modele { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.cherche-modele input { flex: 1 1 auto; min-width: 0; }
+.cherche-modele output { color: var(--doux); font-size: 12px; white-space: nowrap; }
+.filtres button small { opacity: .7; margin-left: 4px; }
 .galerie button img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: var(--panneau-2); display: block; }
 .galerie button[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
 .galerie button[hidden] { display: none; }
@@ -163,6 +169,8 @@ details.carte > .corps { padding: 0 14px 12px; }
   <a class="retour" href="/">MSV</a>
   <h1>🖼 Miniatures <b>Pro</b></h1>
   <span class="espace"></span>
+  <span data-msv-langue></span>
+  <a class="bouton" href="/miniature/studio" target="_blank" rel="noopener" title="Éditeur libre façon Canva : calques, textes, bandeaux, couleurs, ombres, format et résolution">🎨 Studio libre</a>
   <a id="edition" class="pastille" href="/pro?lang=fr" hidden>PRO</a>
 </header>
 <div id="verrou" class="verrou" role="status" hidden></div>
@@ -172,10 +180,11 @@ details.carte > .corps { padding: 0 14px 12px; }
     <details class="carte" id="sec-modele" open>
       <summary>1 · Modèle <span id="nom-modele" style="text-transform:none;letter-spacing:0;color:var(--texte)"></span></summary>
       <div class="corps">
-        <div class="filtres" id="filtres" role="group" aria-label="Styles">
-          <button data-style="" aria-pressed="true">Tous</button><button data-style="viral" aria-pressed="false">🔥 Viral</button>
-          <button data-style="minimaliste" aria-pressed="false">◻ Minimaliste</button><button data-style="tuto" aria-pressed="false">🎓 Tuto</button>
+        <div class="cherche-modele">
+          <input type="search" id="cherche-modele" placeholder="Chercher un modèle : sport, journal, crypto…" aria-label="Chercher un modèle">
+          <output id="nb-modeles" aria-live="polite"></output>
         </div>
+        <div class="filtres" id="filtres" role="group" aria-label="Catégories"></div>
         <div id="modeles" class="galerie" role="group" aria-label="Modèles de miniature"></div>
         <label class="ligne aide"><input type="checkbox" id="vignettes-moi"> Vignettes avec mon image</label>
         <div class="ligne" style="margin-top:6px">
@@ -199,14 +208,14 @@ details.carte > .corps { padding: 0 14px 12px; }
     <details class="carte" id="sec-textes" open>
       <summary>3 · Textes</summary>
       <div class="corps">
-        <label class="champ" data-f="numero"><span>Numéro</span><input type="text" id="f-numero" maxlength="40"></label>
-        <label class="champ" data-f="titre"><span>Titre <span class="aide">· <code>*mot*</code> = couleur</span></span><textarea id="f-titre" maxlength="200" rows="2"></textarea></label>
+        <label class="champ" data-f="numero"><span id="l-numero">Numéro</span><input type="text" id="f-numero" maxlength="40"></label>
+        <label class="champ" data-f="titre"><span><span id="l-titre">Titre</span> <span class="aide">· <code>*mot*</code> = couleur</span></span><textarea id="f-titre" maxlength="200" rows="2"></textarea></label>
         <div class="grille2">
-          <label class="champ" data-f="badge"><span>Badge</span><input type="text" id="f-badge" maxlength="60"></label>
-          <label class="champ" data-f="bandeau_label"><span>Bandeau : étiquette</span><input type="text" id="f-bandeau_label" maxlength="40"></label>
+          <label class="champ" data-f="badge"><span id="l-badge">Badge</span><input type="text" id="f-badge" maxlength="60"></label>
+          <label class="champ" data-f="bandeau_label"><span id="l-bandeau_label">Bandeau : étiquette</span><input type="text" id="f-bandeau_label" maxlength="40"></label>
           <label class="champ" data-f="bandeau"><span id="l-bandeau">Bandeau</span><input type="text" id="f-bandeau" maxlength="80"></label>
-          <label class="champ" data-f="label_a"><span>Étiquette 1</span><input type="text" id="f-label_a" maxlength="30"></label>
-          <label class="champ" data-f="label_b"><span>Étiquette 2</span><input type="text" id="f-label_b" maxlength="30"></label>
+          <label class="champ" data-f="label_a"><span id="l-label_a">Étiquette 1</span><input type="text" id="f-label_a" maxlength="30"></label>
+          <label class="champ" data-f="label_b"><span id="l-label_b">Étiquette 2</span><input type="text" id="f-label_b" maxlength="30"></label>
         </div>
         <div data-f="emoji">
           <label class="champ"><span>Emoji</span><input type="text" id="f-emoji" maxlength="8"></label>
@@ -294,6 +303,7 @@ details.carte > .corps { padding: 0 14px 12px; }
     </div>
     <div class="actions">
       <button id="creer" class="primaire">Créer la miniature</button>
+      <button id="studio" title="Continuer cette miniature dans le studio : chaque texte devient un calque à déplacer et styliser, avec couleurs, bandeaux, ombres et effets">🎨 Modifier dans le studio</button>
       <button id="variantes" title="Trois versions (couleurs et côtés différents) pour « Tester et comparer » de YouTube">Créer 3 variantes (test A/B)</button>
       <span id="msg" role="status" aria-live="polite"></span>
     </div>
@@ -315,6 +325,7 @@ details.carte > .corps { padding: 0 14px 12px; }
   </div>
 </main>
 
+<script src="/editeur/attente.js"></script>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -323,6 +334,20 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const FIELDS = ["titre", "badge", "bandeau_label", "bandeau", "label_a", "label_b", "numero", "emoji"];
 const CHECKS = ["guillemets", "fleche", "miroir", "detourer"];
 const EMOJIS = ["😱", "🤯", "🔥", "😂", "😡", "💰", "❌", "✅", "👀", "💯"];
+const ASTUCES = ["3 à 5 mots suffisent : le titre doit se lire en tout petit.",
+  "Un visage expressif attire plus de clics qu'un paysage.",
+  "Contraste fort : texte clair sur fond sombre, ou un bandeau derrière.",
+  "Laisse libre le coin en bas à droite : YouTube y affiche la durée.",
+  "« 3 variantes » prépare un test A/B pour « Tester et comparer » de YouTube.",
+  "« 🎨 Modifier dans le studio » transforme chaque texte en calque libre."];
+/* Import d'un fichier dans la médiathèque, avec l'écran d'attente commun (editeur/attente.js). */
+async function importFile(f) {
+  const w = MSV.attente("Import de l'image…", f.name, { now: true });
+  try {
+    const fd = new FormData(); fd.append("fichier", f);
+    return await (await api("/api/editeur/importer", { method: "POST", body: fd })).json();
+  } finally { w.done(); }
+}
 const OLD_SERVER = "MSV tourne avec une ancienne version : ferme sa fenêtre noire, relance-le, puis recharge cette page (Ctrl+F5).";
 const S = { cfg: null, spec: null, medias: [], seq: 0, ctl: null, timer: 0, url: "" };
 
@@ -397,21 +422,32 @@ function fillForm() {
 }
 
 // ------------------------------------------------------------------ galerie des modèles (vignettes)
-let vignTimer = 0;
-function loadVignettes() {
+let vignTimer = 0, vignGen = 0, vignObs = null;
+async function loadVignette(b) {   // une vignette, dessinée par MSV (ou l'exemple fait avec tes vidéos)
+  const gen = vignGen;
+  if (b.dataset.gen === String(gen)) return;
+  b.dataset.gen = String(gen);
+  const mine = $("#vignettes-moi").checked ? S.spec.images.filter((it) => it.path) : [];
+  try {
+    const r = await api("/api/miniature/vignette", { method: "POST", body: { modele: b.dataset.k, format: "16:9", images: mine } });
+    const blob = await r.blob();
+    if (gen !== vignGen) return;
+    const url = URL.createObjectURL(blob), img = b.querySelector("img");
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    img.src = url; img.dataset.url = url;
+  } catch (e) { delete b.dataset.gen; /* vignette indisponible : le nom suffit */ }
+}
+function loadVignettes() {   // 50 modèles : seules les vignettes visibles dans la galerie sont demandées
   clearTimeout(vignTimer);
   vignTimer = setTimeout(() => {
-    const mine = $("#vignettes-moi").checked ? S.spec.images.filter((it) => it.path) : [];
-    document.querySelectorAll("#modeles button").forEach((b, n) => {
-      setTimeout(async () => {
-        try {
-          const r = await api("/api/miniature/vignette", { method: "POST", body: { modele: b.dataset.k, format: "16:9", images: mine } });
-          const url = URL.createObjectURL(await r.blob()), img = b.querySelector("img");
-          if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-          img.src = url; img.dataset.url = url;
-        } catch (e) { /* vignette indisponible : le nom suffit */ }
-      }, n * 40);
-    });
+    vignGen += 1;
+    const buttons = [...document.querySelectorAll("#modeles button")];
+    if (!("IntersectionObserver" in window)) { buttons.forEach((b, n) => setTimeout(() => loadVignette(b), n * 40)); return; }
+    if (vignObs) vignObs.disconnect();
+    vignObs = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) loadVignette(e.target);
+    }, { root: $("#modeles"), rootMargin: "120px" });
+    buttons.forEach((b) => vignObs.observe(b));
   }, mine_changed_delay());
 }
 const mine_changed_delay = () => ($("#vignettes-moi").checked ? 700 : 0);
@@ -442,6 +478,7 @@ async function examplesBuild() {
   } catch (err) { $("#exemples-msg").textContent = "⚠ " + err.message; }
 }
 async function exampleReuse() {
+  const w = MSV.attente("Reprise de l'exemple…", "Images et moments des vidéos");
   try {
     const ex = await (await api("/api/miniature/exemple?modele=" + enc(S.spec.modele))).json();
     S.spec.images = ex.images.map((it) => ({ path: it.path, t: it.t || 0 }));
@@ -450,11 +487,24 @@ async function exampleReuse() {
     }
     renderSources(); refresh(0);
   } catch (err) { setMsg("Pas encore d'exemple pour ce modèle : clique sur « Créer les exemples avec mes vidéos ».", true); }
+  w.done();
 }
 
-function filterTemplates(style) {
+let curStyle = "";
+const plain = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function filterTemplates(style = curStyle) {   // catégorie choisie + mots cherchés (nom, description, clé)
+  curStyle = style;
+  const words = plain($("#cherche-modele").value).split(/\s+/).filter(Boolean);
   document.querySelectorAll("#filtres button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.style === style)));
-  document.querySelectorAll("#modeles button").forEach((b) => { b.hidden = !!style && S.cfg.templates[b.dataset.k].style !== style; });
+  let n = 0;
+  document.querySelectorAll("#modeles button").forEach((b) => {
+    const t = S.cfg.templates[b.dataset.k], hay = plain(`${t.name} ${t.desc} ${b.dataset.k}`);
+    b.hidden = (!!style && t.style !== style) || !words.every((w) => hay.includes(w));
+    if (!b.hidden) n += 1;
+  });
+  const total = Object.keys(S.cfg.templates).length;
+  $("#nb-modeles").textContent = n === total ? `${total} modèles` : `${n} sur ${total}`;
+  $("#modeles-vide").hidden = n > 0;
 }
 
 // ------------------------------------------------------------------ personnaliser
@@ -488,9 +538,8 @@ function bindPerso() {
   $("#ajout-image").onclick = () => $("#calque-fichier").click();
   $("#calque-fichier").addEventListener("change", async () => {
     const f = $("#calque-fichier").files[0]; if (!f) return;
-    const fd = new FormData(); fd.append("fichier", f);
     try {
-      const m = await (await api("/api/editeur/importer", { method: "POST", body: fd })).json();
+      const m = await importFile(f);
       S.medias.unshift(m); addLayer({ type: "image", contenu: m.path, taille: 35 });
     } catch (err) { setMsg(err.message, true); }
     $("#calque-fichier").value = "";
@@ -548,11 +597,14 @@ $("#poignees").addEventListener("pointerdown", (e) => {
   h.addEventListener("pointermove", move); h.addEventListener("pointerup", up);
 });
 
+const LABELS = { titre: "Titre", numero: "Numéro", badge: "Badge", bandeau: "Bandeau (en bas)", label_a: "Étiquette 1",
+                 label_b: "Étiquette 2", bandeau_label: "Bandeau : étiquette" };
 function showFields() {
   const t = tpl();
   $("#nom-modele").textContent = "· " + t.name;
   document.querySelectorAll("[data-f]").forEach((el) => { el.hidden = !t.fields.includes(el.dataset.f); });
-  $("#l-bandeau").textContent = S.spec.modele === "podcast" ? "Bandeau : nom" : S.spec.modele === "alerte" ? "Bandeau défilant" : "Bandeau (en bas)";
+  const L = t.labels || {};   // libellés propres au modèle (« Prix », « Score », « Point 1 »…)
+  for (const [f, def] of Object.entries(LABELS)) { const el = $("#l-" + f); if (el) el.textContent = L[f] || def; }
   $("#desc").textContent = t.desc;
   document.querySelectorAll("#modeles button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.spec.modele)));
   document.querySelectorAll("#formats button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === S.spec.format)));
@@ -571,9 +623,11 @@ function setTemplate(k) {
   fillForm(); showFields(); refresh(0);
   showSelected();
 }
-function showSelected() {   // la rangée de vignettes défile jusqu'au modèle choisi (sans faire défiler la page)
+function showSelected() {   // la galerie défile jusqu'au modèle choisi (sans faire défiler la page)
   const g = $("#modeles"), b = g.querySelector(`button[data-k="${S.spec.modele}"]`);
-  if (b && (b.offsetLeft < g.scrollLeft || b.offsetLeft + b.offsetWidth > g.scrollLeft + g.clientWidth)) g.scrollLeft = b.offsetLeft - 8;
+  if (!b || b.hidden) return;
+  const top = b.getBoundingClientRect().top - g.getBoundingClientRect().top + g.scrollTop;
+  if (top < g.scrollTop || top + b.offsetHeight > g.scrollTop + g.clientHeight) g.scrollTop = top - 8;
 }
 
 // ------------------------------------------------------------------ images
@@ -622,10 +676,8 @@ $("#sources").addEventListener("click", (e) => {
 });
 $("#fichier").addEventListener("change", async () => {
   const f = $("#fichier").files[0]; if (!f) return;
-  const fd = new FormData(); fd.append("fichier", f);
-  setMsg("Import de " + f.name + "…");
   try {
-    const m = await (await api("/api/editeur/importer", { method: "POST", body: fd })).json();
+    const m = await importFile(f);
     S.medias.unshift(m); setImage(importFor, { path: m.path, t: 0 }); renderSources(); refresh(0); setMsg("");
   } catch (err) { setMsg(err.message, true); }
   $("#fichier").value = "";
@@ -643,6 +695,8 @@ function refresh(delay = 300) {
     if (S.ctl) S.ctl.abort();
     S.ctl = new AbortController();
     $("#charge").hidden = false;
+    const w = S.bigWait ? MSV.attente("Détourage de la personne…", "La première fois, le modèle d'IA (26 Mo) se télécharge", { astuces: ASTUCES }) : null;
+    S.bigWait = false;
     try {
       const r = await api("/api/miniature/apercu", { method: "POST", body: payload(), signal: S.ctl.signal });
       const blob = await r.blob();
@@ -652,7 +706,7 @@ function refresh(delay = 300) {
       if ($("#msg").classList.contains("erreur") || $("#msg").textContent.startsWith("Détourage")) setMsg("");
     } catch (err) {
       if (err.name !== "AbortError" && seq === S.seq) setMsg(err.message, true);
-    } finally { if (seq === S.seq) $("#charge").hidden = true; }
+    } finally { if (seq === S.seq) $("#charge").hidden = true; if (w) w.done(); }
   }, delay);
 }
 
@@ -660,9 +714,12 @@ function refresh(delay = 300) {
 async function create(n) {
   const btns = [$("#creer"), $("#variantes")];
   btns.forEach((b) => { b.disabled = true; });
-  setMsg(n > 1 ? "Création des 3 variantes…" : "Création de la miniature…");
+  setMsg("");
+  const w = MSV.attente(n > 1 ? "Création des 3 variantes…" : "Création de la miniature…",
+    n > 1 ? "Couleurs et côtés différents, pour un test A/B" : "Dessin en double résolution, JPG de 2 Mo au plus", { now: true, astuces: ASTUCES });
   try {
     const r = await (await api("/api/miniature/creer", { method: "POST", body: { spec: payload(), variantes: n } })).json();
+    w.done();
     setMsg(n > 1 ? "3 variantes prêtes : envoie-les dans « Tester et comparer » de YouTube Studio." : "Miniature prête.");
     const t = Date.now();
     $("#resultats").innerHTML = r.files.map((f) => `<figure><img src="${f.url}&t=${t}" alt="${esc(f.name)}">
@@ -671,10 +728,14 @@ async function create(n) {
       <button data-montrer="${esc(f.path)}">Afficher dans le dossier</button></div></figure>`).join("");
   } catch (err) {
     setMsg(err.message, true);
-  } finally { btns.forEach((b) => { b.disabled = false; }); }
+  } finally { w.done(); btns.forEach((b) => { b.disabled = false; }); }
 }
 $("#creer").onclick = () => create(1);
 $("#variantes").onclick = () => create(3);
+$("#studio").onclick = () => {
+  try { localStorage.setItem("msv-studio-modele", JSON.stringify(payload())); } catch (e) { /* stockage indisponible */ }
+  window.open("/miniature/studio?modele=1", "_blank", "noopener");
+};
 $("#resultats").addEventListener("click", async (e) => {
   const p = e.target.dataset.montrer; if (!p) return;
   try { await api("/api/editeur/montrer", { method: "POST", body: { path: p } }); } catch (err) { setMsg(err.message, true); }
@@ -685,7 +746,7 @@ function bindInputs() {
   for (const f of FIELDS) $("#f-" + f).addEventListener("input", (e) => { S.spec[f] = e.target.value; refresh(); });
   for (const f of CHECKS) $("#f-" + f).addEventListener("change", (e) => {
     S.spec[f] = e.target.checked;
-    if (f === "detourer" && e.target.checked) setMsg("Détourage de la personne… (la première fois, le modèle de 26 Mo se télécharge)");
+    if (f === "detourer" && e.target.checked) S.bigWait = true;          // écran d'attente pendant le détourage
     refresh(0);
   });
   for (const f of ["accent", "badge_color"]) $("#f-" + f).addEventListener("input", (e) => { S.spec[f] = e.target.value.toUpperCase(); refresh(150); });
@@ -698,9 +759,8 @@ function bindInputs() {
   $("#logo-importer").onclick = () => $("#logo-fichier").click();
   $("#logo-fichier").addEventListener("change", async () => {
     const f = $("#logo-fichier").files[0]; if (!f) return;
-    const fd = new FormData(); fd.append("fichier", f);
     try {
-      const m = await (await api("/api/editeur/importer", { method: "POST", body: fd })).json();
+      const m = await importFile(f);
       S.medias.unshift(m); S.spec.logo = m.path; fillLogos(); refresh(0);
     } catch (err) { $("#charte-note").textContent = err.message; }
     $("#logo-fichier").value = "";
@@ -720,8 +780,14 @@ async function start() {
   if (q.get("format") && cfg.formats[q.get("format")]) S.spec.format = q.get("format");
 
   $("#modeles").innerHTML = Object.entries(cfg.templates).map(([key, t]) =>
-    `<button data-k="${key}" aria-pressed="false" title="${esc(t.desc)}"><img alt=""><span><span aria-hidden="true">${t.ico}</span> ${esc(t.name)}</span></button>`).join("");
+    `<button data-k="${key}" aria-pressed="false" title="${esc(t.desc)}"><img alt=""><span><span aria-hidden="true">${t.ico}</span> ${esc(t.name)}</span></button>`).join("")
+    + `<p id="modeles-vide" class="vide" hidden>Aucun modèle ne correspond. Essaie un autre mot ou « Tous ».</p>`;
+  const count = (st) => Object.values(cfg.templates).filter((t) => !st || t.style === st).length;
+  $("#filtres").innerHTML = [["", "Tous"], ...Object.entries(cfg.styles || {})].map(([st, name]) =>
+    `<button data-style="${st}" aria-pressed="${st === ""}">${esc(name)}<small>${count(st)}</small></button>`).join("");
   $("#filtres").onclick = (e) => { const b = e.target.closest("button"); if (b) filterTemplates(b.dataset.style); };
+  $("#cherche-modele").addEventListener("input", () => filterTemplates());
+  filterTemplates("");
   $("#vignettes-moi").addEventListener("change", loadVignettes);
   $("#exemples-creer").onclick = examplesBuild;
   $("#exemple-reprendre").onclick = exampleReuse;
@@ -732,8 +798,8 @@ async function start() {
   $("#modeles").onclick = (e) => { const b = e.target.closest("button"); if (b) setTemplate(b.dataset.k); };
   $("#formats").innerHTML = Object.keys(cfg.formats).map((f) => `<button data-k="${f}" aria-pressed="false">${f}</button>`).join("");
   $("#formats").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.spec.format = b.dataset.k; showFields(); refresh(0); } };
-  $("#f-police").innerHTML = cfg.fonts.map((f) => `<option>${esc(f)}</option>`).join("");
-  $("#f-logo_pos").innerHTML = cfg.logo_positions.map((v) => `<option>${esc(v)}</option>`).join("");
+  $("#f-police").innerHTML = cfg.fonts.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join("");
+  $("#f-logo_pos").innerHTML = cfg.logo_positions.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
   if (cfg.charte && Object.keys(cfg.charte).length) {      // ma charte : appliquée d'office
     Object.assign(S.spec, cfg.charte);
     $("#charte-retirer").hidden = false;

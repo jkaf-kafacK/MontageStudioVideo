@@ -6,6 +6,8 @@ choisie). Dessinées par MSV : aucune image soumise à des droits d'auteur n'est
   ville      paysage urbain au coucher du soleil (jeu, voyage, actu)
   plat       assiette vue de dessus (cuisine)
   bureau     écran d'ordinateur sur un bureau (tuto, finance, productivité)
+  paysage    montagnes et lac (voyage, documentaire, espace, calme)
+  produit    téléphone et sa boîte (test produit, unboxing)
 """
 from __future__ import annotations
 
@@ -111,12 +113,44 @@ def _desk() -> Image.Image:
     return im
 
 
+def _landscape() -> Image.Image:
+    """Montagnes au-dessus d'un lac, ciel clair."""
+    im = _gradient((120, 180, 235), (230, 240, 250))
+    d = ImageDraw.Draw(im)
+    d.ellipse((700, 70, 800, 170), fill=(255, 244, 200))
+    d.polygon([(0, 380), (180, 170), (330, 330), (470, 120), (650, 340), (790, 200), (W, 360), (W, H), (0, H)],
+              fill=(90, 110, 140))
+    for x, y in ((180, 170), (470, 120), (790, 200)):                                      # neige des sommets
+        d.polygon([(x, y), (x - 50, y + 60), (x + 50, y + 60)], fill=(245, 248, 252))
+    d.polygon([(0, 420), (220, 300), (420, 400), (640, 290), (W, 410), (W, H), (0, H)], fill=(50, 110, 80))
+    d.rectangle((0, 430, W, H), fill=(70, 140, 190))
+    for y in range(440, H, 14):                                                             # reflets du lac
+        d.line((100 + (y * 7) % 300, y, 260 + (y * 7) % 300, y), fill=(140, 195, 230), width=2)
+    return im.filter(ImageFilter.GaussianBlur(0.8))
+
+
+def _product() -> Image.Image:
+    """Téléphone et sa boîte sur une table."""
+    im = _gradient((70, 74, 86), (30, 32, 40))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 420, W, H), fill=(150, 120, 95))
+    d.rounded_rectangle((560, 190, 820, 450), radius=18, fill=(235, 235, 240))              # boîte
+    d.rectangle((560, 300, 820, 320), fill=(200, 60, 70))
+    d.rounded_rectangle((330, 70, 520, 470), radius=34, fill=(20, 20, 24))                   # téléphone
+    d.rounded_rectangle((345, 85, 505, 455), radius=26, fill=(60, 120, 230))
+    d.ellipse((380, 140, 470, 230), fill=(255, 210, 90))
+    d.rounded_rectangle((385, 100, 465, 112), radius=6, fill=(20, 20, 24))
+    return im.filter(ImageFilter.GaussianBlur(0.6))
+
+
 SAMPLES = {
     "personne": lambda: _person((240, 196, 160), (60, 40, 30), (230, 60, 60), (40, 60, 110), (15, 20, 40)),
     "personne2": lambda: _person((140, 90, 60), (25, 20, 18), (40, 170, 120), (110, 50, 120), (30, 15, 40), 0.42, False),
     "ville": _city,
     "plat": _plate,
     "bureau": _desk,
+    "paysage": _landscape,
+    "produit": _product,
 }
 
 # Illustrations utilisées par chaque modèle (vignettes de la page)
@@ -127,6 +161,18 @@ FOR_TEMPLATE = {
     "mot_geant": ["personne"], "defi": ["personne"], "reaction_sujet": ["personne", "ville"], "note": ["bureau"],
     "collage": ["ville", "personne2"], "minimaliste": ["plat"], "probleme_solution": ["bureau", "personne2"],
     "survie": ["personne", "ville"],
+    # bibliothèque (core/miniature_library.py)
+    "question": ["personne"], "zoom": ["personne2"], "cercle_rouge": ["ville"], "meme": ["personne"],
+    "prix_choc": ["personne2"], "reaction_ecran": ["personne", "ville"], "chrono": ["personne"], "journal": ["ville"],
+    "documentaire": ["paysage"], "enquete": ["personne2", "ville"], "chiffre_geant": ["personne"],
+    "interview": ["personne2"], "business": ["personne"], "crypto": ["personne2"], "tech": ["produit"],
+    "unboxing": ["produit"], "checklist": ["paysage"], "code": ["personne"], "tableau_noir": ["personne2"],
+    "espace": ["paysage"], "carte_postale": ["paysage"], "sport": ["personne"], "beaute": ["personne2"],
+    "magazine": ["personne"], "musique": ["ville"], "retro": ["ville"], "tier_list": ["personne", "personne2"],
+    "boss": ["personne"], "bicolore": ["plat"], "calme": ["paysage"],
+    "pop": ["personne"], "debat": ["personne", "personne2"], "visite": ["ville", "personne2"], "fait_divers": ["personne", "ville"],
+    "motivation": ["personne2"], "blog": ["plat"], "moodboard": ["ville", "personne2"], "affiche": ["plat"],
+    "manuscrit": ["personne2"],
 }
 
 

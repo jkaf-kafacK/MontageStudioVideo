@@ -22,6 +22,14 @@ from core.render import render_project  # noqa: E402
 FIX = ["-c:v", "libx264"] if ff.is_gpl_build(ff._find_ffmpeg()) else ["-c:v", "mpeg4", "-q:v", "2"]
 
 
+
+@pytest.fixture(autouse=True)
+def editeur_autorise(monkeypatch):
+    """L'éditeur demande MSV Pro et une licence (testé dans test_export_pro) : ici, il est autorisé."""
+    from core import licence
+    allowed = licence.allowed
+    monkeypatch.setattr(licence, "allowed", lambda feature: feature == "editeur" or allowed(feature))
+
 @pytest.fixture
 def dossiers(tmp_path, monkeypatch):
     for name in ("MEDIA_DIR", "OUT_DIR", "PROJ_DIR"):

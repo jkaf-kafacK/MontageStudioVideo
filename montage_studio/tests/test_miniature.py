@@ -179,13 +179,114 @@ def test_logo_dessine_dans_le_coin_choisi():
 def test_nouveaux_modeles_listes():
     for key in ("gaming", "cuisine", "finance", "vlog"):
         assert key in miniature.TEMPLATES and key in miniature.RENDERERS
-    assert len(miniature.TEMPLATES) == 20
+    assert len(miniature.TEMPLATES) == 59
     for key in ("versus", "horreur", "mot_geant", "defi", "reaction_sujet", "note", "collage", "minimaliste",
                 "probleme_solution"):
         tpl = miniature.TEMPLATES[key]
         assert key in miniature.RENDERERS and tpl["desc"] and set(tpl["example"]) <= set(miniature.DEFAULTS)
         if tpl["images"] == 2:
             assert len(tpl["sources"]) == 2                        # libellés des deux images dans la page
+
+
+def test_bibliotheque_de_59_modeles():
+    """59 modèles complets, chacun dans une des 7 catégories, avec un dessin, une illustration et un rôle d'exemple."""
+    from core import miniature_examples, miniature_library, miniature_samples
+    T = miniature.TEMPLATES
+    assert len(T) == 59 and len(miniature_library.TEMPLATES) == 39 and set(T) == set(miniature.RENDERERS)
+    assert sum(len(k) for k in miniature.STYLES.values()) == 59 and set(miniature.STYLES) == set(miniature.STYLE_NAMES)
+    assert len({t["name"] for t in T.values()}) == 59                         # noms distincts dans la galerie
+    for key, tpl in T.items():
+        assert tpl["style"] in miniature.STYLE_NAMES and tpl["desc"] and tpl["ico"], key
+        assert set(tpl["example"]) <= set(miniature.DEFAULTS) and set(tpl["fields"]) <= set(miniature.DEFAULTS), key
+        assert set(tpl.get("labels", {})) <= set(tpl["fields"]), key          # libellé d'un champ affiché
+        if tpl["images"] == 2:
+            assert len(tpl.get("sources", [])) == 2 or key in ("podcast", "avant_apres", "gaming"), key
+        assert key in miniature_samples.FOR_TEMPLATE and key in miniature_examples.ROLES, key
+        assert all(n in miniature_samples.SAMPLES for n in miniature_samples.FOR_TEMPLATE[key]), key
+        if "detourer" in tpl["fields"]:
+            assert key in miniature.CUTOUT, key
+    assert miniature.config()["styles"] == miniature.STYLE_NAMES
+
+
+def test_modeles_de_la_bibliotheque_avec_images(monkeypatch):
+    """Chaque nouveau modèle se dessine avec ses illustrations, et avec une image PNG détourée."""
+    from core import miniature_library, miniature_samples
+    png = paths.MEDIA_DIR / "detoure.png"
+    im = Image.new("RGBA", (400, 500), (0, 0, 0, 0))
+    im.paste((230, 190, 160, 255), (120, 80, 280, 500))
+    im.save(png)
+    for key in miniature_library.TEMPLATES:
+        tpl = miniature.TEMPLATES[key]
+        a = miniature.render({**tpl["example"], "modele": key, "images": miniature_samples.images_for(key)},
+                             scale=0.25, ss=1, cutout=False)
+        b = miniature.render({**tpl["example"], "modele": key, "images": [{"path": str(png)}] * tpl["images"],
+                              "miroir": True}, scale=0.25, ss=1, cutout=False)
+        assert a.size == b.size == (320, 180) and a.tobytes() != b.tobytes(), key
+
+
+def test_contour_seulement_si_demande_sur_les_modeles_sans_contour():
+    """Texte foncé (journal, beauté…) : pas de contour noir forcé ; il revient si on le demande."""
+    base = {"modele": "journal", "titre": "LA FIN D'UNE *ÉPOQUE*"}
+    ref = miniature.render(base, scale=0.4, ss=1).tobytes()
+    assert miniature.render({**base, "contour": 2}, scale=0.4, ss=1).tobytes() != ref
+    assert miniature.render({**base, "contour_couleur": "#FF0000"}, scale=0.4, ss=1).tobytes() != ref
+
+
+def test_checklist_et_carte_postale():
+    sans = miniature.render({"modele": "checklist", "titre": "X", "label_a": "", "label_b": "", "bandeau": ""}, scale=0.4, ss=1)
+    avec = miniature.render({"modele": "checklist", "titre": "X", "label_a": "UN", "label_b": "DEUX", "bandeau": "TROIS"},
+                            scale=0.4, ss=1)
+    assert sans.tobytes() != avec.tobytes()
+    a = miniature.render({"modele": "carte_postale", "titre": "DAKAR"}, scale=0.4, ss=1)
+    b = miniature.render({"modele": "carte_postale", "titre": "LISBONNE"}, scale=0.4, ss=1)
+    assert a.tobytes() != b.tobytes()
+
+
+def test_modeles_d_apres_miniatures_reelles():
+    """Les 9 modèles ajoutés d'après des miniatures réelles, dans les trois formats."""
+    from core import miniature_samples
+    for key in ("pop", "debat", "visite", "motivation", "blog", "moodboard", "affiche", "manuscrit", "fait_divers"):
+        tpl = miniature.TEMPLATES[key]
+        for fmt in ("16:9", "9:16", "1:1"):
+            im = miniature.render({**tpl["example"], "modele": key, "format": fmt,
+                                   "images": miniature_samples.images_for(key)}, scale=0.2, ss=1, cutout=False)
+            assert im.size == tuple(round(v * 0.2) for v in miniature.SIZES[fmt]), (key, fmt)
+    a = miniature.render({"modele": "debat", "titre": "OUI", "bandeau": "NON", "label_a": ""}, scale=0.3, ss=1)
+    b = miniature.render({"modele": "debat", "titre": "OUI", "bandeau": "NON", "label_a": "Un article"}, scale=0.3, ss=1)
+    assert a.tobytes() != b.tobytes()                                   # titre de l'article dans la capture
+    base = {"modele": "fait_divers", "format": "9:16", "badge": "", "bandeau_label": ""}
+    one = miniature.render({**base, "titre": "La vague qui a frappé Boston"}, scale=0.2, ss=1)
+    two = miniature.render({**base, "titre": "La vague qui a frappé *Boston*"}, scale=0.2, ss=1)
+    assert one.tobytes() != two.tobytes()                               # le dernier *mot* passe en géant
+    from core import miniature_library as L
+    assert L._split_title("La vague de mélasse qui a tué 21 personnes à") == ("La vague de mélasse",
+                                                                               "qui a tué 21 personnes à")
+    assert L._split_title("Le secret" + chr(10) + "des pyramides") == ("Le secret", "des pyramides")  # coupure choisie
+    assert L._split_title("Incroyable découverte") == ("Incroyable découverte", "")
+    assert L._gothic_font()                                             # gothique, sinon empattements
+
+
+def test_police_manuscrite_et_typographie():
+    from core import miniature_library as L
+    s = miniature.normalize({"modele": "manuscrit"})
+    f = L._script_font(s)
+    assert f in miniature.list_fonts() or Path(f).is_file() or f == miniature.UI_FONT
+    s["police"] = miniature.UI_FONT
+    assert L._script_font(s) == miniature.UI_FONT                       # la police choisie dans la page l'emporte
+    toks = miniature._tokens("Vraiment ? « Oui » !", upper=False)
+    words = ["".join(p for p, _hl in w) for w in toks if w != "\n"]
+    assert words == ["Vraiment\u00a0?", "«\u00a0Oui\u00a0»\u00a0!"]      # jamais « ? » seul en début de ligne
+    low = Image.new("RGBA", (400, 120), (0, 0, 0, 0))
+    up = low.copy()
+    miniature._text(low, "abc", (0, 0, 400, 120), start=80, accent="#FFD60A", upper=False)
+    miniature._text(up, "abc", (0, 0, 400, 120), start=80, accent="#FFD60A")
+    assert low.tobytes() != up.tobytes()
+
+
+def test_page_galerie_bibliotheque():
+    html = (ROOT / "editeur" / "miniature.html").read_text(encoding="utf-8")
+    assert 'id="cherche-modele"' in html and 'id="nb-modeles"' in html and "IntersectionObserver" in html
+    assert "cfg.styles" in html and "t.labels" in html and 'id="l-numero"' in html
 
 
 def test_mot_geant_detoure_toujours(monkeypatch):
@@ -260,7 +361,7 @@ def test_vignettes_des_modeles(client, monkeypatch, tmp_path):
     assert client.post("/api/miniature/vignette", json={"modele": "inconnu"}).status_code == 404
     r = client.post("/api/miniature/vignette", json={"modele": "choc", "images": [{"path": str(ROOT / "app.py")}]})
     assert r.status_code == 403
-    assert {t["style"] for t in miniature.TEMPLATES.values()} == {"viral", "minimaliste", "tuto"}
+    assert {t["style"] for t in miniature.TEMPLATES.values()} == set(miniature.STYLE_NAMES)
 
 
 def test_survie_jour_x():

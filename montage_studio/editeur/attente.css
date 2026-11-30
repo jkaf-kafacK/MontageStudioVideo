@@ -1,0 +1,55 @@
+/* Écran d'attente et questions communs aux pages de MSV (editeur/attente.js). Couleurs : celles de la page
+   (--panneau, --texte, --accent… ; --carte et --fond pour la page Pro), sinon le thème sombre de MSV. */
+.msv-attente { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center;
+  background: rgba(8, 10, 14, .45); backdrop-filter: blur(2px); animation: msv-fondu .2s ease-out;
+  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+.msv-attente[hidden] { display: none !important; }
+@keyframes msv-fondu { from { opacity: 0; } }
+.msv-attente-carte { background: var(--panneau, var(--carte, #171a21)); color: var(--texte, #e8eaef); border: 1px solid var(--ligne, #2a2f3a);
+  border-radius: 16px; padding: 22px 26px; min-width: 300px; max-width: min(440px, calc(100vw - 32px)); display: grid;
+  justify-items: center; gap: 6px; text-align: center; box-shadow: 0 16px 50px rgba(0, 0, 0, .45); }
+.msv-at-titre { font-size: 15px; margin-top: 8px; }
+.msv-at-detail, .msv-at-astuce { color: var(--doux, #9aa1ae); }
+.msv-at-astuce { font-style: italic; min-height: 1.4em; max-width: 360px; }
+.msv-at-barre { width: 100%; height: 6px; border-radius: 99px; background: var(--panneau-2, var(--fond, #1e222b)); overflow: hidden; margin-top: 6px; }
+.msv-at-barre[hidden] { display: none; }
+.msv-at-barre i { display: block; height: 100%; width: 0; background: var(--accent, #f97316); transition: width .2s; }
+
+/* le chargeur : une petite miniature dont les lignes de titre s'étirent */
+.msv-chargeur { width: 132px; aspect-ratio: 16 / 9; border-radius: 10px; position: relative; overflow: hidden;
+  border: 2px solid var(--accent, #f97316); background: linear-gradient(110deg, #20242d 30%, #343a48 45%, #20242d 60%);
+  background-size: 250% 100%; animation: msv-brille 1.5s linear infinite; }
+.msv-chargeur span { position: absolute; left: 10%; height: 13%; border-radius: 4px; transform-origin: left;
+  animation: msv-ligne 1.3s ease-in-out infinite; }
+.msv-chargeur span:nth-child(1) { top: 20%; width: 52%; background: var(--accent, #f97316); }
+.msv-chargeur span:nth-child(2) { top: 42%; width: 40%; background: #FFD60A; animation-delay: .15s; }
+.msv-chargeur span:nth-child(3) { top: 64%; width: 26%; background: #E53935; animation-delay: .3s; }
+.msv-chargeur span:nth-child(4) { left: auto; right: 9%; top: 22%; width: 24%; height: auto; aspect-ratio: 1; border-radius: 50%;
+  background: #f1f1f1; transform-origin: center; animation: msv-pouls 1.3s ease-in-out infinite; }
+@keyframes msv-brille { to { background-position: -150% 0; } }
+@keyframes msv-ligne { 0%, 100% { transform: scaleX(.3); } 50% { transform: scaleX(1); } }
+@keyframes msv-pouls { 0%, 100% { transform: scale(.75); opacity: .6; } 50% { transform: scale(1); opacity: 1; } }
+
+/* question (remplace la fenêtre du navigateur) */
+.msv-question { border: 1px solid var(--ligne, #2a2f3a); border-radius: 14px; background: var(--panneau, var(--carte, #171a21));
+  color: var(--texte, #e8eaef); width: min(430px, calc(100% - 24px)); text-align: center; padding: 22px 22px 16px;
+  font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+.msv-question[open] { animation: msv-entree .16s ease-out; }
+@keyframes msv-entree { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.msv-question::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); }
+.msv-question h2 { font-size: 17px; margin: 8px 0 6px; color: var(--texte, #e8eaef); text-transform: none; letter-spacing: 0; }
+.msv-question p { color: var(--doux, #9aa1ae); margin: 0 0 16px; line-height: 1.5; white-space: pre-line; }
+.msv-q-ico { font-size: 28px; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent, #f97316) 16%, var(--panneau-2, var(--fond, #1e222b))); }
+.msv-question.msv-risque .msv-q-ico { background: color-mix(in srgb, var(--danger, #ef4444) 18%, var(--panneau-2, var(--fond, #1e222b))); }
+.msv-q-pied { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.msv-q-pied button { min-width: 110px; padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit;
+  border: 1px solid var(--ligne, #2a2f3a); background: var(--panneau-2, var(--fond, #1e222b)); color: var(--texte, #e8eaef); }
+.msv-q-pied button:hover { border-color: var(--doux, #9aa1ae); }
+.msv-q-pied button:focus-visible { outline: 2px solid var(--accent, #f97316); outline-offset: 2px; }
+.msv-q-pied .msv-q-oui { background: var(--accent, #f97316); border-color: var(--accent, #f97316); color: #111; font-weight: 700; }
+.msv-question.msv-risque .msv-q-oui { background: var(--danger, #ef4444); border-color: var(--danger, #ef4444); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .msv-attente, .msv-question[open], .msv-chargeur, .msv-chargeur span { animation: none !important; }
+}

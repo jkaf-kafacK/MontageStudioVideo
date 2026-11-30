@@ -6,6 +6,7 @@
 <title>Éditeur MSV</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/editeur/editeur.css">
+<script src="/editeur/langue.js"></script>
 </head>
 <body>
 <header class="barre">
@@ -15,6 +16,7 @@
     <select id="format"></select>
   </label>
   <span class="espace"></span>
+  <span data-msv-langue></span>
   <button id="annuler" title="Annuler (Ctrl+Z)">↶</button>
   <button id="refaire" title="Rétablir (Ctrl+Y)">↷</button>
   <button id="modeles" title="Montages tout prêts : remplace les plans par tes vidéos">Modèles</button>
@@ -222,6 +224,7 @@
 </div>
 <div id="menu" class="menu" role="menu" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/editeur/attente.js"></script>
 <script src="/editeur/editeur.js"></script>
 </body>
 </html>
