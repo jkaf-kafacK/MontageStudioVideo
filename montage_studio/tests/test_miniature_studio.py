@@ -266,6 +266,8 @@ def test_pages_des_editeurs_dans_la_langue_choisie():
     c = TestClient(app, base_url="http://127.0.0.1:7860")
     r = c.get("/miniature/studio", headers={"Accept-Language": "fr-FR"})
     assert '<html lang="fr">' in r.text and 'window.MSV_LANGUE = {"lang": "fr"' in r.text
+    assert '<html lang="en">' in c.get("/miniature", headers={"Accept-Language": "en-US,en;q=0.9"}).text
+    assert '<html lang="fr">' in c.get("/miniature").text               # ni cookie ni navigateur : français
     r = c.post("/api/langue", json={"lang": "it"})                      # le menu des éditeurs
     assert r.status_code == 200 and "langue=it" in r.headers["set-cookie"]
     assert c.get("/api/langue").json()["lang"] == "it"

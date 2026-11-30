@@ -50,13 +50,15 @@ def placeholders_ok(fr: str, tr: str) -> bool:
 
 
 def lang_of(request: Request, asked: str | None = None) -> str:
-    """Langue d'une page : demandée (?lang=), sinon celle choisie dans MSV (cookie), sinon celle du navigateur."""
+    """Langue d'une page : demandée (?lang=), sinon celle choisie dans MSV (cookie), sinon celle du navigateur ;
+    le français si rien ne l'indique (pas d'en-tête Accept-Language)."""
     if asked in LANGS:
         return asked
     cookie = request.cookies.get("langue")
     if cookie in LANGS:
         return cookie
-    return pick_lang(request.headers.get("accept-language"))
+    accept = request.headers.get("accept-language")
+    return pick_lang(accept) if accept else DEFAULT_LANG
 
 
 def page(html: str, lang: str) -> str:
