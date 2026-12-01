@@ -1,4 +1,4 @@
-; Installateur Windows de Montage Studio Video (Inno Setup 6).
+; Installateur Windows de FilCutPush (Inno Setup 6).
 ; Compilé automatiquement par GitHub Actions :  ISCC.exe /DAppVersion=1.2.0 installer\MontageStudioVideo.iss
 ; Avant compilation, le workflow place uv.exe dans ce dossier et écrit montage_studio\VERSION.
 ;
@@ -8,7 +8,9 @@
 ; (compilée par : cd desktop, puis npm install et npm run build ; voir desktop\README.md).
 
 #ifdef Pro
-  #define AppName "Montage Studio Video Pro"
+  #define AppName "FilCutPush Pro"
+  ; ancien nom : garde le dossier d'installation, retire les anciens raccourcis
+  #define OldName "Montage Studio Video Pro"
   #define Suffix "-Pro"
   #if !FileExists(AddBackslash(SourcePath) + "pro\LICENCE-PRO.txt")
     #error Édition pro : il manque installer\pro\LICENCE-PRO.txt (conditions de licence de la version pro)
@@ -21,7 +23,8 @@
     #error Édition pro : il manque MSV-Editeur.exe (lance : cd desktop, puis npm install et npm run build)
   #endif
 #else
-  #define AppName "Montage Studio Video"
+  #define AppName "FilCutPush"
+  #define OldName "Montage Studio Video"
   #define Suffix ""
 #endif
 #ifndef AppVersion
@@ -46,7 +49,8 @@ AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 ; Installation pour l'utilisateur courant : aucune fenêtre « Autoriser les modifications ».
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\{#AppName}
+; dossier de l'ancien nom : les mises à jour s'installent par-dessus, au même endroit
+DefaultDirName={localappdata}\Programs\{#OldName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
@@ -82,10 +86,10 @@ Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [CustomMessages]
-french.FirstRun=Au premier lancement, Montage Studio Video télécharge Python et ses composants (environ 400 Mo, une seule fois). Une connexion Internet est nécessaire.
-english.FirstRun=On first launch, Montage Studio Video downloads Python and its components (about 400 MB, only once). An Internet connection is required.
-italian.FirstRun=Al primo avvio, Montage Studio Video scarica Python e i suoi componenti (circa 400 MB, una sola volta). È necessaria una connessione Internet.
-spanish.FirstRun=En el primer inicio, Montage Studio Video descarga Python y sus componentes (unos 400 MB, una sola vez). Se necesita conexión a Internet.
+french.FirstRun=Au premier lancement, FilCutPush télécharge Python et ses composants (environ 400 Mo, une seule fois). Une connexion Internet est nécessaire.
+english.FirstRun=On first launch, FilCutPush downloads Python and its components (about 400 MB, only once). An Internet connection is required.
+italian.FirstRun=Al primo avvio, FilCutPush scarica Python e i suoi componenti (circa 400 MB, una sola volta). È necessaria una connessione Internet.
+spanish.FirstRun=En el primer inicio, FilCutPush descarga Python y sus componentes (unos 400 MB, una sola vez). Se necesita conexión a Internet.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -120,8 +124,17 @@ Name: "{group}\{#AppName}"; Filename: "{app}\lancer_msv.bat"; WorkingDir: "{app}
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\lancer_msv.bat"; WorkingDir: "{app}"; IconFilename: "{app}\app\assets\montage_studio.ico"; Tasks: desktopicon
 #ifdef Pro
-Name: "{group}\MSV Éditeur"; Filename: "{app}\MSV-Editeur.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\MSV Éditeur"; Filename: "{app}\MSV-Editeur.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\FilCutPush Éditeur"; Filename: "{app}\MSV-Editeur.exe"; WorkingDir: "{app}"
+Name: "{userdesktop}\FilCutPush Éditeur"; Filename: "{app}\MSV-Editeur.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+#endif
+
+[InstallDelete]
+; raccourcis de l'ancien nom (Montage Studio Video, MSV Éditeur), remplacés par ceux de FilCutPush
+Type: files; Name: "{group}\{#OldName}.lnk"
+Type: files; Name: "{userdesktop}\{#OldName}.lnk"
+#ifdef Pro
+Type: files; Name: "{group}\MSV Éditeur.lnk"
+Type: files; Name: "{userdesktop}\MSV Éditeur.lnk"
 #endif
 
 [Run]

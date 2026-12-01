@@ -1,4 +1,4 @@
-"""Serveur MCP de MSV : chemins, outils sur de vrais fichiers (FFmpeg), protocole MCP en mémoire et en stdio."""
+"""Serveur MCP de FilCutPush : chemins, outils sur de vrais fichiers (FFmpeg), protocole MCP en mémoire et en stdio."""
 from __future__ import annotations
 
 import asyncio
@@ -26,7 +26,7 @@ def _ffmpeg(*args: str) -> None:
 
 @pytest.fixture()
 def msv(tmp_path, monkeypatch):
-    """Dossiers de MSV dans un dossier temporaire (rien n'est écrit dans les vrais dossiers)."""
+    """Dossiers de FilCutPush dans un dossier temporaire (rien n'est écrit dans les vrais dossiers)."""
     roots = {k: tmp_path / k for k in ("medias", "sorties", "projets")}
     for d in roots.values():
         d.mkdir()

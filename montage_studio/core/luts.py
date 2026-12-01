@@ -1,6 +1,6 @@
 """Filtres couleur LUT (tables de couleurs 3D, fichiers .cube) appliqués à toute la vidéo, avec une intensité.
 
-  * LUT de MSV : calculées par ce module (aucune licence tierce), écrites au premier usage dans le cache ;
+  * LUT de FilCutPush : calculées par ce module (aucune licence tierce), écrites au premier usage dans le cache ;
   * tes LUT : fichiers .cube posés dans le dossier « luts » de ton dossier de travail (export de DaVinci Resolve,
     Premiere, ou LUT achetées : vérifie leur licence).
 Le rendu utilise le filtre lut3d de FFmpeg (LGPL) ; l'aperçu utilise Pillow (Color3DLUT), même résultat.
@@ -55,7 +55,7 @@ BUILTIN = {
 
 
 def names() -> list[str]:
-    """Choix proposés : aucun, les LUT de MSV, puis les fichiers .cube de l'utilisateur."""
+    """Choix proposés : aucun, les LUT de FilCutPush, puis les fichiers .cube de l'utilisateur."""
     user = sorted(p.stem for p in USER_DIR.glob("*.cube")) if USER_DIR.is_dir() else []
     return [NONE, *BUILTIN, *(u for u in user if u not in BUILTIN)]
 
@@ -70,14 +70,14 @@ def _grid(n: int = SIZE) -> np.ndarray:
 def write_cube(name: str, out: Path, n: int = SIZE) -> Path:
     table = np.clip(BUILTIN[name](_grid(n)), 0.0, 1.0)
     out.parent.mkdir(parents=True, exist_ok=True)
-    lines = [f'TITLE "MSV {name}"', f"LUT_3D_SIZE {n}", "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"]
+    lines = [f'TITLE "FilCutPush {name}"', f"LUT_3D_SIZE {n}", "DOMAIN_MIN 0 0 0", "DOMAIN_MAX 1 1 1"]
     lines += [f"{r:.6f} {g:.6f} {b:.6f}" for r, g, b in table]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out
 
 
 def cube_path(name: str | None) -> Path | None:
-    """Fichier .cube d'un choix (None pour « aucun » ou un nom inconnu) ; les LUT de MSV sont écrites au besoin."""
+    """Fichier .cube d'un choix (None pour « aucun » ou un nom inconnu) ; les LUT de FilCutPush sont écrites au besoin."""
     if not name or name == NONE:
         return None
     user = USER_DIR / f"{name}.cube"

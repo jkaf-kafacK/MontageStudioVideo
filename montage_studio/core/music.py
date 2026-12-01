@@ -1,6 +1,6 @@
 """Musique de fond générée (libre de droits, 100 % locale) : nappes, basse, arpèges et rythme synthétisés.
 
-Quatre ambiances. La musique est fabriquée à la durée exacte de la vidéo (pas de raccord audible en boucle) ;
+Cinq ambiances. La musique est fabriquée à la durée exacte de la vidéo (pas de raccord audible en boucle) ;
 `seed` fait varier les notes d'une vidéo à l'autre dans une série.
 """
 from __future__ import annotations
@@ -22,6 +22,12 @@ MOODS = {
                   "kick": [0, 1, 2, 3], "hat": True, "heart": False, "pad": 0.04},
     "suspense": {"bpm": 70, "chords": [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 49, 52]], "arp": 0,
                  "kick": [], "hat": False, "heart": True, "pad": 0.06},
+    # mineur grave (ré mineur → si bémol → do → la majeur), ostinato de cordes dans le bas, timbales, bourdon
+    # et montée de cymbale toutes les quatre mesures
+    "épique et mystérieuse": {"bpm": 84, "chords": [[50, 53, 57, 64], [46, 50, 53, 60], [48, 52, 55, 62],
+                                                    [45, 49, 52, 59]], "arp": 8, "arp_oct": 0,
+                              "kick": [], "hat": False, "heart": False, "pad": 0.06, "timpani": [0, 1.5, 2],
+                              "drone": True, "swell": True},
 }
 
 
@@ -47,6 +53,21 @@ def _kick(amp: float = 0.16) -> np.ndarray:
     return amp * np.exp(-t * 22) * np.sin(2 * np.pi * (55 + 60 * np.exp(-t * 30)) * t)
 
 
+def _timpani(amp: float = 0.22) -> np.ndarray:
+    """Coup de timbale : fondamentale grave qui descend un peu, longue tenue, attaque bruitée."""
+    t = np.arange(int(0.9 * SR)) / SR
+    body = np.sin(2 * np.pi * (62 + 18 * np.exp(-t * 12)) * t) + 0.35 * np.sin(2 * np.pi * 2.7 * 62 * t)
+    hit = np.random.default_rng(7).standard_normal(len(t)) * np.exp(-t * 60) * 0.3
+    return amp * np.exp(-t * 4.5) * (body + hit)
+
+
+def _swell(dur: float, amp: float = 0.05) -> np.ndarray:
+    """Montée de cymbale (bruit filtré qui enfle) qui annonce la mesure suivante."""
+    n = int(dur * SR)
+    noise = np.diff(np.random.default_rng(11).standard_normal(n + 1))
+    return amp * (np.arange(n) / n) ** 2.5 * noise
+
+
 def synth(duration: float, mood: str = "inspirant", seed: int = 0) -> np.ndarray:
     """Signal stéréo (n, 2) entre -1 et 1."""
     cfg = MOODS.get(mood, MOODS["inspirant"])
@@ -67,15 +88,21 @@ def synth(duration: float, mood: str = "inspirant", seed: int = 0) -> np.ndarray
                   + 0.3 * np.sin(2 * np.pi * 2 * _hz(m) * tt) for m in ch)
         _add(out, start, cfg["pad"] * env * pad)
         _add(out, start, 0.07 * env * np.sin(2 * np.pi * _hz(ch[0] - 12) * tt))   # basse
+        if cfg.get("drone"):   # bourdon une octave sous la basse, sur la tonique : le fond reste sombre
+            _add(out, start, 0.05 * env * np.sin(2 * np.pi * _hz(chords[0][0] - 24) * tt))
         intro = k == 0 and duration > bar * 3   # première mesure : nappe seule
         if cfg["arp"] and not intro:
             step = bar / cfg["arp"]
             for j in range(cfg["arp"]):
-                note = ch[(j + int(rng.integers(0, 2))) % len(ch)] + 12
+                note = ch[(j + int(rng.integers(0, 2))) % len(ch)] + cfg.get("arp_oct", 12)
                 _add(out, start + j * step, _tone(_hz(note), min(0.5, step * 2), 9, 0.045))
         if not intro:
             for b in cfg["kick"]:
                 _add(out, start + b * beat, kick)
+            for b in cfg.get("timpani", []):
+                _add(out, start + b * beat, _timpani())
+            if cfg.get("swell") and k % 4 == 3:
+                _add(out, start + bar - beat * 2, _swell(beat * 2))
             if cfg["hat"]:
                 for b in range(4):
                     noise = rng.standard_normal(int(0.05 * SR)) * np.exp(-np.arange(int(0.05 * SR)) / SR * 80)

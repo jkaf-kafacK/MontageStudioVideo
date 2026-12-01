@@ -1,7 +1,7 @@
 """Page /pro. Édition libre : passage à l'édition pro (bouton « ⭐ Passer à Pro »). Édition pro : licence (bouton
 « 🔑 Licence Pro ») : état, activation d'une clé, retrait.
 
-La page présente MSV Pro, puis :
+La page présente FilCutPush Pro, puis :
   * l'ouvre si elle tourne déjà sur cet ordinateur (port 7870) ;
   * la démarre si elle est installée à côté (lancer_windows_pro.bat), dans sa propre fenêtre de console : la première
     fois, l'installation de son environnement prend quelques minutes ;
@@ -32,7 +32,7 @@ _started: dict[str, float] = {}
 
 
 def pro_url() -> str:
-    """Page de vente de MSV Pro (vide tant que la vente n'est pas ouverte) : variable MSV_PRO_URL, sinon fichier
+    """Page de vente de FilCutPush Pro (vide tant que la vente n'est pas ouverte) : variable MSV_PRO_URL, sinon fichier
     PRO_URL à côté de l'application (écrit par l'installateur). Modèle de page : docs/pro/index.html."""
     url = os.environ.get("MSV_PRO_URL", "").strip()
     if not url:
@@ -44,13 +44,13 @@ def pro_url() -> str:
 
 
 def launcher() -> Optional[Path]:
-    """Lanceur de l'édition pro installé à côté de cette copie de MSV (Windows), sinon None."""
+    """Lanceur de l'édition pro installé à côté de cette copie de FilCutPush (Windows), sinon None."""
     p = APP_DIR / "lancer_windows_pro.bat"
     return p if os.name == "nt" and p.is_file() else None
 
 
 def running(port: int = PRO_PORT, timeout: float = 0.8) -> bool:
-    """L'édition pro de MSV répond-elle sur ce port ?"""
+    """L'édition pro de FilCutPush répond-elle sur ce port ?"""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/editeur/config", timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8")).get("edition") == edition.PRO
@@ -104,30 +104,30 @@ def page_html(lang: str) -> str:
     e = html.escape
     st = state()
     items = "".join(f"<li><span>{ico}</span>{e(_(txt))}</li>" for ico, txt in INCLUDED)
-    labels = {"start": _("Démarrer MSV Pro"), "open": _("Ouvrir MSV Pro"),
-              "starting": _("MSV Pro démarre… La première fois, l'installation prend quelques minutes : "
+    labels = {"start": _("Démarrer FilCutPush Pro"), "open": _("Ouvrir FilCutPush Pro"),
+              "starting": _("FilCutPush Pro démarre… La première fois, l'installation prend quelques minutes : "
                             "laisse sa fenêtre noire ouverte."),
-              "late": _("MSV Pro met du temps à démarrer. Regarde sa fenêtre noire pour voir où il en est."),
-              "error": _("Impossible de démarrer MSV Pro."),
+              "late": _("FilCutPush Pro met du temps à démarrer. Regarde sa fenêtre noire pour voir où il en est."),
+              "error": _("Impossible de démarrer FilCutPush Pro."),
               "confirm": _("Retirer la licence de cet ordinateur ? Les extras Pro seront verrouillés jusqu'à la "
                            "prochaine activation."),
               # écran d'attente et question communs (editeur/attente.js)
-              "starting_title": _("Démarrage de MSV Pro…"), "activating": _("Activation de la licence…"),
+              "starting_title": _("Démarrage de FilCutPush Pro…"), "activating": _("Activation de la licence…"),
               "checking_key": _("Vérification de la clé"), "remove_title": _("Retirer la licence ?"),
-              "remove": _("Retirer"), "keep": _("Garder la licence"), "updating": _("Mise à jour de MSV…")}
+              "remove": _("Retirer"), "keep": _("Garder la licence"), "updating": _("Mise à jour de FilCutPush…")}
     if edition.is_pro():                          # édition pro : la page sert à la licence
         action = licence_card()
     elif st["state"] == "absent":
-        action = f"<p class='note'>{e(_('MSV Pro n’est pas installé sur cet ordinateur.'))}</p>"
-        action += (f"<a class='bouton' href='{e(st['buy'])}' target='_blank' rel='noopener'>{e(_('Obtenir MSV Pro'))}</a>"
-                   if st["buy"] else f"<p class='note'>{e(_('La vente de MSV Pro ouvrira bientôt.'))}</p>")
+        action = f"<p class='note'>{e(_('FilCutPush Pro n’est pas installé sur cet ordinateur.'))}</p>"
+        action += (f"<a class='bouton' href='{e(st['buy'])}' target='_blank' rel='noopener'>{e(_('Obtenir FilCutPush Pro'))}</a>"
+                   if st["buy"] else f"<p class='note'>{e(_('La vente de FilCutPush Pro ouvrira bientôt.'))}</p>")
     else:
         label = labels["open"] if st["state"] == "ouvert" else labels["start"]
         action = f"<button id='go' class='bouton' data-state='{st['state']}'>{e(label)}</button>" \
                  f"<p id='msg' class='note' role='status' aria-live='polite'></p>"
     return f"""<!doctype html>
 <html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{"MSV Pro · " + e(_("Licence")) if edition.is_pro() else "MSV Pro"}</title><link rel="icon" href="/favicon.ico">
+<title>{"FilCutPush Pro · " + e(_("Licence")) if edition.is_pro() else "FilCutPush Pro"}</title><link rel="icon" href="/favicon.ico">
 <style>
 :root {{ --fond:#FBF7F1; --carte:#fff; --texte:#2B2118; --doux:#6B5D50; --ligne:#EBD7BC; --accent:#A85F05; color-scheme:light; }}
 @media (prefers-color-scheme: dark) {{ :root {{ --fond:#17130E; --carte:#211B14; --texte:#F3E9DC; --doux:#BFAE99;
@@ -136,7 +136,8 @@ def page_html(lang: str) -> str:
 body {{ margin:0; background:var(--fond); color:var(--texte); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }}
 main {{ max-width:720px; margin:0 auto; padding:32px 16px 48px; }}
 .retour {{ color:var(--doux); text-decoration:none; font-size:14px; }}
-h1 {{ font-size:34px; margin:18px 0 4px; }} h1 b {{ color:var(--accent); }}
+@font-face {{ font-family:"Inter FilCutPush"; src:url("/editeur/inter.woff2") format("woff2"); font-weight:100 900; font-display:swap; }}
+h1 {{ font-family:"Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-size:34px; font-weight:600; letter-spacing:-0.025em; margin:18px 0 4px; }} h1 b {{ color:var(--accent); font-weight:700; }}
 .sous {{ color:var(--doux); margin:0 0 24px; }}
 .carte {{ background:var(--carte); border:1px solid var(--ligne); border-radius:14px; padding:18px 20px; margin-bottom:16px; }}
 h2 {{ font-size:15px; text-transform:uppercase; letter-spacing:.05em; color:var(--doux); margin:0 0 10px; }}
@@ -156,9 +157,9 @@ textarea {{ width:100%; font:13px/1.4 Consolas, monospace; border:1px solid var(
 @media (prefers-color-scheme: dark) {{ .etat-ok {{ color:#81C784; }} }}
 </style></head>
 <body><main>
-<a class="retour" href="/{lang}/">◀ {e(_("Retour à MSV"))}</a>
-<h1>⭐ MSV <b>Pro</b></h1>
-<p class="sous">{e(_("L'édition professionnelle de Montage Studio Video."))}</p>
+<a class="retour" href="/{lang}/">◀ {e(_("Retour à FilCutPush"))}</a>
+<h1>⭐ FilCutPush <b>Pro</b></h1>
+<p class="sous">{e(_("L'édition professionnelle de FilCutPush."))}</p>
 <section class="carte"><h2>{e(_("Ce que Pro apporte"))}</h2><ul class="inclus">{items}</ul></section>
 <section class="carte">{action}</section>
 <section class="carte" id="maj"><h2>{e(_("Mises à jour"))}</h2>
@@ -206,9 +207,9 @@ if (act) act.onclick = async () => {{
   act.disabled = false;
 }};
 const MAJ = {json.dumps({"none": _("Les mises à jour ne sont pas configurées sur cet ordinateur."),
-                          "uptodate": _("MSV est à jour."), "available": _("Nouvelle version disponible : {v}"),
+                          "uptodate": _("FilCutPush est à jour."), "available": _("Nouvelle version disponible : {v}"),
                           "checking": _("Vérification…"), "downloading": _("Téléchargement et vérification de l'installateur…"),
-                          "launched": _("L'installateur s'ouvre : suis ses étapes (il demandera de fermer MSV).")},
+                          "launched": _("L'installateur s'ouvre : suis ses étapes (il demandera de fermer FilCutPush).")},
                          ensure_ascii=False)};
 async function majVerifier() {{
   const msg = document.getElementById("maj-msg"), inst = document.getElementById("maj-installer");
@@ -285,7 +286,7 @@ def router() -> APIRouter:
     def licence_activer(body: dict):
         from fastapi import HTTPException
         if not edition.is_pro():
-            raise HTTPException(400, _("La licence s'active dans MSV Pro."))
+            raise HTTPException(400, _("La licence s'active dans FilCutPush Pro."))
         try:
             return licence.activate(str(body.get("cle") or ""))
         except ValueError as err:

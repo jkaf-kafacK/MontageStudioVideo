@@ -39,7 +39,8 @@ button:disabled { opacity: .45; cursor: default; }
   display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--panneau);
   border-bottom: 1px solid var(--ligne);
 }
-.marque { color: var(--accent); font-weight: 700; text-decoration: none; }
+@font-face { font-family: "Inter FilCutPush"; src: url("/editeur/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+.marque { color: var(--accent); font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-weight: 600; letter-spacing: -0.02em; text-decoration: none; }
 .nom {
   background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; font-weight: 600;
   min-width: 0; width: 220px;

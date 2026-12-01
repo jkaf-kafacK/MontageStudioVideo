@@ -125,7 +125,7 @@ def test_api_verrou_sans_pro(client):
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
     assert Image.open(io.BytesIO(r.content)).size == (619, 1100)      # aperçu réduit (filigrane : voir _watermark)
     r = client.post("/api/miniature/creer", json={"spec": {"modele": "top"}})
-    assert r.status_code == 403 and "MSV Pro" in r.json()["detail"]
+    assert r.status_code == 403 and "FilCutPush Pro" in r.json()["detail"]
     r = client.post("/api/miniature/apercu", json={"images": [{"path": str(ROOT / "app.py")}]})
     assert r.status_code == 403                                       # hors des dossiers de travail
     assert "Miniatures" in client.get("/miniature").text

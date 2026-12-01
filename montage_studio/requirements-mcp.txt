@@ -1,7 +1,7 @@
-# Serveur MCP de MSV (facultatif) : versions exactes avec empreintes SHA-256, installées par
+# Serveur MCP de FilCutPush (facultatif) : versions exactes avec empreintes SHA-256, installées par
 #   python mcp_server.py --installer
 # Paquets publiés avant le 2026-10-02 (règle des 2 semaines, comme requirements.lock). Seuls des paquets
-# absents de MSV sont ajoutés (--no-deps) : rien de ce qui est déjà installé ne change.
+# absents de FilCutPush sont ajoutés (--no-deps) : rien de ce qui est déjà installé ne change.
 # Licences : MIT (mcp, mcp-types, attrs, jsonschema, PyJWT, referencing, rpds-py), MIT-0 (cffi),
 # Apache-2.0 OU BSD-3-Clause (cryptography), BSD-3-Clause (pycparser, sse-starlette), PSF (pywin32).
 mcp==2.2.0 \

@@ -1,6 +1,6 @@
 "use strict";
 /* Langue des éditeurs du navigateur (studio miniature, page Miniatures, éditeur vidéo) : français, anglais, italien,
-   espagnol, comme le reste de MSV.
+   espagnol, comme le reste de FilCutPush.
 
    Le serveur sert chaque page dans la langue choisie (cookie « langue », le même que l'interface principale) et y
    ajoute la table de traduction (window.MSV_LANGUE, core/i18n_editeurs.py). Ce module traduit la page pendant son

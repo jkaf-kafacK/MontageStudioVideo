@@ -1,4 +1,4 @@
-"""Compte les téléchargements de Montage Studio Video sur GitHub Releases.
+"""Compte les téléchargements de FilCutPush sur GitHub Releases.
 
 Usage (depuis la racine du dépôt) :
     python outils/compte_telechargements.py                      # tableau par version et par fichier
@@ -52,7 +52,7 @@ def type_fichier(nom: str) -> str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Téléchargements de MSV sur GitHub Releases")
+    ap = argparse.ArgumentParser(description="Téléchargements de FilCutPush sur GitHub Releases")
     ap.add_argument("--depot", default=DEPOT, help=f"dépôt GitHub (par défaut : {DEPOT})")
     ap.add_argument("--historique", type=Path, help="fichier CSV auquel ajouter une ligne datée")
     a = ap.parse_args()

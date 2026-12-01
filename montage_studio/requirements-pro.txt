@@ -17,6 +17,6 @@ opencv-python-headless==4.14.0.94   # version testée
 onnxruntime==1.30.0   # version testée
 
 # Sous-titres automatiques et « Long → Shorts » (transcription au mot près) : faster-whisper et CTranslate2 (MIT),
-# SANS PyAV (son FFmpeg inclut x264 / x265, GPL) : MSV donne à Whisper le son décodé par son FFmpeg LGPL.
+# SANS PyAV (son FFmpeg inclut x264 / x265, GPL) : FilCutPush donne à Whisper le son décodé par son FFmpeg LGPL.
 faster-whisper==1.2.1   # version testée
 tokenizers==0.23.2      # compilée pour Python 3.12 (la 0.13 devrait l'être depuis les sources) ; voir overrides.txt

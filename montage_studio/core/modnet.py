@@ -47,7 +47,7 @@ def problem() -> str | None:
         import onnxruntime  # noqa: F401
     except ImportError:
         if ff.is_pro():
-            return _("Le détourage IA a besoin d'ONNX Runtime : ferme MSV Pro puis relance-le, il s'installe tout seul.")
+            return _("Le détourage IA a besoin d'ONNX Runtime : ferme FilCutPush Pro puis relance-le, il s'installe tout seul.")
         return _("Le détourage IA des miniatures a besoin d'ONNX Runtime. Dans le dossier de l'application, lance : "
                  "{cmd}", cmd="pip install onnxruntime")
     return None

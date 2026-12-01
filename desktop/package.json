@@ -2,7 +2,7 @@
   "name": "msv-editeur-bureau",
   "private": true,
   "version": "1.0.0",
-  "description": "Montage Studio Video : l'éditeur dans sa propre fenêtre (Tauri)",
+  "description": "FilCutPush : l'éditeur dans sa propre fenêtre (Tauri)",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build --no-bundle",

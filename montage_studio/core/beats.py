@@ -4,7 +4,7 @@ Sans dépendance lourde (pas de librosa) : numpy seul, avec la méthode classiqu
   1. enveloppe d'attaques = flux spectral (hausse d'énergie d'une trame à l'autre, sur une échelle logarithmique) ;
   2. tempo = autocorrélation de l'enveloppe, entre 60 et 180 BPM, avec une préférence douce autour de 120 ;
   3. temps = programmation dynamique (Ellis, 2007) : suite d'attaques fortes, espacées d'une période presque régulière.
-La musique générée par MSV (core/music.py) a un tempo connu : ses temps sont calculés exactement, sans analyse.
+La musique générée par FilCutPush (core/music.py) a un tempo connu : ses temps sont calculés exactement, sans analyse.
 """
 from __future__ import annotations
 

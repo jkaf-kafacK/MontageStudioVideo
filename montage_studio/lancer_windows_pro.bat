@@ -38,7 +38,7 @@ set "MSV_EDITION=pro"
 set "MONTAGE_FFMPEG=%FFPRO%"
 if "%MSV_PREPARER_SEULEMENT%"=="1" exit /b 0
 echo.
-echo  Montage Studio Video - EDITION PRO (test local) : http://127.0.0.1:7870/
+echo  FilCutPush - EDITION PRO (test local) : http://127.0.0.1:7870/
 echo  Port 7870 : l'edition libre (port 7860) peut rester ouverte a cote.
 echo.
 ".venv_pro\Scripts\python.exe" app.py --port 7870

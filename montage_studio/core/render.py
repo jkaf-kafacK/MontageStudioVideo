@@ -57,7 +57,7 @@ QUALITY = {
                  "final": ["-preset", "fast", "-crf", "21"], "abr": "160k"},
     "haute": {"scale": 1.0, "inter": ["-preset", "veryfast", "-crf", "16"],
               "final": ["-preset", "medium", "-crf", "18"], "abr": "192k"},
-    # MSV Pro avec licence active (core/licence.py) : 2160 px sur le petit côté (3840 × 2160 en 16:9)
+    # FilCutPush Pro avec licence active (core/licence.py) : 2160 px sur le petit côté (3840 × 2160 en 16:9)
     "4K": {"scale": 2.0, "inter": ["-preset", "veryfast", "-crf", "16"],
            "final": ["-preset", "medium", "-crf", "18"], "abr": "192k"},
 }

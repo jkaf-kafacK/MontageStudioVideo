@@ -1,4 +1,4 @@
-"""Séparation du son avec Demucs, lancée par MSV dans l'environnement séparé du clonage de voix (PyTorch) :
+"""Séparation du son avec Demucs, lancée par FilCutPush dans l'environnement séparé du clonage de voix (PyTorch) :
 python separation_worker.py demande.json
 
 Deux modèles :
@@ -10,12 +10,12 @@ Deux modèles :
   Option split_music = {"model": "htdemucs", "vocals": …, "rest": …} (4 pistes) : la musique trouvée passe ensuite
   dans htdemucs, qui sépare le chant des instruments (le modèle « cinematic » range le chant avec la musique).
 
-Entrée et sorties en float32 brut, stéréo entrelacé (MSV fait les conversions avec FFmpeg : aucun module audio
+Entrée et sorties en float32 brut, stéréo entrelacé (FilCutPush fait les conversions avec FFmpeg : aucun module audio
 de PyTorch n'est nécessaire). Le son est traité par morceaux de 30 s qui se chevauchent de 2 s (fondu entre deux
 morceaux) pour pouvoir afficher la progression ; Demucs découpe lui-même chaque morceau.
 
 Lignes écrites sur la sortie standard : « DEVICE cuda|cpu », « PART i n » après chaque morceau, « FIN ».
-Ce fichier n'importe rien de MSV.
+Ce fichier n'importe rien de FilCutPush.
 """
 import fractions
 import json

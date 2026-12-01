@@ -1,5 +1,5 @@
-/* Écran d'attente et questions communs aux pages de MSV (editeur/attente.js). Couleurs : celles de la page
-   (--panneau, --texte, --accent… ; --carte et --fond pour la page Pro), sinon le thème sombre de MSV. */
+/* Écran d'attente et questions communs aux pages de FilCutPush (editeur/attente.js). Couleurs : celles de la page
+   (--panneau, --texte, --accent… ; --carte et --fond pour la page Pro), sinon le thème sombre de FilCutPush. */
 .msv-attente { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center;
   background: rgba(8, 10, 14, .45); backdrop-filter: blur(2px); animation: msv-fondu .2s ease-out;
   font: 13px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }

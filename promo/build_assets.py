@@ -1,4 +1,4 @@
-"""Étape 1 de la vidéo de présentation : séquences d'exemple et démos rendues par le moteur MSV.
+"""Étape 1 de la vidéo de présentation : séquences d'exemple et démos rendues par le moteur FilCutPush.
 
     montage_studio\\.venv\\Scripts\\python.exe promo\\build_assets.py
 
@@ -99,15 +99,15 @@ def landscape(name: str) -> Path:
 
 
 SHORT_TEXT = {   # titre et sous-titres du Short de démonstration, par langue
-    "it": ("Il mio primo Short", "Montato in due minuti con Montage Studio Video, gratis e sul mio PC."),
-    "fr": ("Mon premier Short", "Monté en deux minutes avec Montage Studio Video, gratuit et sur mon PC."),
-    "en": ("My first Short", "Edited in two minutes with Montage Studio Video, free and on my PC."),
-    "es": ("Mi primer Short", "Editado en dos minutos con Montage Studio Video, gratis y en mi PC."),
+    "it": ("Il mio primo Short", "Montato in due minuti con FilCutPush, gratis e sul mio PC."),
+    "fr": ("Mon premier Short", "Monté en deux minutes avec FilCutPush, gratuit et sur mon PC."),
+    "en": ("My first Short", "Edited in two minutes with FilCutPush, free and on my PC."),
+    "es": ("Mi primer Short", "Editado en dos minutos con FilCutPush, gratis y en mi PC."),
 }
 
 
 def demos(clip_a: Path, clip_b: Path) -> None:
-    """Démos produites par le vrai moteur de Montage Studio Video."""
+    """Démos produites par le vrai moteur de FilCutPush."""
     jobs = {   # 16:9 -> 9:16 avec fond flouté
         "demo_vertical.mp4": {"format": "9:16", "fit": "flou", "clips": [{"path": str(clip_a), "end": 6}]},
     }

@@ -1,5 +1,5 @@
 """Outils ponctuels : silences, capture d'image, miniatures, extraction audio,
-convertisseur de temps, effacement de logo et logo MSV."""
+convertisseur de temps, effacement de logo et logo FilCutPush."""
 from __future__ import annotations
 
 import re
@@ -133,7 +133,7 @@ def format_time(seconds: float) -> str:
     return f"{int(h)}:{int(m):02d}:{s:05.2f}" if h >= 1 else f"{int(m)}:{s:05.2f}"
 
 
-# --------------------------------------------------------------------------- logos : effacer un logo, logo MSV
+# --------------------------------------------------------------------------- logos : effacer un logo, logo FilCutPush
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 MSV_LOGOS = {"icône": "logo_icon.png", "logo complet": "logo_dark.png"}   # logo_dark : texte clair, lisible sur vidéo
@@ -219,7 +219,7 @@ def _msv_logo_size(W: int, size: float, variant: str) -> tuple[str, int, int]:
 
 def add_msv_logo(path: str, out_path: str, position: str = "bas droite", size: float = 0.12,
                  opacity: float = 0.85, variant: str = "icône", on_progress=None) -> str:
-    """Ajoute le logo Montage Studio Video et mémorise sa zone dans la vidéo (pour pouvoir l'enlever ensuite)."""
+    """Ajoute le logo FilCutPush et mémorise sa zone dans la vidéo (pour pouvoir l'enlever ensuite)."""
     W, H = _video_size(path)
     file, lw, lh = _msv_logo_size(W, size, variant)
     x, y = logo_place(W, H, lw, lh, position)
@@ -234,7 +234,7 @@ def add_msv_logo(path: str, out_path: str, position: str = "bas droite", size: f
 
 
 def read_msv_logo_box(path: str) -> Optional[tuple[int, int, int, int]]:
-    """Zone du logo MSV mémorisée par add_msv_logo (None si la vidéo n'en contient pas)."""
+    """Zone du logo FilCutPush mémorisée par add_msv_logo (None si la vidéo n'en contient pas)."""
     err = ff.run_capture(["-i", str(path)])
     m = re.search(re.escape(MSV_TAG) + r"(\d+),(\d+),(\d+),(\d+)", err)
     return tuple(int(v) for v in m.groups()) if m else None
@@ -242,7 +242,7 @@ def read_msv_logo_box(path: str) -> Optional[tuple[int, int, int, int]]:
 
 def remove_msv_logo(path: str, out_path: str, position: str = "bas droite", size: float = 0.12,
                     variant: str = "icône", mode: str = "effacer", on_progress=None) -> tuple[str, bool]:
-    """Enlève le logo MSV. Renvoie (fichier, True si la zone exacte était mémorisée dans la vidéo)."""
+    """Enlève le logo FilCutPush. Renvoie (fichier, True si la zone exacte était mémorisée dans la vidéo)."""
     W, H = _video_size(path)
     box = read_msv_logo_box(path)
     exact = box is not None

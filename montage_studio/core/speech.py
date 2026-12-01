@@ -3,10 +3,10 @@
 * pauses : le script est découpé en phrases, chacune suivie d'un silence qui dépend de sa ponctuation
   (point, point d'exclamation, points de suspension, changement de paragraphe, balise ``[pause 1s]``) ;
 * texte parlé : nombres, heures, pourcentages, prix et sigles écrits en toutes lettres, puis dictionnaire de
-  prononciation de l'utilisateur (``MSV = èm-èss-vé``).
+  prononciation de l'utilisateur (``FilCutPush = fil-keutt-pouch``).
 
 Les sous-titres gardent le texte écrit par l'utilisateur : seul le texte envoyé au moteur de voix change.
-Ce module n'importe rien d'autre de MSV : le programme de clonage (environnement séparé) s'en sert aussi.
+Ce module n'importe rien d'autre de FilCutPush : le programme de clonage (environnement séparé) s'en sert aussi.
 """
 from __future__ import annotations
 
@@ -372,12 +372,12 @@ def parse_lexicon(text: str | None) -> list[tuple[re.Pattern, str]]:
         m = re.match(r"\s*(.+?)\s*(?:=|→|->)\s*(.+?)\s*$", line)
         if m:
             rules.append((m.group(1), m.group(2)))
-    rules.sort(key=lambda r: -len(r[0]))   # « MSV Pro » avant « MSV »
+    rules.sort(key=lambda r: -len(r[0]))   # « FilCutPush Pro » avant « FilCutPush »
     return [(re.compile(rf"(?<!\w){re.escape(k)}(?!\w)", re.I), v) for k, v in rules]
 
 
 def spell(word: str, lang: str = "fr") -> str:
-    """Épelle un sigle : « MSV » → « èm èss vé »."""
+    """Épelle un sigle : « FilCutPush » → « èm èss vé »."""
     names = _LETTERS.get(_lang(lang))
     if not names:
         return " ".join(word)

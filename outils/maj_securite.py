@@ -103,7 +103,7 @@ def compiler_pro(cfg: dict) -> None:
            "--universal", "--python-version", "3.12", "--exclude-newer", cfg["exclude_newer"], "--generate-hashes",
            "--no-header", "-q", "-o", "requirements-pro.lock",
            # PyAV (dépendance de faster-whisper) contient x264 / x265 (GPL) : jamais installé dans l'édition pro.
-           # MSV donne à Whisper le son déjà décodé par son FFmpeg LGPL (core/subs.py remplace « av » par un module vide).
+           # FilCutPush donne à Whisper le son déjà décodé par son FFmpeg LGPL (core/subs.py remplace « av » par un module vide).
            "--no-emit-package", "av"]
     for p, d in cfg["exceptions"].items():
         cmd += ["--exclude-newer-package", f"{p}={d}"]

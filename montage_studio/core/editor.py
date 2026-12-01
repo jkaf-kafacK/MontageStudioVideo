@@ -6,8 +6,8 @@ application Tauri) parle à ce module par des adresses /api/editeur/… :
   fichier, proxy            lecture des médias ; le proxy est une copie légère (640 px, une image clé toutes les
                             15 images) préparée en arrière-plan pour un aperçu fluide et une recherche rapide
   vignettes, onde           bande de vignettes d'un clip, forme d'onde d'un son
-  projets, projet           projets MSV (même format que l'onglet Montage : un projet s'ouvre dans les deux)
-  rendu                     export avec le moteur de MSV (render_project), progression consultable
+  projets, projet           projets FilCutPush (même format que l'onglet Montage : un projet s'ouvre dans les deux)
+  rendu                     export avec le moteur de FilCutPush (render_project), progression consultable
   config, lut               listes de choix, table d'une LUT pour l'aperçu WebGL
 
 Seuls les dossiers de travail sont lisibles (médias, sorties, projets, exemples, polices) ; l'application
@@ -35,7 +35,7 @@ PROXY_DIR = paths.CACHE_DIR / "proxies"
 PROXY_SIZE = 640                 # plus grand côté du proxy
 PROXY_GOP = 15                   # une image clé toutes les 15 images : recherche rapide dans la timeline
 MEDIA_EXT = ff.VIDEO_EXT | ff.IMAGE_EXT | ff.AUDIO_EXT
-API_VERSION = 9                  # à augmenter quand une adresse est ajoutée : la page demande alors de relancer MSV
+API_VERSION = 9                  # à augmenter quand une adresse est ajoutée : la page demande alors de relancer FilCutPush
 SHEET_SIZE = 420                 # plus grand côté d'une image de la planche d'un sticker animé (aperçu)
 SHEET_MAX = 240                  # images au plus dans la planche
 
@@ -205,7 +205,7 @@ def _run_render(job: dict, project: dict, out: Path) -> None:
 
 
 def _locked_page(lang: str) -> str:
-    """Page /editeur sans MSV Pro ou sans licence active : pourquoi, et le bouton vers la page Pro (achat ou clé)."""
+    """Page /editeur sans FilCutPush Pro ou sans licence active : pourquoi, et le bouton vers la page Pro (achat ou clé)."""
     from html import escape as e
 
     from .errors import UserError
@@ -218,8 +218,8 @@ def _locked_page(lang: str) -> str:
             problem, fix = "", ""
         except UserError as err:
             problem, fix = err.problem, err.fix
-        button = "🔑 " + _("Activer ma licence") if edition.is_pro() else "⭐ " + _("Découvrir MSV Pro")
-        title, back = _("Éditeur MSV"), "◀ " + _("Retour à MSV")
+        button = "🔑 " + _("Activer ma licence") if edition.is_pro() else "⭐ " + _("Découvrir FilCutPush Pro")
+        title, back = _("Éditeur FilCutPush"), "◀ " + _("Retour à FilCutPush")
     finally:
         LANG.reset(token)
     return f"""<!doctype html>
@@ -250,7 +250,7 @@ p {{ color:var(--doux); margin:0 0 20px; }}
 
 
 def _need(feature: str) -> None:
-    """Extra de MSV Pro (4K, série, Premiere / Resolve, miniatures) : erreur 403 claire si l'édition ou la licence ne le permet pas."""
+    """Extra de FilCutPush Pro (4K, série, Premiere / Resolve, miniatures) : erreur 403 claire si l'édition ou la licence ne le permet pas."""
     from .errors import UserError
     try:
         licence.require(feature)
@@ -286,7 +286,7 @@ def router() -> APIRouter:
 
     @r.get("/editeur")
     def page(request: Request, lang: str | None = None):
-        """L'éditeur, réservé à MSV Pro avec une licence active ; sinon une page qui explique comment l'obtenir."""
+        """L'éditeur, réservé à FilCutPush Pro avec une licence active ; sinon une page qui explique comment l'obtenir."""
         from . import i18n_editeurs
         lang = i18n_editeurs.lang_of(request, lang)
         if not licence.allowed("editeur"):
@@ -307,8 +307,10 @@ def router() -> APIRouter:
     @r.get("/editeur/{name}")
     def static(name: str):
         f = (WEB_DIR / name).resolve()
-        if f.parent != WEB_DIR.resolve() or f.suffix not in (".js", ".css", ".svg", ".png") or not f.is_file():
+        if f.parent != WEB_DIR.resolve() or f.suffix not in (".js", ".css", ".svg", ".png", ".woff2") or not f.is_file():
             raise HTTPException(404)
+        if f.suffix == ".woff2":   # police du nom FilCutPush (Inter, sous-ensemble latin) : ne change pas
+            return FileResponse(f, media_type="font/woff2", headers={"Cache-Control": "max-age=604800"})
         return FileResponse(f, headers={"Cache-Control": "no-cache"})
 
     @r.get("/editeur/polices/{name}")
@@ -405,7 +407,7 @@ def router() -> APIRouter:
         proj = merge_defaults(project)
         if not proj.get("clips"):
             raise HTTPException(400, _("La timeline est vide : ajoute au moins un clip."))
-        if proj.get("quality") in PRO_QUALITY:      # 4K : MSV Pro avec licence
+        if proj.get("quality") in PRO_QUALITY:      # 4K : FilCutPush Pro avec licence
             _need(PRO_QUALITY[proj["quality"]])
         out = paths.OUT_DIR / "editeur" / f"{_slug(proj.get('name'))}_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -416,7 +418,7 @@ def router() -> APIRouter:
 
     @r.post("/api/editeur/serie")
     def serie(body: dict):
-        """Plusieurs vidéos d'un coup (MSV Pro) : le montage sert de modèle (textes, calques, filtre, sous-titres,
+        """Plusieurs vidéos d'un coup (FilCutPush Pro) : le montage sert de modèle (textes, calques, filtre, sous-titres,
         musique) et chaque vidéo cochée remplace ses clips. Une vidéo par fichier choisi."""
         from .render import PRO_QUALITY, merge_defaults
         _need("serie")
@@ -441,7 +443,7 @@ def router() -> APIRouter:
 
     @r.post("/api/editeur/export-nle")
     def export_nle(project: dict):
-        """Projet pour Premiere Pro et DaVinci Resolve (MSV Pro) : XML Final Cut Pro 7, OpenTimelineIO, calques PNG."""
+        """Projet pour Premiere Pro et DaVinci Resolve (FilCutPush Pro) : XML Final Cut Pro 7, OpenTimelineIO, calques PNG."""
         from . import nle
         _need("nle")
         try:
@@ -458,7 +460,7 @@ def router() -> APIRouter:
 
     @r.get("/api/editeur/stickers")
     def sticker_library():
-        """Stickers dessinés par MSV et emoji proposés par catégorie."""
+        """Stickers dessinés par FilCutPush et emoji proposés par catégorie."""
         return {"stickers": [{"path": p, "name": n} for p, n in stickers.library()],
                 "animated": stickers.animated_entries(),
                 "emoji": {_(k): v for k, v in stickers.EMOJI_CATEGORIES.items()},

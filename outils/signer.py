@@ -30,7 +30,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DESCRIPTION = "Montage Studio Video"
+DESCRIPTION = "FilCutPush"
 TIMESTAMP = "http://timestamp.digicert.com"
 
 
@@ -109,7 +109,7 @@ def essai() -> None:
         sys.exit(f"Compile d'abord l'application de bureau : {exe} est introuvable.")
     tmp = Path(tempfile.mkdtemp(prefix="msv_signature_"))
     key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "MSV essai de signature (jetable)")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "FilCutPush essai de signature (jetable)")])
     now = datetime.now(timezone.utc)
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
             .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(minutes=5))
@@ -127,7 +127,7 @@ def essai() -> None:
                       "MSV_SIGN_THUMBPRINT": "", "MSV_SIGN_AZURE_DLIB": ""}, timestamp=False)
         status, subject = signer_name(copy)
         print(f"Signature lue par Windows : {status} · {subject}")
-        if "MSV essai de signature" not in subject:
+        if "FilCutPush essai de signature" not in subject:
             sys.exit("❌ La signature n'a pas été trouvée dans le fichier.")
         print("✅ La signature fonctionne. Avec un vrai certificat, l'état sera « Valid ».")
     finally:

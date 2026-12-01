@@ -17,7 +17,7 @@ gros plan (texte énorme, flèche, emoji), avant / après, classement (« TOP 5 
 Modèles ajoutés ensuite : gaming (néon, webcam dans un rond), cuisine, finance, vlog, puis d'autres (20 ici) ; la
 bibliothèque core/miniature_library.py en ajoute 39 : 59 modèles en 7 catégories (STYLES).
 
-Extra de MSV Pro (licence « miniature ») : sans lui, l'aperçu porte un filigrane et la création est refusée.
+Extra de FilCutPush Pro (licence « miniature ») : sans lui, l'aperçu porte un filigrane et la création est refusée.
 """
 from __future__ import annotations
 
@@ -1665,13 +1665,13 @@ for _style, _keys in STYLES.items():
 # --------------------------------------------------------------------------- rendu
 
 def _watermark(im: Image.Image) -> Image.Image:
-    """Filigrane « APERÇU · MSV PRO » de l'aperçu sans licence."""
+    """Filigrane « APERÇU · FILCUTPUSH PRO » de l'aperçu sans licence."""
     W, H = im.size
     side = int((W * W + H * H) ** 0.5)
     layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     f = load_font(UI_FONT, max(10, int(min(W, H) * 0.06)), 900)
-    txt = "APERÇU · MSV PRO     "
+    txt = "APERÇU · FILCUTPUSH PRO     "
     step = int(f.getlength(txt))
     for row, y in enumerate(range(0, side, int(min(W, H) * 0.2))):
         for x in range(-step + (row % 2) * step // 2, side, step):
@@ -1887,7 +1887,7 @@ def router() -> APIRouter:
 
     @r.post("/api/miniature/vignette")
     def vignette(body: dict):
-        """Petite image d'un modèle pour la galerie : avec les illustrations de MSV, ou avec l'image choisie."""
+        """Petite image d'un modèle pour la galerie : avec les illustrations de FilCutPush, ou avec l'image choisie."""
         from . import miniature_samples
         key = str(body.get("modele") or "")
         if key not in TEMPLATES:

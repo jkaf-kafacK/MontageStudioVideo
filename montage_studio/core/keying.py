@@ -2,7 +2,7 @@
 
 Deux façons de trouver le sujet :
 - par la couleur (fond vert, fond bleu ou couleur choisie) : FFmpeg seul (chromakey + despill), rapide ;
-- détourage IA, sans fond vert : RobustVideoMatting (licence GPL-3.0, comme MSV) dans l'environnement séparé du
+- détourage IA, sans fond vert : RobustVideoMatting (licence GPL-3.0, comme FilCutPush) dans l'environnement séparé du
   clonage de voix (PyTorch), édition libre ; MODNet (Apache-2.0, ONNX Runtime, core/modnet.py), édition pro. Les deux
   produisent le même masque de transparence (core/matting_worker.py, core/modnet.py).
 Puis le même montage FFmpeg pose le sujet sur le nouveau fond : transparent (WebM VP9 avec transparence, ou PNG

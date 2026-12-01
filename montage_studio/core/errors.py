@@ -5,7 +5,7 @@ Trois familles d'erreurs :
   * sémantique: une saisie bien écrite mais impossible (fin avant le début, extrait après la fin du fichier,
                 fichier introuvable, audio dans la timeline…) ;
   * exécution : un problème de l'ordinateur ou d'un outil (FFmpeg, disque plein, fichier ouvert ailleurs,
-                Internet, module manquant) ou un bug de MSV.
+                Internet, module manquant) ou un bug de FilCutPush.
 
 `UserError` sert aux erreurs prévues par le code ; `explain()` traduit n'importe quelle exception en message,
 et `log_exception()` garde le détail technique dans journal_erreurs.log pour un rapport de bug.
@@ -75,7 +75,7 @@ def explain(exc: BaseException) -> tuple[str, str]:
     # ---- syntaxe : fichiers mal écrits
     if isinstance(exc, json.JSONDecodeError):
         return (_("Le fichier de projet n'est pas un JSON valide (ligne {l}, colonne {c}).", l=exc.lineno, c=exc.colno),
-                _("Charge un projet enregistré par MSV, ou corrige le fichier dans un éditeur de texte "
+                _("Charge un projet enregistré par FilCutPush, ou corrige le fichier dans un éditeur de texte "
                   "(virgule ou guillemet manquant à l'endroit indiqué)."))
     if isinstance(exc, (csv.Error, UnicodeDecodeError)):
         return (_("Le fichier (CSV ou texte) n'est pas lisible."),
@@ -115,11 +115,11 @@ def explain(exc: BaseException) -> tuple[str, str]:
                 _("Ferme d'autres programmes, utilise l'aperçu rapide ou une qualité plus basse, ou découpe la vidéo."))
     if type(exc).__name__ == "UnidentifiedImageError":
         return (_("Cette image n'est pas lisible."), _("Convertis-la en PNG ou en JPG, puis réimporte-la."))
-    # ---- sémantique : messages déjà écrits pour l'utilisateur par MSV (ValueError, RuntimeError de core/)
+    # ---- sémantique : messages déjà écrits pour l'utilisateur par FilCutPush (ValueError, RuntimeError de core/)
     if isinstance(exc, (ValueError, RuntimeError)) and type(exc) in (ValueError, RuntimeError):
         return str(exc), _("Corrige la valeur indiquée puis relance.")
-    # ---- bug de MSV (TypeError, KeyError, AttributeError, IndexError…)
-    return _("Erreur interne de MSV ({kind}).", kind=type(exc).__name__), _(BUG_FIX)
+    # ---- bug de FilCutPush (TypeError, KeyError, AttributeError, IndexError…)
+    return _("Erreur interne de FilCutPush ({kind}).", kind=type(exc).__name__), _(BUG_FIX)
 
 
 PIP = ".venv\\Scripts\\python.exe -m pip install"          # commande à lancer dans le dossier de l'application

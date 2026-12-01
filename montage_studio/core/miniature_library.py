@@ -1690,7 +1690,7 @@ def _calme(s, W, H, u, srcs):
 
 # --------------------------------------------------------------------------- d'après des miniatures réelles
 
-SCRIPT_FONTS = [                                       # polices manuscrites du système (aucune n'est livrée avec MSV)
+SCRIPT_FONTS = [                                       # polices manuscrites du système (aucune n'est livrée avec FilCutPush)
     "C:/Windows/Fonts/segoescb.ttf", "C:/Windows/Fonts/segoesc.ttf", "C:/Windows/Fonts/BRUSHSCI.TTF",
     "/System/Library/Fonts/Supplemental/SnellRoundhand.ttc", "/System/Library/Fonts/Supplemental/Brush Script.ttf",
     "/Library/Fonts/Brush Script.ttf",
@@ -2131,7 +2131,7 @@ SERIF_FONTS = [                                        # textes du journal : une
     "/System/Library/Fonts/Supplemental/Georgia Bold.ttf", "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", "/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf",
 ]
-GOTHIC_FONTS = [                                       # nom du journal en lettres gothiques (aucune n'est livrée avec MSV)
+GOTHIC_FONTS = [                                       # nom du journal en lettres gothiques (aucune n'est livrée avec FilCutPush)
     "C:/Windows/Fonts/OLDENGL.TTF", "/Library/Fonts/Old English Text MT.ttf",
     "/usr/share/fonts/truetype/unifraktur/UnifrakturMaguntia.ttf", "/usr/share/fonts/truetype/unifraktur/UnifrakturCook.ttf",
 ]

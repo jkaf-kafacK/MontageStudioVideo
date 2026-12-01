@@ -1,5 +1,5 @@
 """Illustrations d'exemple des modèles de miniature (vignettes de la page /miniature quand aucune image n'est
-choisie). Dessinées par MSV : aucune image soumise à des droits d'auteur n'est livrée avec le logiciel.
+choisie). Dessinées par FilCutPush : aucune image soumise à des droits d'auteur n'est livrée avec le logiciel.
 
   personne   personnage étonné (yeux ronds, bouche ouverte), plan poitrine
   personne2  deuxième personnage (autre couleur de peau, de cheveux, de tenue)

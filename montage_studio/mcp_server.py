@@ -1,17 +1,17 @@
-"""Serveur MCP de Montage Studio Video : une IA (Claude Desktop, Claude Code ou tout client MCP) pilote MSV.
+"""Serveur MCP de FilCutPush : une IA (Claude Desktop, Claude Code ou tout client MCP) pilote FilCutPush.
 
 Exemple de demande à l'IA : « Prends les 3 vidéos de mon dossier Médias, coupe les silences, ajoute des sous-titres
 en français, stabilise la 2ᵉ et assemble le tout en Short 9:16. » L'IA appelle elle-même les outils ci-dessous.
 
     python mcp_server.py --installer   installe le SDK MCP (une fois ; versions fixées dans requirements-mcp.txt)
-    python mcp_server.py --config      montre comment brancher MSV sur Claude Code et Claude Desktop
+    python mcp_server.py --config      montre comment brancher FilCutPush sur Claude Code et Claude Desktop
     python mcp_server.py               lance le serveur (stdio : c'est le client MCP qui le démarre)
     python mcp_server.py --http        serveur HTTP protégé par une clé secrète (ChatGPT, via un tunnel)
 
 Tout le traitement se fait sur ce PC, avec FFmpeg et les modèles locaux : les vidéos ne quittent pas l'ordinateur.
 L'IA voit ce que les outils lui renvoient : noms et chemins des fichiers, durées, textes transcrits.
 Les fichiers produits vont dans sorties/mcp ; les fichiers d'origine ne sont jamais modifiés.
-L'interface de MSV n'a pas besoin d'être ouverte.
+L'interface de FilCutPush n'a pas besoin d'être ouverte.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ MINIATURE_SIZES = {"16:9": (1280, 720), "9:16": (1080, 1920), "1:1": (1080, 1080
 
 # Types des paramètres : listes fermées et descriptions, lues par l'IA dans le schéma de chaque outil
 Fichier = Annotated[str, Field(description="Chemin complet d'un fichier (donné par lister_medias), ou chemin relatif "
-                                           "à medias/, sorties/ ou projets/ de MSV")]
+                                           "à medias/, sorties/ ou projets/ de FilCutPush")]
 Temps = Annotated[str, Field(description="Temps en secondes (12.5) ou en minutes:secondes (1:30)")]
 Passages = Annotated[list[str], Field(description="Passages à garder, « début-fin », ex. [\"0:05-0:12\", \"1:00-1:30\"]",
                                       min_length=1)]
@@ -79,20 +79,20 @@ Couleur = Annotated[str, Field(description="Couleur #RRGGBB, ex. #00FF00 (vide =
 FormatMiniature = Literal[tuple(MINIATURE_SIZES)]
 Langue = Annotated[str, Field(description="Code de langue parlée : fr, en, it, es… (vide = détection automatique)")]
 
-INSTRUCTIONS = """Outils de Montage Studio Video (MSV), un éditeur vidéo local (FFmpeg) : tout tourne sur le PC.
+INSTRUCTIONS = """Outils de FilCutPush, un éditeur vidéo local (FFmpeg) : tout tourne sur le PC.
 - Commence par lister_medias pour trouver les fichiers ; passe ensuite leur chemin complet aux autres outils.
 - Chaque outil crée un NOUVEAU fichier dans sorties/mcp et renvoie son chemin : enchaîne les outils en passant ce
   chemin à l'outil suivant (ex. couper_silences, puis sous_titres, puis assembler).
 - Les fichiers d'origine ne sont jamais modifiés.
 - Temps : en secondes (12.5) ou en minutes:secondes (1:30).
 - separer_voix, doubler (avec garder_fond) et detourer (méthode « détourage IA ») demandent des modules installés
-  depuis MSV ; sous_titres demande Whisper. Si un outil répond qu'un module manque, dis-le à l'utilisateur.
+  depuis FilCutPush ; sous_titres demande Whisper. Si un outil répond qu'un module manque, dis-le à l'utilisateur.
 - Les traitements longs (rendu, séparation, détourage IA) envoient leur avancement."""
 
 
 # ============================================================================================ chemins et fichiers
 def media_path(value: str, kinds: set[str] = KINDS) -> Path:
-    """Fichier donné par l'IA : chemin complet, ou chemin relatif à medias/, sorties/ ou projets/ de MSV."""
+    """Fichier donné par l'IA : chemin complet, ou chemin relatif à medias/, sorties/ ou projets/ de FilCutPush."""
     raw = str(value or "").strip().strip('"')
     if not raw:
         raise UserError("Aucun fichier indiqué.", "Donne le chemin complet d'un fichier (voir lister_medias).")
@@ -152,7 +152,7 @@ def _round(x: float) -> float:
 # =================================================================================================== les outils
 def lister_medias(dossier: Dossier = "tous", type: TypeFichier = "tous", recherche: str = "",
                   limite: Annotated[int, Field(ge=1, le=LIST_MAX)] = 100) -> dict:
-    """Fichiers de MSV (médias importés, vidéos produites, projets), du plus récent au plus ancien."""
+    """Fichiers de FilCutPush (médias importés, vidéos produites, projets), du plus récent au plus ancien."""
     choice(dossier, ["tous", *ROOTS], "Dossier")
     choice(type, ["tous", "video", "image", "audio", "projet"], "Type")
     roots = ROOTS if dossier == "tous" else {dossier: ROOTS[dossier]}
@@ -264,7 +264,7 @@ def sous_titres(video: Fichier, langue: Langue = "fr",
     p = media_path(video, {"video", "audio"})
     if not subs.whisper_available():
         raise UserError("Whisper n'est pas installé : la transcription est impossible.",
-                        "Installe-le dans l'environnement de MSV : pip install faster-whisper")
+                        "Installe-le dans l'environnement de FilCutPush : pip install faster-whisper")
     if progress:
         progress(0.02, "transcription")
     cues = subs.transcribe(str(p), language=(langue or None))
@@ -309,7 +309,7 @@ def separer_voix(fichier: Fichier,
     p = media_path(fichier, {"video", "audio"})
     if separation.problem():
         raise UserError("La séparation voix / fond n'est pas installée.",
-                        "Installe-la une fois depuis MSV : Audio → Doublage → « Installer la séparation ».")
+                        "Installe-la une fois depuis FilCutPush : Audio → Doublage → « Installer la séparation ».")
     mode = "quatre" if chant_separe else "trois" if trois_pistes else "voix_fond"
     if garder and any(g not in separation.STEMS[mode] for g in garder):
         raise UserError(f"Pistes possibles ici : {', '.join(separation.STEMS[mode])}.",
@@ -334,7 +334,7 @@ def doubler(video: Fichier, nouvelle_voix: Fichier, debut: Temps = "0", garder_f
     if garder_fond:
         if separation.problem():
             raise UserError("Garder le fond demande la séparation voix / fond, qui n'est pas installée.",
-                            "Installe-la depuis MSV (Audio → Doublage), ou relance avec garder_fond=false.")
+                            "Installe-la depuis FilCutPush (Audio → Doublage), ou relance avec garder_fond=false.")
         part = (lambda f, m="": progress(0.8 * f, m)) if progress else None
         bg = separation.separate(str(p), progress=part, out_dir=out_path(p, "separation", ""))["background"]
     if progress:
@@ -367,7 +367,7 @@ def detourer(fichier: Fichier, methode: Methode = "fond vert", fond: Fond = "tra
     choice(fond, keying.BACKGROUNDS, "Fond")
     if methode == "détourage IA" and keying.ai_problem():
         raise UserError("Le détourage IA n'est pas installé.",
-                        "Installe-le une fois depuis MSV : Vidéo → Fond vert et détourage, ou choisis « fond vert ».")
+                        "Installe-le une fois depuis FilCutPush : Vidéo → Fond vert et détourage, ou choisis « fond vert ».")
     bg_file = str(media_path(fichier_fond, {"video", "image"})) if fond == "image ou vidéo" else None
     r = keying.process(str(p), methode, color=couleur_cle or None, similarity=float(tolerance), bg=fond,
                        bg_color=couleur_fond or None, bg_file=bg_file, progress=progress,
@@ -386,10 +386,10 @@ def miniature(video: Fichier, moment: Temps = "0",
     return {"image": str(out), "largeur": size[0], "hauteur": size[1]}
 
 
-def rendre_projet(projet: Annotated[str, Field(description="Projet MSV : chemin du .json, ou son nom dans "
+def rendre_projet(projet: Annotated[str, Field(description="Projet FilCutPush : chemin du .json, ou son nom dans "
                                                             "projets/")],
                   qualite: Qualite = "haute", progress: Progress = None) -> dict:
-    """Rend un projet MSV enregistré (.json du dossier projets) en vidéo : tous ses réglages sont appliqués."""
+    """Rend un projet FilCutPush enregistré (.json du dossier projets) en vidéo : tous ses réglages sont appliqués."""
     raw = str(projet or "").strip().strip('"')
     p = Path(raw).expanduser()
     cands = [p] if p.is_absolute() else [paths.PROJ_DIR / p, paths.PROJ_DIR / f"{raw}.json", BASE / p]
@@ -399,7 +399,7 @@ def rendre_projet(projet: Annotated[str, Field(description="Projet MSV : chemin 
     try:
         project = render.load_project(found)
     except ValueError as e:
-        raise UserError(f"Projet illisible : {found.name}", "Ouvre-le et enregistre-le de nouveau dans MSV.") from e
+        raise UserError(f"Projet illisible : {found.name}", "Ouvre-le et enregistre-le de nouveau dans FilCutPush.") from e
     res = render.render_project(project, out_path(found, "rendu", ".mp4"), progress=progress,
                                 quality=choice(qualite, render.QUALITY, "Qualité"))
     return {"video": res["video"], "srt": res.get("srt"), "duree_s": _round(res["duration"]),
@@ -408,7 +408,7 @@ def rendre_projet(projet: Annotated[str, Field(description="Projet MSV : chemin 
 
 # (fonction, titre, lecture seule, avec avancement)
 TOOLS: list[tuple[Callable[..., dict], str, bool, bool]] = [
-    (lister_medias, "Lister les fichiers de MSV", True, False),
+    (lister_medias, "Lister les fichiers de FilCutPush", True, False),
     (infos_media, "Infos d'un fichier", True, False),
     (couper_silences, "Couper les silences", False, True),
     (decouper, "Garder des passages", False, True),
@@ -419,7 +419,7 @@ TOOLS: list[tuple[Callable[..., dict], str, bool, bool]] = [
     (stabiliser, "Stabiliser", False, True),
     (detourer, "Fond vert et détourage", False, True),
     (miniature, "Miniature", False, False),
-    (rendre_projet, "Rendre un projet MSV", False, True),
+    (rendre_projet, "Rendre un projet FilCutPush", False, True),
 ]
 
 
@@ -434,7 +434,7 @@ def message(exc: BaseException) -> str:
 
 # ================================================================================================= serveur MCP
 def build_server(lang: str | None = None):
-    """Serveur MCP avec les outils de MSV (nécessite le SDK : python mcp_server.py --installer)."""
+    """Serveur MCP avec les outils de FilCutPush (nécessite le SDK : python mcp_server.py --installer)."""
     import anyio
     import anyio.from_thread
     import anyio.to_thread
@@ -444,7 +444,7 @@ def build_server(lang: str | None = None):
 
     lang = lang if lang in LANGS else os.environ.get("MSV_LANG", "fr")
     lang = lang if lang in LANGS else "fr"
-    server = MCPServer(NAME, title="Montage Studio Video", instructions=INSTRUCTIONS, version=_version())
+    server = MCPServer(NAME, title="FilCutPush", instructions=INSTRUCTIONS, version=_version())
 
     def wrap(fn: Callable[..., dict], with_progress: bool):
         @functools.wraps(fn)
@@ -565,7 +565,7 @@ def http_app(server, key: str):
 def http_help(key: str, host: str, port: int) -> str:
     local = "127.0.0.1" if host in ("127.0.0.1", "localhost", "0.0.0.0", "::") else host
     lines = [
-        f"Serveur MCP de MSV (HTTP) : http://{local}:{port}/{key}/mcp",
+        f"Serveur MCP de FilCutPush (HTTP) : http://{local}:{port}/{key}/mcp",
         "",
         "Pour ChatGPT (mode développeur) :",
         f"  1. Ouvre un tunnel vers ce serveur, par exemple :  ngrok http {port}",
@@ -574,7 +574,7 @@ def http_help(key: str, host: str, port: int) -> str:
         "",
         "Autres clients : adresse http://…/mcp avec l'en-tête  Authorization: Bearer <clé>",
         "",
-        "⚠ Cette adresse donne accès aux outils de MSV et à tes fichiers vidéo : c'est un mot de passe.",
+        "⚠ Cette adresse donne accès aux outils de FilCutPush et à tes fichiers vidéo : c'est un mot de passe.",
         "  Ne la partage pas, ferme le tunnel quand tu as fini (Ctrl+C ici arrête le serveur).",
         "  Adresse divulguée ? Nouvelle clé :  python mcp_server.py --http --nouvelle-cle",
     ]
@@ -603,16 +603,16 @@ def _version() -> str:
 
 # ============================================================================================ installation, config
 def install() -> int:
-    """Installe le SDK MCP dans l'environnement de MSV : versions et empreintes de requirements-mcp.txt, sans
+    """Installe le SDK MCP dans l'environnement de FilCutPush : versions et empreintes de requirements-mcp.txt, sans
     toucher aux paquets déjà installés (--no-deps)."""
     cmd = [sys.executable, "-m", "pip", "install", "--no-deps", "--require-hashes", "--only-binary", ":all:",
            "-r", str(REQUIREMENTS)]
     print("Installation du SDK MCP (≈ 15 Mo)…", flush=True)
     rc = subprocess.call(cmd)
-    if rc == 0:                    # --no-deps : les dépendances communes (pydantic, anyio…) viennent de MSV
+    if rc == 0:                    # --no-deps : les dépendances communes (pydantic, anyio…) viennent de FilCutPush
         rc = subprocess.call([sys.executable, "-c", "import mcp.server.mcpserver, mcp.client"])
     print("✅ Installé. Suite : python mcp_server.py --config" if rc == 0 else
-          "❌ L'installation a échoué. Mets d'abord MSV à jour (ses dépendances), puis réessaie.")
+          "❌ L'installation a échoué. Mets d'abord FilCutPush à jour (ses dépendances), puis réessaie.")
     return rc
 
 
@@ -637,9 +637,9 @@ def main(argv: list[str] | None = None) -> int:
             s.reconfigure(encoding="utf-8", errors="replace")      # type: ignore[union-attr]
         except Exception:
             pass
-    ap = argparse.ArgumentParser(description="Serveur MCP de Montage Studio Video (stdio).")
+    ap = argparse.ArgumentParser(description="Serveur MCP de FilCutPush (stdio).")
     ap.add_argument("--installer", action="store_true", help="installer le SDK MCP (une fois)")
-    ap.add_argument("--config", action="store_true", help="montrer comment brancher MSV sur Claude")
+    ap.add_argument("--config", action="store_true", help="montrer comment brancher FilCutPush sur Claude")
     ap.add_argument("--langue", default=None, choices=sorted(LANGS), help="langue des messages (défaut : fr)")
     ap.add_argument("--http", action="store_true", help="serveur HTTP protégé par une clé (ChatGPT, via un tunnel)")
     ap.add_argument("--port", type=int, default=HTTP_PORT, help=f"port du mode HTTP (défaut : {HTTP_PORT})")

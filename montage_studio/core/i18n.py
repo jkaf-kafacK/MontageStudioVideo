@@ -23,10 +23,10 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Sombre", "Dark", "Scuro", "Oscuro"),
     ("Passer au thème sombre", "Switch to dark theme", "Passa al tema scuro", "Cambiar al tema oscuro"),
     ("Passer au thème clair", "Switch to light theme", "Passa al tema chiaro", "Cambiar al tema claro"),
-    ("Montage Studio Video · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet",
-     "Montage Studio Video · everything is processed on your computer, nothing is sent to the Internet",
-     "Montage Studio Video · tutto viene elaborato sul tuo computer, niente viene inviato su Internet",
-     "Montage Studio Video · todo se procesa en tu ordenador, no se envía nada a Internet"),
+    ("FilCutPush · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet",
+     "FilCutPush · everything is processed on your computer, nothing is sent to the Internet",
+     "FilCutPush · tutto viene elaborato sul tuo computer, niente viene inviato su Internet",
+     "FilCutPush · todo se procesa en tu ordenador, no se envía nada a Internet"),
     ("Montage", "Editor", "Montaggio", "Edición"),
     ("Shorts en série", "Batch Shorts", "Shorts in serie", "Shorts en serie"),
     ("Aide", "Help", "Aiuto", "Ayuda"),
@@ -687,7 +687,7 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "⚠ Subtítulos en imagen en {name}: no compatibles, usa Whisper"),
     ("💬 {n} sous-titres repris de {name} (piste {lang})", "💬 {n} subtitles taken from {name} ({lang} track)",
      "💬 {n} sottotitoli presi da {name} (traccia {lang})", "💬 {n} subtítulos tomados de {name} (pista {lang})"),
-    # ---- convertisseur de temps, effacement de logo, logo MSV
+    # ---- convertisseur de temps, effacement de logo, logo FilCutPush
     ("Convertisseur de temps", "Time converter", "Convertitore di tempo", "Conversor de tiempo"),
     ("Durée à convertir", "Duration to convert", "Durata da convertire", "Duración a convertir"),
     ("Secondes", "Seconds", "Secondi", "Segundos"),
@@ -716,7 +716,7 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Après effacement", "After removal", "Dopo la rimozione", "Tras borrar"),
     ("Effacer sur toute la vidéo", "Remove from the whole video", "Rimuovi da tutto il video",
      "Quitar de todo el vídeo"),
-    ("Logo MSV", "MSV logo", "Logo MSV", "Logo MSV"),
+    ("Logo FilCutPush", "FilCutPush logo", "Logo FilCutPush", "Logo FilCutPush"),
     ("ajouter ou enlever ton logo", "add or remove your logo", "aggiungi o togli il tuo logo",
      "añade o quita tu logo"),
     ("Action", "Action", "Azione", "Acción"),
@@ -730,14 +730,14 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Traitement de la vidéo", "Processing the video", "Elaborazione del video", "Procesando el vídeo"),
     ("Ce fichier n'est pas une vidéo : {name}", "This file is not a video: {name}", "Questo file non è un video: {name}",
      "Este archivo no es un vídeo: {name}"),
-    ("✅ Logo MSV ajouté : sa position est mémorisée dans la vidéo pour pouvoir l'enlever plus tard.",
-     "✅ MSV logo added: its position is stored in the video so it can be removed later.",
-     "✅ Logo MSV aggiunto: la sua posizione è memorizzata nel video per poterlo togliere in seguito.",
-     "✅ Logo MSV añadido: su posición se guarda en el vídeo para poder quitarlo más tarde."),
-    ("✅ Logo MSV enlevé (position exacte retrouvée dans la vidéo).",
-     "✅ MSV logo removed (exact position found in the video).",
-     "✅ Logo MSV tolto (posizione esatta ritrovata nel video).",
-     "✅ Logo MSV quitado (posición exacta encontrada en el vídeo)."),
+    ("✅ Logo FilCutPush ajouté : sa position est mémorisée dans la vidéo pour pouvoir l'enlever plus tard.",
+     "✅ FilCutPush logo added: its position is stored in the video so it can be removed later.",
+     "✅ Logo FilCutPush aggiunto: la sua posizione è memorizzata nel video per poterlo togliere in seguito.",
+     "✅ Logo FilCutPush añadido: su posición se guarda en el vídeo para poder quitarlo más tarde."),
+    ("✅ Logo FilCutPush enlevé (position exacte retrouvée dans la vidéo).",
+     "✅ FilCutPush logo removed (exact position found in the video).",
+     "✅ Logo FilCutPush tolto (posizione esatta ritrovata nel video).",
+     "✅ Logo FilCutPush quitado (posición exacta encontrada en el vídeo)."),
     ("✅ Logo enlevé à la position choisie (cette vidéo ne contenait pas la position mémorisée : "
      "vérifie que position et taille correspondent).",
      "✅ Logo removed at the chosen position (this video had no stored position: check that position and size match).",
@@ -940,6 +940,38 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Narration calme", "Calm narration", "Narrazione calma", "Narración tranquila"),
     ("Conversation", "Conversation", "Conversazione", "Conversación"),
     ("Promo énergique", "Energetic promo", "Promo energica", "Promo enérgica"),
+    ("Documentaire passionné", "Passionate documentary", "Documentario appassionato", "Documental apasionado"),
+    # ---- logo FilCutPush animé (Montage → Logo / filigrane)
+    ("Logo FilCutPush animé", "Animated FilCutPush logo", "Logo FilCutPush animato", "Logo FilCutPush animado"),
+    ("se dessine au début de la vidéo, puis reste affiché", "draws itself at the start of the video, then stays on screen",
+     "si disegna all'inizio del video, poi resta visibile", "se dibuja al principio del vídeo y luego se queda en pantalla"),
+    ("Utiliser le logo animé", "Use the animated logo", "Usa il logo animato", "Usar el logo animado"),
+    ("Création du logo animé (une seule fois)", "Creating the animated logo (only once)",
+     "Creazione del logo animato (una sola volta)", "Creando el logo animado (una sola vez)"),
+    ("Logo FilCutPush animé ajouté : il se dessine au début de la vidéo, puis reste affiché.",
+     "Animated FilCutPush logo added: it draws itself at the start of the video, then stays on screen.",
+     "Logo FilCutPush animato aggiunto: si disegna all'inizio del video, poi resta visibile.",
+     "Logo FilCutPush animado añadido: se dibuja al principio del vídeo y luego se queda en pantalla."),
+    # ---- ton de la narration et musique de fond (onglet Voix off)
+    ("Ton", "Tone", "Tono", "Tono"),
+    ("Neutre", "Neutral", "Neutro", "Neutro"),
+    ("Grave, documentaire, passionné", "Deep, documentary, passionate", "Profondo, documentaristico, appassionato",
+     "Grave, documental, apasionado"),
+    ("remplit la vitesse, les réglages de la voix et la musique ; « grave » donne aussi plus de corps à la voix",
+     "fills in the speed, the voice settings and the music; “deep” also gives the voice more body",
+     "imposta la velocità, le regolazioni della voce e la musica; « profondo » dà anche più corpo alla voce",
+     "rellena la velocidad, los ajustes de la voz y la música; «grave» también da más cuerpo a la voz"),
+    ("Musique de fond", "Background music", "Musica di sottofondo", "Música de fondo"),
+    ("générée sur ton PC, libre de droits ; donne une piste « avec musique » en plus de la voix seule",
+     "generated on your PC, royalty-free; gives a track “with music” as well as the voice alone",
+     "generata sul tuo PC, senza diritti; dà una traccia « con musica » oltre alla sola voce",
+     "generada en tu PC, libre de derechos; da una pista «con música» además de la voz sola"),
+    ("Volume de la musique (dB sous la voix)", "Music volume (dB below the voice)", "Volume della musica (dB sotto la voce)",
+     "Volumen de la música (dB bajo la voz)"),
+    ("−24 dB : bien audible, la voix reste devant", "−24 dB: clearly audible, the voice stays in front",
+     "−24 dB: ben udibile, la voce resta davanti", "−24 dB: bien audible, la voz sigue delante"),
+    ("🎵 Musique « {mood} » à {db:.0f} dB sous la voix : {file}", "🎵 Music “{mood}” at {db:.0f} dB below the voice: {file}",
+     "🎵 Musica « {mood} » a {db:.0f} dB sotto la voce: {file}", "🎵 Música «{mood}» a {db:.0f} dB bajo la voz: {file}"),
     ("Personnalisé", "Custom", "Personalizzato", "Personalizado"),
     ("Prises par phrase", "Takes per sentence", "Riprese per frase", "Tomas por frase"),
     ("2 ou 3 : chaque phrase est vérifiée (transcription) et refaite si un mot manque ; le premier usage télécharge "
@@ -974,8 +1006,8 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "palabra se pronuncia mal, añade una línea `palabra = pronunciación` abajo."),
     ("Dictionnaire de prononciation", "Pronunciation dictionary", "Dizionario di pronuncia",
      "Diccionario de pronunciación"),
-    ("MSV = èm-èss-vé\nYouTube = you-tioube", "MSV = em-ess-vee\nGIF = jif", "MSV = emme-esse-vu\nYouTube = iutiub",
-     "MSV = eme-ese-uve\nYouTube = yutub"),
+    ("FilCutPush = fil-keutt-pouch\nYouTube = you-tioube", "FilCutPush = fill-cut-push\nGIF = jif", "FilCutPush = fil-kat-pusc\nYouTube = iutiub",
+     "FilCutPush = fil-kat-push\nYouTube = yutub"),
     ("Vérification : {summary}", "Check: {summary}", "Verifica: {summary}", "Verificación: {summary}"),
     ("{n} phrase(s), {redone} refaite(s) après vérification, {doubtful} douteuse(s) (à réécouter)",
      "{n} sentence(s), {redone} redone after checking, {doubtful} doubtful (listen again)",
@@ -1037,6 +1069,7 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("inspirant", "inspiring", "ispirante", "inspiradora"),
     ("énergique", "energetic", "energica", "enérgica"),
     ("suspense", "suspense", "suspense", "suspense"),
+    ("épique et mystérieuse", "epic and mysterious", "epica e misteriosa", "épica y misteriosa"),
     ("Musique générée (libre de droits)", "Generated music (royalty-free)", "Musica generata (senza diritti)",
      "Música generada (libre de derechos)"),
     ("utilisée s'il n'y a pas de fichier de musique ; composée à la durée exacte de la vidéo",
@@ -1067,9 +1100,9 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ('{name} : animation et images clés non exportées (calque fixe à sa position).', '{name}: animation and keyframes not exported (still layer at its position).', '{name}: animazione e keyframe non esportati (livello fisso nella sua posizione).', '{name}: animación y fotogramas clave no exportados (capa fija en su posición).'),
     ('Vitesse des clips non exportée : chaque clip garde sa durée, à vitesse normale.', 'Clip speed not exported: each clip keeps its length, at normal speed.', 'Velocità delle clip non esportata: ogni clip mantiene la sua durata, a velocità normale.', 'Velocidad de los clips no exportada: cada clip conserva su duración, a velocidad normal.'),
     ("Filtre couleur (LUT) non exporté : applique-le dans l'étalonnage.", 'Colour filter (LUT) not exported: apply it while grading.', 'Filtro colore (LUT) non esportato: applicalo nella correzione colore.', 'Filtro de color (LUT) no exportado: aplícalo en la corrección de color.'),
-    ('Sous-titres non exportés : exporte la vidéo depuis MSV pour les avoir, ou ajoute-les dans le logiciel.', 'Subtitles not exported: export the video from MSV to get them, or add them in the editing program.', 'Sottotitoli non esportati: esporta il video da MSV per averli, o aggiungili nel programma.', 'Subtítulos no exportados: exporta el vídeo desde MSV para tenerlos, o añádelos en el programa.'),
+    ('Sous-titres non exportés : exporte la vidéo depuis FilCutPush pour les avoir, ou ajoute-les dans le logiciel.', 'Subtitles not exported: export the video from FilCutPush to get them, or add them in the editing program.', 'Sottotitoli non esportati: esporta il video da FilCutPush per averli, o aggiungili nel programma.', 'Subtítulos no exportados: exporta el vídeo desde FilCutPush para tenerlos, o añádelos en el programa.'),
     ('Cadrage, zooms et images clés des clips non exportés : les clips sont posés tels quels.', 'Clip framing, zooms and keyframes not exported: clips are placed as they are.', 'Inquadratura, zoom e keyframe delle clip non esportati: le clip sono messe così come sono.', 'Encuadre, zooms y fotogramas clave de los clips no exportados: los clips se colocan tal cual.'),
-    ('Montage exporté par Montage Studio Video pour Premiere Pro et DaVinci Resolve.', 'Edit exported by Montage Studio Video for Premiere Pro and DaVinci Resolve.', 'Montaggio esportato da Montage Studio Video per Premiere Pro e DaVinci Resolve.', 'Montaje exportado por Montage Studio Video para Premiere Pro y DaVinci Resolve.'),
+    ('Montage exporté par FilCutPush pour Premiere Pro et DaVinci Resolve.', 'Edit exported by FilCutPush for Premiere Pro and DaVinci Resolve.', 'Montaggio esportato da FilCutPush per Premiere Pro e DaVinci Resolve.', 'Montaje exportado por FilCutPush para Premiere Pro y DaVinci Resolve.'),
     ('Premiere Pro : Fichier > Importer, choisis {xml}.', 'Premiere Pro: File > Import, choose {xml}.', 'Premiere Pro: File > Importa, scegli {xml}.', 'Premiere Pro: Archivo > Importar, elige {xml}.'),
     ('DaVinci Resolve : Fichier > Importer > Timeline, choisis {xml} (ou {otio}).', 'DaVinci Resolve: File > Import > Timeline, choose {xml} (or {otio}).', 'DaVinci Resolve: File > Importa > Timeline, scegli {xml} (o {otio}).', 'DaVinci Resolve: Archivo > Importar > Línea de tiempo, elige {xml} (o {otio}).'),
     ("Les médias restent à leur place : ne les déplace pas avant l'import.", 'The media stay where they are: do not move them before importing.', "I media restano al loro posto: non spostarli prima dell'importazione.", 'Los medios se quedan en su sitio: no los muevas antes de importar.'),
@@ -1084,18 +1117,18 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("jusqu'au {date}", 'until {date}', 'fino al {date}', 'hasta el {date}'),
     ('Licence active : {nom}', 'Active licence: {nom}', 'Licenza attiva: {nom}', 'Licencia activa: {nom}'),
     # écran d'attente et question de la page Pro (editeur/attente.js)
-    ("Démarrage de MSV Pro…", "Starting MSV Pro…", "Avvio di MSV Pro…", "Iniciando MSV Pro…"),
+    ("Démarrage de FilCutPush Pro…", "Starting FilCutPush Pro…", "Avvio di FilCutPush Pro…", "Iniciando FilCutPush Pro…"),
     ("Activation de la licence…", "Activating the licence…", "Attivazione della licenza…", "Activando la licencia…"),
     ("Vérification de la clé", "Checking the key", "Verifica della chiave", "Comprobando la clave"),
     ("Retirer la licence ?", "Remove the licence?", "Rimuovere la licenza?", "¿Quitar la licencia?"),
     ("Retirer", "Remove", "Rimuovi", "Quitar"),
     ("Garder la licence", "Keep the licence", "Mantieni la licenza", "Mantener la licencia"),
-    ("Mise à jour de MSV…", "Updating MSV…", "Aggiornamento di MSV…", "Actualizando MSV…"),
+    ("Mise à jour de FilCutPush…", "Updating FilCutPush…", "Aggiornamento di FilCutPush…", "Actualizando FilCutPush…"),
     ('Retirer la licence de cet ordinateur', 'Remove the licence from this computer', 'Rimuovi la licenza da questo computer', 'Quitar la licencia de este ordenador'),
     ('Aucune licence active : les extras Pro (4K, série, Premiere / Resolve, miniatures) sont verrouillés.', 'No active licence: Pro extras (4K, batch, Premiere / Resolve, thumbnails) are locked.', 'Nessuna licenza attiva: gli extra Pro (4K, serie, Premiere / Resolve, miniature) sono bloccati.', 'Ninguna licencia activa: los extras Pro (4K, serie, Premiere / Resolve, miniaturas) están bloqueados.'),
     ('Miniatures YouTube de tendance : podcast face-à-face, réaction, avant / après, top, tuto, alerte ; visages cadrés tout seuls, 3 variantes pour les tests A/B.', 'Trending YouTube thumbnails: face-to-face podcast, reaction, before / after, top, tutorial, alert; faces framed automatically, 3 variants for A/B tests.', 'Miniature YouTube di tendenza: podcast faccia a faccia, reazione, prima / dopo, top, tutorial, allerta; volti inquadrati da soli, 3 varianti per i test A/B.', 'Miniaturas de YouTube de tendencia: pódcast cara a cara, reacción, antes / después, top, tutorial, alerta; caras encuadradas solas, 3 variantes para pruebas A/B.'),
     ('Long → Shorts', 'Long → Shorts', 'Lungo → Shorts', 'Largo → Shorts'),
-    ('Une vidéo longue (podcast, interview, live) devient plusieurs Shorts : MSV écoute tout, choisit les passages qui accrochent, puis les recadre en 9:16 avec des sous-titres animés.', 'A long video (podcast, interview, live) becomes several Shorts: MSV listens to everything, picks the catchiest parts, then reframes them in 9:16 with animated subtitles.', 'Un video lungo (podcast, intervista, live) diventa più Shorts: MSV ascolta tutto, sceglie i passaggi che catturano, poi li reinquadra in 9:16 con sottotitoli animati.', 'Un vídeo largo (pódcast, entrevista, directo) se convierte en varios Shorts: MSV lo escucha todo, elige los pasajes que enganchan y los reencuadra en 9:16 con subtítulos animados.'),
+    ('Une vidéo longue (podcast, interview, live) devient plusieurs Shorts : FilCutPush écoute tout, choisit les passages qui accrochent, puis les recadre en 9:16 avec des sous-titres animés.', 'A long video (podcast, interview, live) becomes several Shorts: FilCutPush listens to everything, picks the catchiest parts, then reframes them in 9:16 with animated subtitles.', 'Un video lungo (podcast, intervista, live) diventa più Shorts: FilCutPush ascolta tutto, sceglie i passaggi che catturano, poi li reinquadra in 9:16 con sottotitoli animati.', 'Un vídeo largo (pódcast, entrevista, directo) se convierte en varios Shorts: FilCutPush lo escucha todo, elige los pasajes que enganchan y los reencuadra en 9:16 con subtítulos animados.'),
     ('Trouver les meilleurs moments', 'Find the best moments', 'Trova i momenti migliori', 'Encontrar los mejores momentos'),
     ('Créer les Shorts', 'Create the Shorts', 'Crea gli Shorts', 'Crear los Shorts'),
     ('Moments trouvés', 'Moments found', 'Momenti trovati', 'Momentos encontrados'),
@@ -1144,12 +1177,12 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ('Choisis au moins un moment.', 'Choose at least one moment.', 'Scegli almeno un momento.', 'Elige al menos un momento.'),
     ('Short {i} sur {n}', 'Short {i} of {n}', 'Short {i} di {n}', 'Short {i} de {n}'),
     ("La création automatique de Shorts à partir d'une vidéo longue", 'Automatic creation of Shorts from a long video', 'La creazione automatica di Shorts da un video lungo', 'La creación automática de Shorts a partir de un vídeo largo'),
-    ("Fiche de mise à jour non signée par l'éditeur de MSV : ignorée.", 'Update file not signed by the MSV publisher: ignored.', "Scheda di aggiornamento non firmata dall'editore di MSV: ignorata.", 'Ficha de actualización no firmada por el editor de MSV: ignorada.'),
-    ('Cette mise à jour est destinée à une autre édition de MSV.', 'This update is for another edition of MSV.', "Questo aggiornamento è per un'altra edizione di MSV.", 'Esta actualización es para otra edición de MSV.'),
+    ("Fiche de mise à jour non signée par l'éditeur de FilCutPush : ignorée.", 'Update file not signed by the FilCutPush publisher: ignored.', "Scheda di aggiornamento non firmata dall'editore di FilCutPush: ignorata.", 'Ficha de actualización no firmada por el editor de FilCutPush: ignorada.'),
+    ('Cette mise à jour est destinée à une autre édition de FilCutPush.', 'This update is for another edition of FilCutPush.', "Questo aggiornamento è per un'altra edizione di FilCutPush.", 'Esta actualización es para otra edición de FilCutPush.'),
     ('Fiche de mise à jour incomplète (adresse ou empreinte).', 'Incomplete update file (address or fingerprint).', 'Scheda di aggiornamento incompleta (indirizzo o impronta).', 'Ficha de actualización incompleta (dirección o huella).'),
     ('Impossible de vérifier les mises à jour (connexion ?) : {err}', 'Cannot check for updates (connection?): {err}', 'Impossibile verificare gli aggiornamenti (connessione?): {err}', 'No se pueden comprobar las actualizaciones (¿conexión?): {err}'),
     ('Les mises à jour ne sont pas configurées.', 'Updates are not configured.', 'Gli aggiornamenti non sono configurati.', 'Las actualizaciones no están configuradas.'),
-    ('MSV est déjà à jour.', 'MSV is already up to date.', 'MSV è già aggiornato.', 'MSV ya está actualizado.'),
+    ('FilCutPush est déjà à jour.', 'FilCutPush is already up to date.', 'FilCutPush è già aggiornato.', 'FilCutPush ya está actualizado.'),
     ("L'installateur téléchargé ne correspond pas à la fiche signée : il a été effacé.", 'The downloaded installer does not match the signed file: it was deleted.', 'Il programma di installazione scaricato non corrisponde alla scheda firmata: è stato eliminato.', 'El instalador descargado no coincide con la ficha firmada: se ha borrado.'),
     ('Installation automatique disponible sous Windows seulement : ouvre {path}', 'Automatic installation is only available on Windows: open {path}', 'Installazione automatica disponibile solo su Windows: apri {path}', 'Instalación automática disponible solo en Windows: abre {path}'),
     ('Fiche de mise à jour illisible.', 'Unreadable update file.', 'Scheda di aggiornamento illeggibile.', 'Ficha de actualización ilegible.'),
@@ -1159,11 +1192,11 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ('Vérifier maintenant', 'Check now', 'Verifica ora', 'Comprobar ahora'),
     ('Télécharger et installer', 'Download and install', 'Scarica e installa', 'Descargar e instalar'),
     ('Les mises à jour ne sont pas configurées sur cet ordinateur.', 'Updates are not configured on this computer.', 'Gli aggiornamenti non sono configurati su questo computer.', 'Las actualizaciones no están configuradas en este ordenador.'),
-    ('MSV est à jour.', 'MSV is up to date.', 'MSV è aggiornato.', 'MSV está actualizado.'),
+    ('FilCutPush est à jour.', 'FilCutPush is up to date.', 'FilCutPush è aggiornato.', 'FilCutPush está actualizado.'),
     ('Nouvelle version disponible : {v}', 'New version available: {v}', 'Nuova versione disponibile: {v}', 'Nueva versión disponible: {v}'),
     ('Vérification…', 'Checking…', 'Verifica…', 'Comprobando…'),
     ("Téléchargement et vérification de l'installateur…", 'Downloading and checking the installer…', 'Download e verifica del programma di installazione…', 'Descargando y comprobando el instalador…'),
-    ("L'installateur s'ouvre : suis ses étapes (il demandera de fermer MSV).", 'The installer is opening: follow its steps (it will ask you to close MSV).', 'Il programma di installazione si apre: segui i passaggi (chiederà di chiudere MSV).', 'El instalador se abre: sigue sus pasos (pedirá cerrar MSV).'),
+    ("L'installateur s'ouvre : suis ses étapes (il demandera de fermer FilCutPush).", 'The installer is opening: follow its steps (it will ask you to close FilCutPush).', 'Il programma di installazione si apre: segui i passaggi (chiederà di chiudere FilCutPush).', 'El instalador se abre: sigue sus pasos (pedirá cerrar FilCutPush).'),
     ("Le suivi d'objet a besoin d'OpenCV. Dans le dossier de l'application, lance : {cmd}", 'Object tracking needs OpenCV. In the application folder, run: {cmd}', "Il tracciamento degli oggetti ha bisogno di OpenCV. Nella cartella dell'applicazione, esegui: {cmd}", 'El seguimiento de objetos necesita OpenCV. En la carpeta de la aplicación, ejecuta: {cmd}'),
     ("Le suivi d'objet marche sur une vidéo.", 'Object tracking works on a video.', 'Il tracciamento funziona su un video.', 'El seguimiento funciona con un vídeo.'),
     ('Passage trop court pour suivre un objet.', 'Section too short to track an object.', 'Passaggio troppo breve per tracciare un oggetto.', 'Fragmento demasiado corto para seguir un objeto.'),
@@ -1181,31 +1214,31 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ('Licence', 'Licence', 'Licenza', 'Licencia'),
     ('Clé de licence (reçue à l’achat)', 'Licence key (received on purchase)', "Chiave di licenza (ricevuta all'acquisto)", 'Clave de licencia (recibida al comprar)'),
     ('Activer', 'Activate', 'Attiva', 'Activar'),
-    ("La licence s'active dans MSV Pro.", 'The licence is activated in MSV Pro.', 'La licenza si attiva in MSV Pro.', 'La licencia se activa en MSV Pro.'),
+    ("La licence s'active dans FilCutPush Pro.", 'The licence is activated in FilCutPush Pro.', 'La licenza si attiva in FilCutPush Pro.', 'La licencia se activa en FilCutPush Pro.'),
     ('État de la licence, activation d’une clé', 'Licence status, key activation', 'Stato della licenza, attivazione di una chiave', 'Estado de la licencia, activación de una clave'),
     ('Licence Pro', 'Pro licence', 'Licenza Pro', 'Licencia Pro'),
     ("L'export en 4K", '4K export', "L'esportazione in 4K", 'La exportación en 4K'),
     ("L'export en série (plusieurs vidéos d'un coup)", 'Batch export (several videos at once)', "L'esportazione in serie (più video in una volta)", 'La exportación en serie (varios vídeos a la vez)'),
     ("L'export vers Premiere Pro et DaVinci Resolve", 'Export to Premiere Pro and DaVinci Resolve', "L'esportazione verso Premiere Pro e DaVinci Resolve", 'La exportación a Premiere Pro y DaVinci Resolve'),
     ('Cette fonction', 'This feature', 'Questa funzione', 'Esta función'),
-    ('{what} fait partie de MSV Pro.', '{what} is part of MSV Pro.', '{what} fa parte di MSV Pro.', '{what} forma parte de MSV Pro.'),
-    ('Bouton « ⭐ Passer à Pro » en haut de MSV.', '“⭐ Go Pro” button at the top of MSV.', 'Pulsante « ⭐ Passa a Pro » in alto in MSV.', 'Botón « ⭐ Pasar a Pro » arriba en MSV.'),
-    ('{what} demande une licence MSV Pro active.', '{what} requires an active MSV Pro licence.', '{what} richiede una licenza MSV Pro attiva.', '{what} requiere una licencia MSV Pro activa.'),
-    ('Colle ta clé de licence dans la page « Licence » (bouton 🔑 en haut de MSV).', 'Paste your licence key in the “Licence” page (🔑 button at the top of MSV).', 'Incolla la tua chiave di licenza nella pagina « Licenza » (pulsante 🔑 in alto in MSV).', 'Pega tu clave de licencia en la página « Licencia » (botón 🔑 arriba en MSV).'),
-    ("Ce n'est pas une clé MSV Pro (elle commence par « MSV-PRO- »).", 'This is not an MSV Pro key (it starts with “MSV-PRO-”).', 'Non è una chiave MSV Pro (inizia con « MSV-PRO- »).', 'No es una clave MSV Pro (empieza por « MSV-PRO- »).'),
+    ('{what} fait partie de FilCutPush Pro.', '{what} is part of FilCutPush Pro.', '{what} fa parte di FilCutPush Pro.', '{what} forma parte de FilCutPush Pro.'),
+    ('Bouton « ⭐ Passer à Pro » en haut de FilCutPush.', '“⭐ Go Pro” button at the top of FilCutPush.', 'Pulsante « ⭐ Passa a Pro » in alto in FilCutPush.', 'Botón « ⭐ Pasar a Pro » arriba en FilCutPush.'),
+    ('{what} demande une licence FilCutPush Pro active.', '{what} requires an active FilCutPush Pro licence.', '{what} richiede una licenza FilCutPush Pro attiva.', '{what} requiere una licencia FilCutPush Pro activa.'),
+    ('Colle ta clé de licence dans la page « Licence » (bouton 🔑 en haut de FilCutPush).', 'Paste your licence key in the “Licence” page (🔑 button at the top of FilCutPush).', 'Incolla la tua chiave di licenza nella pagina « Licenza » (pulsante 🔑 in alto in FilCutPush).', 'Pega tu clave de licencia en la página « Licencia » (botón 🔑 arriba en FilCutPush).'),
+    ("Ce n'est pas une clé FilCutPush Pro (elle commence par « MSV-PRO- »).", 'This is not an FilCutPush Pro key (it starts with “MSV-PRO-”).', 'Non è una chiave FilCutPush Pro (inizia con « MSV-PRO- »).', 'No es una clave FilCutPush Pro (empieza por « MSV-PRO- »).'),
     ('Clé incomplète ou mal copiée : recopie-la en entier.', 'Incomplete or badly copied key: copy it again in full.', 'Chiave incompleta o copiata male: ricopiala per intero.', 'Clave incompleta o mal copiada: cópiala de nuevo entera.'),
     ('Clé non valide : recopie-la en entier, sans rien changer.', 'Invalid key: copy it again in full, without changing anything.', 'Chiave non valida: ricopiala per intero, senza cambiare nulla.', 'Clave no válida: cópiala de nuevo entera, sin cambiar nada.'),
-    ("Cette clé n'est pas une licence MSV Pro.", 'This key is not an MSV Pro licence.', 'Questa chiave non è una licenza MSV Pro.', 'Esta clave no es una licencia MSV Pro.'),
+    ("Cette clé n'est pas une licence FilCutPush Pro.", 'This key is not an FilCutPush Pro licence.', 'Questa chiave non è una licenza FilCutPush Pro.', 'Esta clave no es una licencia FilCutPush Pro.'),
     ('Cette licence a expiré le {date}.', 'This licence expired on {date}.', 'Questa licenza è scaduta il {date}.', 'Esta licencia caducó el {date}.'),
     ("Animation Like · Abonne-toi", "Like · Subscribe animation", "Animazione Like · Iscriviti", "Animación Like · Suscríbete"),
     ('Passer à Pro', 'Go Pro', 'Passa a Pro', 'Pasar a Pro'),
-    ("Découvrir MSV Pro, l'édition professionnelle", 'Discover MSV Pro, the professional edition', "Scopri MSV Pro, l'edizione professionale", 'Descubre MSV Pro, la edición profesional'),
-    ('Retour à MSV', 'Back to MSV', 'Torna a MSV', 'Volver a MSV'),
+    ("Découvrir FilCutPush Pro, l'édition professionnelle", 'Discover FilCutPush Pro, the professional edition', "Scopri FilCutPush Pro, l'edizione professionale", 'Descubre FilCutPush Pro, la edición profesional'),
+    ('Retour à FilCutPush', 'Back to FilCutPush', 'Torna a FilCutPush', 'Volver a FilCutPush'),
     ("L'éditeur vidéo (timeline, calques, effets, images clés)", 'The video editor (timeline, layers, effects, keyframes)', "L'editor video (timeline, livelli, effetti, fotogrammi chiave)", 'El editor de vídeo (línea de tiempo, capas, efectos, fotogramas clave)'),
     ('Activer ma licence', 'Activate my licence', 'Attiva la mia licenza', 'Activar mi licencia'),
-    ('Découvrir MSV Pro', 'Discover MSV Pro', 'Scopri MSV Pro', 'Descubrir MSV Pro'),
-    ('Éditeur MSV', 'MSV Editor', 'Editor MSV', 'Editor MSV'),
-    ("L'édition professionnelle de Montage Studio Video.", 'The professional edition of Montage Studio Video.', "L'edizione professionale di Montage Studio Video.", 'La edición profesional de Montage Studio Video.'),
+    ('Découvrir FilCutPush Pro', 'Discover FilCutPush Pro', 'Scopri FilCutPush Pro', 'Descubrir FilCutPush Pro'),
+    ('Éditeur FilCutPush', 'FilCutPush Editor', 'Editor FilCutPush', 'Editor FilCutPush'),
+    ("L'édition professionnelle de FilCutPush.", 'The professional edition of FilCutPush.', "L'edizione professionale di FilCutPush.", 'La edición profesional de FilCutPush.'),
     ('Ce que Pro apporte', 'What Pro adds', 'Cosa aggiunge Pro', 'Lo que aporta Pro'),
     ('Bientôt', 'Coming soon', 'Prossimamente', 'Próximamente'),
     ('Aucun composant GPL : pensée pour un usage professionnel et commercial.', 'No GPL component: designed for professional and commercial use.', 'Nessun componente GPL: pensata per un uso professionale e commerciale.', 'Ningún componente GPL: pensada para un uso profesional y comercial.'),
@@ -1217,14 +1250,14 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ('Export vers Premiere Pro et DaVinci Resolve', 'Export to Premiere Pro and DaVinci Resolve', 'Esportazione verso Premiere Pro e DaVinci Resolve', 'Exportación a Premiere Pro y DaVinci Resolve'),
     ("Plusieurs vidéos d'un coup", 'Several videos at once', 'Più video in una volta', 'Varios vídeos a la vez'),
     ('Clé de licence', 'Licence key', 'Chiave di licenza', 'Clave de licencia'),
-    ('Démarrer MSV Pro', 'Start MSV Pro', 'Avvia MSV Pro', 'Iniciar MSV Pro'),
-    ('Ouvrir MSV Pro', 'Open MSV Pro', 'Apri MSV Pro', 'Abrir MSV Pro'),
-    ("MSV Pro démarre… La première fois, l'installation prend quelques minutes : laisse sa fenêtre noire ouverte.", 'MSV Pro is starting… The first time, installation takes a few minutes: keep its black window open.', "MSV Pro si avvia… La prima volta l'installazione richiede qualche minuto: lascia aperta la sua finestra nera.", 'MSV Pro se está iniciando… La primera vez, la instalación tarda unos minutos: deja abierta su ventana negra.'),
-    ('MSV Pro met du temps à démarrer. Regarde sa fenêtre noire pour voir où il en est.', 'MSV Pro is taking a while to start. Check its black window to see how it is going.', "MSV Pro ci mette un po' ad avviarsi. Guarda la sua finestra nera per vedere a che punto è.", 'MSV Pro tarda en iniciarse. Mira su ventana negra para ver cómo va.'),
-    ('Impossible de démarrer MSV Pro.', 'MSV Pro could not be started.', 'Impossibile avviare MSV Pro.', 'No se pudo iniciar MSV Pro.'),
-    ('MSV Pro n’est pas installé sur cet ordinateur.', 'MSV Pro is not installed on this computer.', 'MSV Pro non è installato su questo computer.', 'MSV Pro no está instalado en este ordenador.'),
-    ('Obtenir MSV Pro', 'Get MSV Pro', 'Ottieni MSV Pro', 'Obtener MSV Pro'),
-    ('La vente de MSV Pro ouvrira bientôt.', 'MSV Pro will be on sale soon.', 'MSV Pro sarà presto in vendita.', 'MSV Pro estará pronto a la venta.'),
+    ('Démarrer FilCutPush Pro', 'Start FilCutPush Pro', 'Avvia FilCutPush Pro', 'Iniciar FilCutPush Pro'),
+    ('Ouvrir FilCutPush Pro', 'Open FilCutPush Pro', 'Apri FilCutPush Pro', 'Abrir FilCutPush Pro'),
+    ("FilCutPush Pro démarre… La première fois, l'installation prend quelques minutes : laisse sa fenêtre noire ouverte.", 'FilCutPush Pro is starting… The first time, installation takes a few minutes: keep its black window open.', "FilCutPush Pro si avvia… La prima volta l'installazione richiede qualche minuto: lascia aperta la sua finestra nera.", 'FilCutPush Pro se está iniciando… La primera vez, la instalación tarda unos minutos: deja abierta su ventana negra.'),
+    ('FilCutPush Pro met du temps à démarrer. Regarde sa fenêtre noire pour voir où il en est.', 'FilCutPush Pro is taking a while to start. Check its black window to see how it is going.', "FilCutPush Pro ci mette un po' ad avviarsi. Guarda la sua finestra nera per vedere a che punto è.", 'FilCutPush Pro tarda en iniciarse. Mira su ventana negra para ver cómo va.'),
+    ('Impossible de démarrer FilCutPush Pro.', 'FilCutPush Pro could not be started.', 'Impossibile avviare FilCutPush Pro.', 'No se pudo iniciar FilCutPush Pro.'),
+    ('FilCutPush Pro n’est pas installé sur cet ordinateur.', 'FilCutPush Pro is not installed on this computer.', 'FilCutPush Pro non è installato su questo computer.', 'FilCutPush Pro no está instalado en este ordenador.'),
+    ('Obtenir FilCutPush Pro', 'Get FilCutPush Pro', 'Ottieni FilCutPush Pro', 'Obtener FilCutPush Pro'),
+    ('La vente de FilCutPush Pro ouvrira bientôt.', 'FilCutPush Pro will be on sale soon.', 'FilCutPush Pro sarà presto in vendita.', 'FilCutPush Pro estará pronto a la venta.'),
     ("Ce fichier n'est pas une image animée.", "This file is not an animated image.",
      "Questo file non è un'immagine animata.", "Este archivo no es una imagen animada."),
     ("Fond", "Background", "Sfondo", "Fondo"),
@@ -1250,12 +1283,12 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "The project file is not valid JSON (line {l}, column {c}).",
      "Il file di progetto non è un JSON valido (riga {l}, colonna {c}).",
      "El archivo de proyecto no es un JSON válido (línea {l}, columna {c})."),
-    ("Charge un projet enregistré par MSV, ou corrige le fichier dans un éditeur de texte (virgule ou guillemet "
+    ("Charge un projet enregistré par FilCutPush, ou corrige le fichier dans un éditeur de texte (virgule ou guillemet "
      "manquant à l'endroit indiqué).",
-     "Load a project saved by MSV, or fix the file in a text editor (missing comma or quote at the position shown).",
-     "Carica un progetto salvato da MSV, oppure correggi il file in un editor di testo (virgola o virgolette "
+     "Load a project saved by FilCutPush, or fix the file in a text editor (missing comma or quote at the position shown).",
+     "Carica un progetto salvato da FilCutPush, oppure correggi il file in un editor di testo (virgola o virgolette "
      "mancanti nel punto indicato).",
-     "Carga un proyecto guardado por MSV, o corrige el archivo en un editor de texto (falta una coma o unas "
+     "Carga un proyecto guardado por FilCutPush, o corrige el archivo en un editor de texto (falta una coma o unas "
      "comillas en el lugar indicado)."),
     ("Le fichier (CSV ou texte) n'est pas lisible.", "The file (CSV or text) cannot be read.",
      "Il file (CSV o testo) non è leggibile.", "El archivo (CSV o texto) no se puede leer."),
@@ -1380,8 +1413,8 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "Convertila in PNG o JPG, poi reimportala.", "Conviértela a PNG o JPG y vuelve a importarla."),
     ("Corrige la valeur indiquée puis relance.", "Fix the value shown, then try again.",
      "Correggi il valore indicato, poi riprova.", "Corrige el valor indicado y vuelve a intentarlo."),
-    ("Erreur interne de MSV ({kind}).", "MSV internal error ({kind}).", "Errore interno di MSV ({kind}).",
-     "Error interno de MSV ({kind})."),
+    ("Erreur interne de FilCutPush ({kind}).", "FilCutPush internal error ({kind}).", "Errore interno di FilCutPush ({kind}).",
+     "Error interno de FilCutPush ({kind})."),
     ("Ce n'est pas de ta faute. Réessaie une fois ; si l'erreur revient, envoie le fichier journal_erreurs.log au "
      "développeur (GitHub → Issues) en expliquant ce que tu faisais.",
      "It's not your fault. Try once more; if the error comes back, send the journal_erreurs.log file to the "
@@ -2246,23 +2279,23 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Arrêter le partage", "Stop sharing", "Interrompi la condivisione", "Dejar de compartir"),
     ("Lien de partage", "Share link", "Link di condivisione", "Enlace para compartir"),
     ("Ouvre ce lien sur un téléphone ou un ordinateur connecté au même Wi-Fi. La première fois, Windows peut "
-     "demander d'autoriser l'accès au réseau : choisis « Réseaux privés ». Le lien fonctionne tant que MSV est ouvert.",
+     "demander d'autoriser l'accès au réseau : choisis « Réseaux privés ». Le lien fonctionne tant que FilCutPush est ouvert.",
      "Open this link on a phone or computer connected to the same Wi-Fi. The first time, Windows may ask you to "
-     "allow network access: choose “Private networks”. The link works as long as MSV is open.",
+     "allow network access: choose “Private networks”. The link works as long as FilCutPush is open.",
      "Apri questo link su un telefono o un computer collegato allo stesso Wi-Fi. La prima volta Windows può "
-     "chiedere di consentire l'accesso alla rete: scegli « Reti private ». Il link funziona finché MSV è aperto.",
+     "chiedere di consentire l'accesso alla rete: scegli « Reti private ». Il link funziona finché FilCutPush è aperto.",
      "Abre este enlace en un móvil u ordenador conectado a la misma Wi-Fi. La primera vez, Windows puede pedir "
-     "que permitas el acceso a la red: elige «Redes privadas». El enlace funciona mientras MSV esté abierto."),
+     "que permitas el acceso a la red: elige «Redes privadas». El enlace funciona mientras FilCutPush esté abierto."),
     ("⏳ Départ dans {n} s : affiche la fenêtre ou la page à enregistrer.",
      "⏳ Starting in {n} s: bring up the window or page you want to record.",
      "⏳ Si parte tra {n} s: mostra la finestra o la pagina da registrare.",
      "⏳ Empieza en {n} s: muestra la ventana o la página que quieres grabar."),
     ("🔴 Enregistrement en cours · {time}", "🔴 Recording · {time}", "🔴 Registrazione in corso · {time}",
      "🔴 Grabando · {time}"),
-    ("Pour arrêter : bouton « Arrêter » dans MSV, ou {key} depuis n'importe quelle fenêtre.",
-     "To stop: the “Stop” button in MSV, or {key} from any window.",
-     "Per fermare: pulsante « Ferma » in MSV, oppure {key} da qualsiasi finestra.",
-     "Para detener: botón «Detener» en MSV, o {key} desde cualquier ventana."),
+    ("Pour arrêter : bouton « Arrêter » dans FilCutPush, ou {key} depuis n'importe quelle fenêtre.",
+     "To stop: the “Stop” button in FilCutPush, or {key} from any window.",
+     "Per fermare: pulsante « Ferma » in FilCutPush, oppure {key} da qualsiasi finestra.",
+     "Para detener: botón «Detener» en FilCutPush, o {key} desde cualquier ventana."),
     ("Prêt. Choisis ce que tu veux enregistrer, puis clique sur « Démarrer l'enregistrement ».",
      "Ready. Choose what you want to record, then click “Start recording”.",
      "Pronto. Scegli cosa vuoi registrare, poi clicca su « Avvia la registrazione ».",
@@ -2389,29 +2422,29 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "L'FFmpeg trovato non sa catturare lo schermo o l'audio ({what}).",
      "El FFmpeg encontrado no sabe capturar la pantalla o el sonido ({what})."),
     ("Installe FFmpeg avec ton gestionnaire de paquets : « sudo apt install ffmpeg » (Linux) ou « brew install ffmpeg » "
-     "(Mac), puis relance MSV.",
+     "(Mac), puis relance FilCutPush.",
      "Install FFmpeg with your package manager: “sudo apt install ffmpeg” (Linux) or “brew install ffmpeg” (Mac), "
-     "then restart MSV.",
+     "then restart FilCutPush.",
      "Installa FFmpeg con il gestore dei pacchetti: «sudo apt install ffmpeg» (Linux) o «brew install ffmpeg» (Mac), "
-     "poi riavvia MSV.",
+     "poi riavvia FilCutPush.",
      "Instala FFmpeg con tu gestor de paquetes: «sudo apt install ffmpeg» (Linux) o «brew install ffmpeg» (Mac) y "
-     "vuelve a abrir MSV."),
+     "vuelve a abrir FilCutPush."),
     ("Sous Wayland, l'enregistrement d'écran n'est pas encore possible.",
      "Screen recording is not possible under Wayland yet.",
      "Con Wayland la registrazione dello schermo non è ancora possibile.",
      "Con Wayland todavía no se puede grabar la pantalla."),
-    ("À l'écran de connexion, choisis une session « Xorg » (par exemple « Ubuntu sur Xorg »), puis relance MSV.",
-     "On the login screen, choose an “Xorg” session (for example “Ubuntu on Xorg”), then restart MSV.",
-     "Nella schermata di accesso scegli una sessione «Xorg» (ad esempio «Ubuntu su Xorg»), poi riavvia MSV.",
+    ("À l'écran de connexion, choisis une session « Xorg » (par exemple « Ubuntu sur Xorg »), puis relance FilCutPush.",
+     "On the login screen, choose an “Xorg” session (for example “Ubuntu on Xorg”), then restart FilCutPush.",
+     "Nella schermata di accesso scegli una sessione «Xorg» (ad esempio «Ubuntu su Xorg»), poi riavvia FilCutPush.",
      "En la pantalla de inicio de sesión, elige una sesión «Xorg» (por ejemplo «Ubuntu en Xorg») y vuelve a abrir "
-     "MSV."),
+     "FilCutPush."),
     ("Aucun affichage X11 trouvé (variable DISPLAY vide).", "No X11 display found (DISPLAY variable is empty).",
      "Nessuno schermo X11 trovato (variabile DISPLAY vuota).",
      "No se encontró ninguna pantalla X11 (variable DISPLAY vacía)."),
-    ("Lance MSV depuis ta session de bureau, pas depuis une console sans affichage.",
-     "Start MSV from your desktop session, not from a console without a display.",
-     "Avvia MSV dalla sessione desktop, non da una console senza schermo.",
-     "Abre MSV desde tu sesión de escritorio, no desde una consola sin pantalla."),
+    ("Lance FilCutPush depuis ta session de bureau, pas depuis une console sans affichage.",
+     "Start FilCutPush from your desktop session, not from a console without a display.",
+     "Avvia FilCutPush dalla sessione desktop, non da una console senza schermo.",
+     "Abre FilCutPush desde tu sesión de escritorio, no desde una consola sin pantalla."),
     ("Micro par défaut", "Default microphone", "Microfono predefinito", "Micrófono predeterminado"),
     ("Son de l'ordinateur (sortie par défaut)", "Computer audio (default output)",
      "Audio del computer (uscita predefinita)", "Audio del ordenador (salida predeterminada)"),
@@ -2424,14 +2457,14 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "on Mac: install BlackHole (free) and send the sound to it, otherwise this list stays empty",
      "su Mac: installa BlackHole (gratuito) e invia l'audio a BlackHole, altrimenti l'elenco resta vuoto",
      "en Mac: instala BlackHole (gratis) y envía el sonido a él; si no, esta lista queda vacía"),
-    ("Mac : autorise MSV (ou le Terminal) dans Réglages Système → Confidentialité et sécurité : « Enregistrement de "
+    ("Mac : autorise FilCutPush (ou le Terminal) dans Réglages Système → Confidentialité et sécurité : « Enregistrement de "
      "l'écran », « Micro », « Caméra », et « Surveillance de l'entrée » pour les raccourcis. Sur un portable, les "
      "touches F8 / F9 se tapent avec fn.",
-     "Mac: allow MSV (or Terminal) in System Settings → Privacy & Security: “Screen Recording”, “Microphone”, "
+     "Mac: allow FilCutPush (or Terminal) in System Settings → Privacy & Security: “Screen Recording”, “Microphone”, "
      "“Camera”, and “Input Monitoring” for the shortcuts. On a laptop, press F8 / F9 together with fn.",
-     "Mac: autorizza MSV (o il Terminale) in Impostazioni di Sistema → Privacy e sicurezza: «Registrazione schermo», "
+     "Mac: autorizza FilCutPush (o il Terminale) in Impostazioni di Sistema → Privacy e sicurezza: «Registrazione schermo», "
      "«Microfono», «Fotocamera» e «Monitoraggio input» per le scorciatoie. Su un portatile, F8 / F9 si premono con fn.",
-     "Mac: autoriza MSV (o el Terminal) en Ajustes del Sistema → Privacidad y seguridad: «Grabación de pantalla», "
+     "Mac: autoriza FilCutPush (o el Terminal) en Ajustes del Sistema → Privacidad y seguridad: «Grabación de pantalla», "
      "«Micrófono», «Cámara» y «Monitorización de entrada» para los atajos. En un portátil, F8 / F9 se pulsan con fn."),
     ("Linux : fonctionne dans une session X11 (Xorg). Sous Wayland, choisis « Xorg » à l'écran de connexion.",
      "Linux: works in an X11 (Xorg) session. Under Wayland, choose “Xorg” on the login screen.",
@@ -2568,12 +2601,12 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     # ---- Barre flottante de Screen Record (core/floatbar.py, core/barapi.py)
     ("Afficher la barre sur le bureau", "Show the bar on the desktop", "Mostra la barra sul desktop",
      "Mostrar la barra en el escritorio"),
-    ("Ouvrir la barre au démarrage de MSV", "Open the bar when MSV starts", "Apri la barra all'avvio di MSV",
-     "Abrir la barra al iniciar MSV"),
-    ("toujours au premier plan : enregistrer, pause, arrêter, photo de l'écran ou d'une zone, sans revenir dans MSV",
-     "always on top: record, pause, stop, screenshot of the screen or of an area, without going back to MSV",
-     "sempre in primo piano: registra, pausa, ferma, foto dello schermo o di una zona, senza tornare in MSV",
-     "siempre en primer plano: grabar, pausa, detener, captura de la pantalla o de una zona, sin volver a MSV"),
+    ("Ouvrir la barre au démarrage de FilCutPush", "Open the bar when FilCutPush starts", "Apri la barra all'avvio di FilCutPush",
+     "Abrir la barra al iniciar FilCutPush"),
+    ("toujours au premier plan : enregistrer, pause, arrêter, photo de l'écran ou d'une zone, sans revenir dans FilCutPush",
+     "always on top: record, pause, stop, screenshot of the screen or of an area, without going back to FilCutPush",
+     "sempre in primo piano: registra, pausa, ferma, foto dello schermo o di una zona, senza tornare in FilCutPush",
+     "siempre en primer plano: grabar, pausa, detener, captura de la pantalla o de una zona, sin volver a FilCutPush"),
     ("Barre ouverte sur le bord droit de l'écran. Fais-la glisser où tu veux.",
      "Bar opened on the right edge of the screen. Drag it wherever you like.",
      "Barra aperta sul bordo destro dello schermo. Trascinala dove vuoi.",
@@ -2588,14 +2621,14 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Arrêter l'enregistrement", "Stop recording", "Ferma la registrazione", "Detener la grabación"),
     ("Montage en cours… {p} %", "Editing in progress… {p}%", "Montaggio in corso… {p}%", "Montaje en curso… {p} %"),
     ("Ouvrir la vidéo", "Open the video", "Apri il video", "Abrir el vídeo"),
-    ("MSV ne répond pas.", "MSV is not responding.", "MSV non risponde.", "MSV no responde."),
+    ("FilCutPush ne répond pas.", "FilCutPush is not responding.", "FilCutPush non risponde.", "FilCutPush no responde."),
     ("📷 Photo enregistrée : {name}", "📷 Screenshot saved: {name}", "📷 Foto salvata: {name}",
      "📷 Captura guardada: {name}"),
     ("Ouvrir l'image", "Open the image", "Apri l'immagine", "Abrir la imagen"),
     ("Dessiner une zone…", "Draw an area…", "Disegna una zona…", "Dibujar una zona…"),
     ("Zone {w}×{h}", "Area {w}×{h}", "Zona {w}×{h}", "Zona {w}×{h}"),
-    ("Ouvrir Screen Record dans MSV", "Open Screen Record in MSV", "Apri Screen Record in MSV",
-     "Abrir Screen Record en MSV"),
+    ("Ouvrir Screen Record dans FilCutPush", "Open Screen Record in FilCutPush", "Apri Screen Record in FilCutPush",
+     "Abrir Screen Record en FilCutPush"),
     ("Ouvrir le dossier des enregistrements", "Open the recordings folder", "Apri la cartella delle registrazioni",
      "Abrir la carpeta de grabaciones"),
     ("Fermer la barre", "Close the bar", "Chiudi la barra", "Cerrar la barra"),
@@ -2685,10 +2718,10 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "Voci fuori campo, musiche, mixaggio e pulizia del suono. Tutto ciò che crei qui si ritrova in «I miei file».",
      "Voces en off, música, mezcla y limpieza del sonido. Todo lo que crees aquí aparece en «Mis archivos»."),
     # ---- Mes fichiers
-    ("Tout ce que tu crées dans MSV, du plus récent au plus ancien. Les fichiers sont rangés dans {path}.",
-     "Everything you create in MSV, newest first. The files are stored in {path}.",
-     "Tutto ciò che crei in MSV, dal più recente al più vecchio. I file sono salvati in {path}.",
-     "Todo lo que creas en MSV, del más reciente al más antiguo. Los archivos se guardan en {path}."),
+    ("Tout ce que tu crées dans FilCutPush, du plus récent au plus ancien. Les fichiers sont rangés dans {path}.",
+     "Everything you create in FilCutPush, newest first. The files are stored in {path}.",
+     "Tutto ciò che crei in FilCutPush, dal più recente al più vecchio. I file sono salvati in {path}.",
+     "Todo lo que creas en FilCutPush, del más reciente al más antiguo. Los archivos se guardan en {path}."),
     ("Trouve un fichier", "Find a file", "Trova un file", "Encuentra un archivo"),
     ("Type", "Type", "Tipo", "Tipo"),
     ("tous les types", "all types", "tutti i tipi", "todos los tipos"),
@@ -2705,10 +2738,10 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Ouvrir son dossier", "Open its folder", "Apri la sua cartella", "Abrir su carpeta"),
     ("Ajouter à la médiathèque du Montage", "Add to the Editor media library", "Aggiungi alla mediateca del Montaggio",
      "Añadir a la mediateca de Edición"),
-    ("Aucun fichier pour l'instant : ce que tu crées dans MSV apparaîtra ici.",
-     "No files yet: what you create in MSV will appear here.",
-     "Ancora nessun file: ciò che crei in MSV apparirà qui.",
-     "Todavía no hay archivos: lo que crees en MSV aparecerá aquí."),
+    ("Aucun fichier pour l'instant : ce que tu crées dans FilCutPush apparaîtra ici.",
+     "No files yet: what you create in FilCutPush will appear here.",
+     "Ancora nessun file: ciò che crei in FilCutPush apparirà qui.",
+     "Todavía no hay archivos: lo que crees en FilCutPush aparecerá aquí."),
     ("Aucun fichier ne correspond à ces filtres.", "No file matches these filters.",
      "Nessun file corrisponde a questi filtri.", "Ningún archivo coincide con estos filtros."),
     ("{n} fichier(s) sur {total}", "{n} file(s) out of {total}", "{n} file su {total}", "{n} archivo(s) de {total}"),
@@ -2733,8 +2766,8 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "Modalità avanzata: tutte le impostazioni sono visibili. Clicca per passare alla modalità semplice.",
      "Modo avanzado: se muestran todos los ajustes. Haz clic para pasar al modo sencillo."),
     ("Que veux-tu faire ?", "What do you want to do?", "Cosa vuoi fare?", "¿Qué quieres hacer?"),
-    ("Choisis une activité : MSV ouvre le bon outil.", "Pick an activity: MSV opens the right tool.",
-     "Scegli un'attività: MSV apre lo strumento giusto.", "Elige una actividad: MSV abre la herramienta adecuada."),
+    ("Choisis une activité : FilCutPush ouvre le bon outil.", "Pick an activity: FilCutPush opens the right tool.",
+     "Scegli un'attività: FilCutPush apre lo strumento giusto.", "Elige una actividad: FilCutPush abre la herramienta adecuada."),
     ("Faire un Short viral", "Make a viral Short", "Crea uno Short virale", "Hacer un Short viral"),
     ("Format 9:16, sous-titres karaoké, silences coupés et zooms, en un clic.",
      "9:16 format, karaoke subtitles, silences removed and zooms, in one click.",
@@ -3004,10 +3037,10 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "AI cut-out ready (MODNet, on your PC): the model ({mb} MB) downloads on the first cut-out, only once.",
      "Scontorno IA pronto (MODNet, sul tuo PC): il modello ({mb} MB) si scarica al primo scontorno, una sola volta.",
      "Recorte IA listo (MODNet, en tu PC): el modelo ({mb} MB) se descarga en el primer recorte, una sola vez."),
-    ("Le détourage IA a besoin d'ONNX Runtime : ferme MSV Pro puis relance-le, il s'installe tout seul.",
-     "AI cut-out needs ONNX Runtime: close MSV Pro and start it again, it installs itself.",
-     "Lo scontorno IA ha bisogno di ONNX Runtime: chiudi MSV Pro e riaprilo, si installa da solo.",
-     "El recorte IA necesita ONNX Runtime: cierra MSV Pro y vuelve a abrirlo, se instala solo."),
+    ("Le détourage IA a besoin d'ONNX Runtime : ferme FilCutPush Pro puis relance-le, il s'installe tout seul.",
+     "AI cut-out needs ONNX Runtime: close FilCutPush Pro and start it again, it installs itself.",
+     "Lo scontorno IA ha bisogno di ONNX Runtime: chiudi FilCutPush Pro e riaprilo, si installa da solo.",
+     "El recorte IA necesita ONNX Runtime: cierra FilCutPush Pro y vuelve a abrirlo, se instala solo."),
     ("Le détourage IA des miniatures a besoin d'ONNX Runtime. Dans le dossier de l'application, lance : {cmd}",
      "Thumbnail AI cut-out needs ONNX Runtime. In the application folder, run: {cmd}",
      "Lo scontorno IA delle miniature ha bisogno di ONNX Runtime. Nella cartella dell'applicazione, esegui: {cmd}",
@@ -3180,12 +3213,12 @@ _STRINGS: list[tuple[str, str, str, str]] = [
     ("Processeur", "Processor", "Processore", "Procesador"),
     # ---- Stabilisation (core/stabilize.py)
     ("Stabiliser", "Stabilise", "Stabilizza", "Estabilizar"),
-    ("Pour une vidéo filmée à la main qui tremble : MSV mesure les secousses de la caméra puis les lisse (vid.stab, "
+    ("Pour une vidéo filmée à la main qui tremble : FilCutPush mesure les secousses de la caméra puis les lisse (vid.stab, "
      "sur ton PC).",
-     "For a shaky hand-held video: MSV measures the camera shake and then smooths it out (vid.stab, on your PC).",
-     "Per un video girato a mano che trema: MSV misura le scosse della videocamera e poi le leviga (vid.stab, sul "
+     "For a shaky hand-held video: FilCutPush measures the camera shake and then smooths it out (vid.stab, on your PC).",
+     "Per un video girato a mano che trema: FilCutPush misura le scosse della videocamera e poi le leviga (vid.stab, sul "
      "tuo PC).",
-     "Para un vídeo grabado a mano que tiembla: MSV mide las sacudidas de la cámara y luego las suaviza (vid.stab, "
+     "Para un vídeo grabado a mano que tiembla: FilCutPush mide las sacudidas de la cámara y luego las suaviza (vid.stab, "
      "en tu PC)."),
     ("Vidéo tremblée", "Shaky video", "Video mosso", "Vídeo tembloroso"),
     ("Force", "Strength", "Intensità", "Intensidad"),
@@ -3267,14 +3300,14 @@ Le menu (à gauche, ou en haut sur téléphone) range tout en 6 espaces :
 - **🎚️ Audio** : voix off et clonage de ta voix, enchaîner, découper, superposer, platine DJ, effets micro,
   doublage (séparer la voix et le fond), réduire le bruit, extraire l'audio d'une vidéo.
 - **🎥 Vidéo** : enregistrer l'écran, découper en scènes, fond vert et détourage, stabiliser, vidéo → Short 9:16, sous-titres (Whisper), effacer un logo,
-  logo MSV.
-- **📁 Mes fichiers** : tout ce que MSV a créé (dossier `sorties`), du plus récent au plus ancien. Filtre par type,
+  logo FilCutPush.
+- **📁 Mes fichiers** : tout ce que FilCutPush a créé (dossier `sorties`), du plus récent au plus ancien. Filtre par type,
   dossier ou nom, regarde ou écoute, ouvre le dossier, ajoute le fichier à la médiathèque du Montage, ou utilise un
   son comme musique ou voix off du projet.
 - **❓ Aide** : cette page.
 
 **🏠 Accueil** (ouvert au démarrage) : choisis une activité (Short viral, voix off, enregistrer l'écran, doubler
-une vidéo…) et MSV ouvre le bon outil ; tes dernières créations s'ouvrent d'un clic dans « Mes fichiers ».
+une vidéo…) et FilCutPush ouvre le bon outil ; tes dernières créations s'ouvrent d'un clic dans « Mes fichiers ».
 **Mode simple / avancé** (bouton 🌱 / 🧩 en haut à droite) : en mode simple, seuls les réglages essentiels sont
 affichés ; le mode avancé montre tout (effets spéciaux, rythme, bus d'effets, encodeur, réglages fins des
 voix…). Les réglages cachés gardent leur valeur.
@@ -3314,7 +3347,7 @@ l'aperçu, puis « Créer la scène » et « Ajouter à la timeline ». Avec « 
 scène est ajoutée automatiquement à chaque rendu, au format du projet (et dans les modèles de série).
 
 ### Musique générée
-Réglages → Audio → **Musique générée** : calme, inspirant, énergique ou suspense. Libre de droits, composée sur ton
+Réglages → Audio → **Musique générée** : calme, inspirant, énergique, suspense ou épique et mystérieuse. Libre de droits, composée sur ton
 PC à la durée exacte de la vidéo, avec la musique qui baisse quand on parle. « Écouter 12 s » donne un extrait.
 
 ### Calques et photos animées
@@ -3331,10 +3364,10 @@ PC à la durée exacte de la vidéo, avec la musique qui baisse quand on parle. 
   moment fort), **zoom progressif**, **flash** blanc ou noir, **glitch** et filtres (noir et blanc, vintage, couleurs
   vives, cinéma, chaud, froid, vignette, flou, négatif), avec une intensité de 0,1 à 1. Les stickers et les textes
   restent nets par-dessus.
-- **Rythme et effets sonores** (section 6) : MSV trouve le tempo de la musique (BPM) et place un effet tous les 1, 2,
+- **Rythme et effets sonores** (section 6) : FilCutPush trouve le tempo de la musique (BPM) et place un effet tous les 1, 2,
   4 ou 8 temps ; les images fixes peuvent finir pile sur un temps. **À chaque coupe** : « zoom alterné » (un plan sur
   deux resserré, style jump cut) ou un effet bref, et un son (whoosh, pop, ding, boom, montée…). Les 11 sons sont
-  fabriqués par MSV, libres de droits ; tu peux aussi en placer un à un moment précis ou importer le tien.
+  fabriqués par FilCutPush, libres de droits ; tu peux aussi en placer un à un moment précis ou importer le tien.
 - **Mode viral** (en haut à droite) : un clic règle tout façon Short : 9:16, accroche animée, sous-titres karaoké,
   silences coupés, zoom alterné + whoosh, musique énergique au rythme, sticker S'abonner les 3 dernières secondes.
   Dans le tableau des incrustations, un début négatif (-3) compte depuis la fin de la vidéo.
@@ -3389,7 +3422,7 @@ En série, coche « Créer la voix off à partir de la colonne texte ». Une sc�
 dans **Audio → Doublage**.
 **Audio → Doublage** : ① « Séparer la voix et le fond » (Demucs, sur ton PC : la voix seule d'un côté, la musique et l'ambiance de l'autre, plus la vidéo sans la voix) ; « Transcrire la voix » donne le texte, que tu corriges ou traduis avant de l'envoyer dans Voix off. ② « Poser la nouvelle voix » : la vidéo est déjà remplie, la nouvelle voix est posée sur le fond au moment choisi. La première séparation installe Demucs (≈ 100 Mo si le clonage de voix est installé, sinon ≈ 3 Go). N'utilise que des vidéos dont tu as les droits.
 **Ma voix (clonage local)** : enregistre 30 à 60 s de ta voix (pièce calme, ton naturel), crée la voix une fois, puis choisis-la comme n'importe quelle autre. Tout reste sur ton PC ; la première utilisation installe environ 5 Go. Ne clone que ta voix, ou avec l'accord de la personne.
-**Voix plus naturelles** : chaque phrase est lue séparément avec une pause adaptée à sa ponctuation ; `[pause 1s]` force une pause. Nombres, heures, prix et sigles sont lus en lettres, et le **dictionnaire de prononciation** (« Pauses et prononciation ») corrige un mot mal dit (`MSV = èm-èss-vé`). « Son studio » donne à toutes les voix un son plus chaud et plus net. Pour Ma voix, choisis un **style de lecture** (Narration calme, Conversation, Promo énergique) ; avec **2 ou 3 prises par phrase**, chaque phrase est réécoutée par une transcription automatique et refaite si un mot manque ou si un mot inventé s'ajoute. Le modèle imite le ton de ton enregistrement : pour une promo, enregistre-toi avec le ton d'une promo. Écris pour l'oreille : phrases courtes, ponctuation soignée.
+**Voix plus naturelles** : chaque phrase est lue séparément avec une pause adaptée à sa ponctuation ; `[pause 1s]` force une pause. Nombres, heures, prix et sigles sont lus en lettres, et le **dictionnaire de prononciation** (« Pauses et prononciation ») corrige un mot mal dit (`FilCutPush = fil-keutt-pouch`). « Son studio » donne à toutes les voix un son plus chaud et plus net. Pour Ma voix, choisis un **style de lecture** (Narration calme, Conversation, Promo énergique) ; avec **2 ou 3 prises par phrase**, chaque phrase est réécoutée par une transcription automatique et refaite si un mot manque ou si un mot inventé s'ajoute. Le modèle imite le ton de ton enregistrement : pour une promo, enregistre-toi avec le ton d'une promo. Le menu **Ton** remplit tout d'un coup : « Grave, documentaire, passionné » met la vitesse à 1,07×, une lecture plus expressive, une voix plus grave et une musique épique et mystérieuse à −24 dB sous la voix (piste « avec musique » en plus de la voix seule). Écris pour l'oreille : phrases courtes, ponctuation soignée.
 
 ### Scènes et écran partagé
 **Vidéo → Découper en scènes** : ajoute une vidéo, choisis « changements de plan » (l'image change), « pauses dans la parole » (tutoriel, podcast, discours filmé d'un seul plan) ou « toutes les N secondes » (morceaux de durée fixe, chaque coupure placée sur la pause la plus proche), puis « Trouver les scènes ». « Unir les scènes plus courtes que » ne découpe pas : il regroupe les scènes trop courtes. Clique sur une scène pour la garder (✓) ou l'exclure ; ▶ la lit. **Clic droit** (ou ⋯, ou Maj + F10 au clavier) ouvre toutes les options : garder seulement celle-ci, fusionner avec la précédente ou la suivante, couper en deux, exporter cette scène seule, tout garder, inverser, annuler. « Créer la vidéo » met bout à bout les scènes gardées.
@@ -3399,10 +3432,10 @@ dans **Audio → Doublage**.
 - **Convertisseur de temps** (Montage → Inspecteur) : tape `90`, `1:30`, `1h 2m 3s` ou `2,5 min`, puis « → Début » / « → Fin ».
 - **Vidéo → Vidéo → Short** : transforme une vidéo en Short 9:16 (fond flou, rognée ou bandes), silences coupés.
 - **Vidéo → Sous-titres** : transcrit un audio ou une vidéo en `.srt` et en texte, avec Whisper.
-- **Vidéo → Fond vert et détourage** : retire le fond vert (ou bleu, ou une couleur choisie) avec FFmpeg, ou détoure une personne sans fond vert (détourage IA sur ton PC : RobustVideoMatting, ou MODNet dans MSV Pro). Nouveau fond : transparent (WebM ou PNG, à ajouter à la médiathèque puis à utiliser comme calque), couleur, image, vidéo, ou flou (détourage IA). « Aperçu » montre le résultat au moment choisi (damier = transparent).
+- **Vidéo → Fond vert et détourage** : retire le fond vert (ou bleu, ou une couleur choisie) avec FFmpeg, ou détoure une personne sans fond vert (détourage IA sur ton PC : RobustVideoMatting, ou MODNet dans FilCutPush Pro). Nouveau fond : transparent (WebM ou PNG, à ajouter à la médiathèque puis à utiliser comme calque), couleur, image, vidéo, ou flou (détourage IA). « Aperçu » montre le résultat au moment choisi (damier = transparent).
 - **Vidéo → Stabiliser** : pour une vidéo filmée à la main qui tremble ; force légère, moyenne ou forte (comme sur un pied), bords sans noir grâce à un léger zoom, et une vidéo « avant / après » pour comparer.
 - **Vidéo → Effacer un logo** : choisis la zone (coin rapide + curseurs), vérifie avec « Aperçu », puis efface sur toute la vidéo.
-- **Vidéo → Logo MSV** : ajoute le logo Montage Studio ; sa position est mémorisée dans la vidéo pour l'enlever ensuite exactement.
+- **Vidéo → Logo FilCutPush** : ajoute le logo FilCutPush ; sa position est mémorisée dans la vidéo pour l'enlever ensuite exactement.
 - **Créer → Miniature YouTube** : une image de la vidéo avec un grand texte, en 16:9 ou 9:16.
 - **Audio → Réduire le bruit** : choisis le niveau, écoute 10 s avant / après, puis nettoie le fichier (l'image d'une vidéo est copiée sans perte). Dans un montage : Réglages → Audio → « Réduction du bruit ».
 - **Audio → Extraire l'audio** : la bande son d'une vidéo en MP3.
@@ -3415,12 +3448,12 @@ dans **Audio → Doublage**.
 3. **Pause** : bouton « Pause » ou **Ctrl + Shift + F8** ; rien n'est capturé pendant la pause. « Reprendre » repart
    après 3 secondes, le raccourci repart tout de suite.
 4. Arrête avec le bouton « Arrêter » ou **Ctrl + Shift + F9** depuis n'importe quelle fenêtre.
-5. MSV coupe les passages dans MSV, raccourcit les longues pauses et zoome sur chaque clic.
+5. FilCutPush coupe les passages dans FilCutPush, raccourcit les longues pauses et zoome sur chaque clic.
    La vidéo est rangée dans `sorties/screen_record`. Version 9:16 au choix : **suivre le curseur**, **écran entier
    + fond flou**, ou **écran en haut + webcam en bas**.
-6. « Créer un lien de partage » : le lien s'ouvre sur les appareils du même Wi-Fi, tant que MSV est ouvert.
+6. « Créer un lien de partage » : le lien s'ouvre sur les appareils du même Wi-Fi, tant que FilCutPush est ouvert.
 
-**Barre sur le bureau** (« Afficher la barre sur le bureau ») : une petite barre bronze, toujours au premier plan. › la replie. 📷 et 🎥 assombrissent l'écran : **fais glisser pour choisir une zone, ou clique sur un écran pour le prendre entier** (pratique avec plusieurs écrans). 📷 enregistre la photo **et la copie** : colle-la tout de suite avec Ctrl+V. 🎥 enregistre (avec les derniers réglages choisis dans MSV) puis ■ arrête, ⏸ met en pause. ▭ choisit un écran, une fenêtre ou une zone dessinée, puis « Photo » ou « Enregistrer ». ⚙ ouvre MSV ou le dossier. Fais-la glisser où tu veux. Sous Windows 10 / 11, elle n'apparaît ni dans les vidéos ni dans les photos.
+**Barre sur le bureau** (« Afficher la barre sur le bureau ») : une petite barre bronze, toujours au premier plan. › la replie. 📷 et 🎥 assombrissent l'écran : **fais glisser pour choisir une zone, ou clique sur un écran pour le prendre entier** (pratique avec plusieurs écrans). 📷 enregistre la photo **et la copie** : colle-la tout de suite avec Ctrl+V. 🎥 enregistre (avec les derniers réglages choisis dans FilCutPush) puis ■ arrête, ⏸ met en pause. ▭ choisit un écran, une fenêtre ou une zone dessinée, puis « Photo » ou « Enregistrer ». ⚙ ouvre FilCutPush ou le dossier. Fais-la glisser où tu veux. Sous Windows 10 / 11, elle n'apparaît ni dans les vidéos ni dans les photos.
 
 Linux : session X11 (Xorg), écrans entiers ; micro et son de l'ordinateur par PulseAudio / PipeWire. Mac : écrans entiers ; autorise « Enregistrement de l'écran », « Micro », « Caméra » et « Surveillance de l'entrée » ; pour le son de l'ordinateur, installe BlackHole (gratuit). Le choix d'une seule fenêtre existe seulement sous Windows.
 
@@ -3435,14 +3468,14 @@ The menu (on the left, or at the top on a phone) groups everything into 6 spaces
 - **✨ Create**: animated scenes, “Top N” ranking, split screen, YouTube thumbnail, Batch Shorts.
 - **🎚️ Audio**: voice-over and cloning of your voice, chain, cut, layer, DJ deck, mic effects, dubbing (separate
   voice and background), reduce noise, extract the audio of a video.
-- **🎥 Video**: screen recording, split into scenes, green screen and cut-out, stabilise, video → 9:16 Short, subtitles (Whisper), remove a logo, MSV logo.
-- **📁 My files**: everything MSV has created (`sorties` folder), newest first. Filter by type, folder or name, watch
+- **🎥 Video**: screen recording, split into scenes, green screen and cut-out, stabilise, video → 9:16 Short, subtitles (Whisper), remove a logo, FilCutPush logo.
+- **📁 My files**: everything FilCutPush has created (`sorties` folder), newest first. Filter by type, folder or name, watch
   or listen, open the folder, add the file to the Editor media library, or use a sound as the project's music or
   voice-over.
 - **❓ Help**: this page.
 
 **🏠 Home** (opened at start-up): pick an activity (viral Short, voice-over, screen recording, dubbing a
-video…) and MSV opens the right tool; your latest creations open in “My files” with one click.
+video…) and FilCutPush opens the right tool; your latest creations open in “My files” with one click.
 **Simple / advanced mode** (🌱 / 🧩 button at the top right): simple mode shows only the essential settings;
 advanced mode shows everything (special effects, rhythm, effect buses, encoder, fine voice settings…).
 Hidden settings keep their value.
@@ -3482,7 +3515,7 @@ question**. Fill in the texts (a word between \\*asterisks\\* takes the accent c
 every render, in the project format (and in batch templates).
 
 ### Generated music
-Settings → Audio → **Generated music**: calm, inspiring, energetic or suspense. Royalty-free, composed on your PC to
+Settings → Audio → **Generated music**: calm, inspiring, energetic, suspense or epic and mysterious. Royalty-free, composed on your PC to
 the exact length of the video, and lowered while someone speaks. “Listen 12 s” plays a sample.
 
 ### Layers and animated photos
@@ -3498,9 +3531,9 @@ the exact length of the video, and lowered while someone speaks. “Listen 12 s�
 - **Special effects** (section 5): on part of the video, **shake**, **punch zoom** (quick zoom on a key moment),
   **slow zoom**, white or black **flash**, **glitch** and filters (black and white, vintage, vivid colors, cinematic,
   warm, cool, vignette, blur, negative), with an intensity from 0.1 to 1. Stickers and text stay sharp on top.
-- **Rhythm and sound effects** (section 6): MSV finds the music's tempo (BPM) and places an effect every 1, 2, 4 or
+- **Rhythm and sound effects** (section 6): FilCutPush finds the music's tempo (BPM) and places an effect every 1, 2, 4 or
   8 beats; still images can end exactly on a beat. **On every cut**: “alternating zoom” (every other shot tighter,
-  jump-cut style) or a brief effect, plus a sound (whoosh, pop, ding, boom, riser…). The 11 sounds are made by MSV,
+  jump-cut style) or a brief effect, plus a sound (whoosh, pop, ding, boom, riser…). The 11 sounds are made by FilCutPush,
   royalty-free; you can also place one at a given moment or import your own.
 - **Viral mode** (top right): one click sets everything up like a Short: 9:16, animated hook, karaoke subtitles,
   silences cut, alternating zoom + whoosh, energetic music on the beat, Subscribe sticker for the last 3 seconds.
@@ -3553,7 +3586,7 @@ In batch mode, tick “Create the voice-over from the texte column”. A scene g
 in **Audio → Dubbing**.
 **Audio → Dubbing**: ① “Separate voice and background” (Demucs, on your PC: the voice alone on one side, the music and ambience on the other, plus the video without the voice); “Transcribe the voice” gives the text, which you correct or translate before sending it to Voice-over. ② “Lay down the new voice”: the video is already filled in, the new voice is laid over the background at the chosen time. The first separation installs Demucs (≈ 100 MB if voice cloning is installed, otherwise ≈ 3 GB). Only use videos you have the rights to.
 **My voice (local cloning)**: record 30 to 60 s of your voice (quiet room, natural tone), create the voice once, then pick it like any other. Everything stays on your PC; first use installs about 5 GB. Only clone your own voice, or with the person's consent.
-**More natural voices**: each sentence is read separately with a pause that matches its punctuation; `[pause 1s]` forces a pause. Numbers, times, prices and acronyms are read out in full, and the **pronunciation dictionary** ("Pauses and pronunciation") fixes a mispronounced word (`MSV = em-ess-vee`). "Studio sound" gives every voice a warmer, cleaner sound. For My voice, pick a **reading style** (Calm narration, Conversation, Energetic promo); with **2 or 3 takes per sentence**, each sentence is checked by automatic transcription and redone if a word is missing or an invented word is added. The model copies the tone of your recording: for a promo, record yourself in a promo tone. Write for the ear: short sentences, careful punctuation.
+**More natural voices**: each sentence is read separately with a pause that matches its punctuation; `[pause 1s]` forces a pause. Numbers, times, prices and acronyms are read out in full, and the **pronunciation dictionary** ("Pauses and pronunciation") fixes a mispronounced word (`FilCutPush = fill-cut-push`). "Studio sound" gives every voice a warmer, cleaner sound. For My voice, pick a **reading style** (Calm narration, Conversation, Energetic promo); with **2 or 3 takes per sentence**, each sentence is checked by automatic transcription and redone if a word is missing or an invented word is added. The model copies the tone of your recording: for a promo, record yourself in a promo tone. The **Tone** menu fills everything in at once: "Deep, documentary, passionate" sets the speed to 1.07×, a more expressive reading, a deeper voice and epic, mysterious music at −24 dB below the voice (a track "with music" as well as the voice alone). Write for the ear: short sentences, careful punctuation.
 
 ### Scenes & split screen
 **Video → Split into scenes**: add a video, choose “shot changes” (the picture changes), “pauses in speech” (tutorial, podcast, speech filmed in a single shot) or “every N seconds” (fixed-length pieces, each cut moved to the nearest pause), then “Find the scenes”. “Merge scenes shorter than” does not split: it groups scenes that are too short. Click a scene to keep it (✓) or exclude it; ▶ plays it. **Right-click** (or ⋯, or Shift + F10 on the keyboard) opens all options: keep only this one, merge with the previous or next one, split in two, export this scene only, keep all, invert, undo. “Create the video” joins the kept scenes.
@@ -3563,10 +3596,10 @@ in **Audio → Dubbing**.
 - **Time converter** (Editor → Inspector): type `90`, `1:30`, `1h 2m 3s` or `2.5 min`, then “→ Start” / “→ End”.
 - **Video → Video → Short**: turns a video into a 9:16 Short (blurred background, cropped or bars), silences removed.
 - **Video → Subtitles**: transcribes an audio or video file to `.srt` and to text, with Whisper.
-- **Video → Green screen and cut-out**: removes a green (or blue, or chosen colour) screen with FFmpeg, or cuts out a person without a green screen (AI cut-out on your PC: RobustVideoMatting, or MODNet in MSV Pro). New background: transparent (WebM or PNG, to add to the media library and use as a layer), colour, image, video, or blur (AI cut-out). “Preview” shows the result at the chosen time (checkerboard = transparent).
+- **Video → Green screen and cut-out**: removes a green (or blue, or chosen colour) screen with FFmpeg, or cuts out a person without a green screen (AI cut-out on your PC: RobustVideoMatting, or MODNet in FilCutPush Pro). New background: transparent (WebM or PNG, to add to the media library and use as a layer), colour, image, video, or blur (AI cut-out). “Preview” shows the result at the chosen time (checkerboard = transparent).
 - **Video → Stabilise**: for a shaky hand-held video; light, medium or strong (as if on a tripod), no black edges thanks to a slight zoom, and a “before / after” video to compare.
 - **Video → Remove a logo**: choose the area (quick corner + sliders), check with “Preview”, then remove it from the whole video.
-- **Video → MSV logo**: add the Montage Studio logo; its position is stored in the video so it can be removed exactly later.
+- **Video → FilCutPush logo**: add the FilCutPush logo; its position is stored in the video so it can be removed exactly later.
 - **Create → YouTube thumbnail**: a frame of the video with large text, in 16:9 or 9:16.
 - **Audio → Reduce noise**: choose the level, listen to 10 s before / after, then clean the file (a video's picture is copied losslessly). In an edit: Settings → Audio → “Noise reduction”.
 - **Audio → Extract audio**: the soundtrack of a video as an MP3.
@@ -3579,12 +3612,12 @@ in **Audio → Dubbing**.
 3. **Pause**: “Pause” button or **Ctrl + Shift + F8**; nothing is captured during the pause. “Resume” restarts after
    3 seconds, the shortcut restarts right away.
 4. Stop with the “Stop” button or **Ctrl + Shift + F9** from any window.
-5. MSV cuts the moments spent in MSV, shortens long pauses and zooms in on every click.
+5. FilCutPush cuts the moments spent in FilCutPush, shortens long pauses and zooms in on every click.
    The video is saved in `sorties/screen_record`. 9:16 version of your choice: **follow the cursor**, **full screen
    + blurred background**, or **screen on top + webcam below**.
-6. “Create a share link”: the link opens on devices on the same Wi-Fi, as long as MSV is open.
+6. “Create a share link”: the link opens on devices on the same Wi-Fi, as long as FilCutPush is open.
 
-**Desktop bar** (“Show the bar on the desktop”): a small bronze bar, always on top. › collapses it. 📷 and 🎥 dim the screen: **drag to choose an area, or click a screen to take all of it** (handy with several screens). 📷 saves the screenshot **and copies it**: paste it right away with Ctrl+V. 🎥 records (with the last settings chosen in MSV) then ■ stops, ⏸ pauses. ▭ chooses a screen, a window or a drawn area, then “Screenshot” or “Record”. ⚙ opens MSV or the folder. Drag it wherever you like. On Windows 10 / 11 it appears neither in videos nor in screenshots.
+**Desktop bar** (“Show the bar on the desktop”): a small bronze bar, always on top. › collapses it. 📷 and 🎥 dim the screen: **drag to choose an area, or click a screen to take all of it** (handy with several screens). 📷 saves the screenshot **and copies it**: paste it right away with Ctrl+V. 🎥 records (with the last settings chosen in FilCutPush) then ■ stops, ⏸ pauses. ▭ chooses a screen, a window or a drawn area, then “Screenshot” or “Record”. ⚙ opens FilCutPush or the folder. Drag it wherever you like. On Windows 10 / 11 it appears neither in videos nor in screenshots.
 
 Linux: X11 (Xorg) session, whole screens; microphone and computer audio through PulseAudio / PipeWire. Mac: whole screens; allow “Screen Recording”, “Microphone”, “Camera” and “Input Monitoring”; for computer audio, install BlackHole (free). Recording a single window is available on Windows only.
 
@@ -3599,14 +3632,14 @@ Il menu (a sinistra, oppure in alto sul telefono) raccoglie tutto in 6 spazi:
 - **✨ Crea**: scene animate, classifica «Top N», schermo diviso, miniatura YouTube, Shorts in serie.
 - **🎚️ Audio**: voce fuori campo e clonazione della tua voce, concatena, taglia, sovrapponi, console DJ, effetti
   microfono, doppiaggio (separare voce e sfondo), riduci il rumore, estrai l'audio di un video.
-- **🎥 Video**: registra schermo, dividi in scene, green screen e scontorno, stabilizza, video → Short 9:16, sottotitoli (Whisper), rimuovi un logo, logo MSV.
-- **📁 I miei file**: tutto ciò che MSV ha creato (cartella `sorties`), dal più recente al più vecchio. Filtra per tipo,
+- **🎥 Video**: registra schermo, dividi in scene, green screen e scontorno, stabilizza, video → Short 9:16, sottotitoli (Whisper), rimuovi un logo, logo FilCutPush.
+- **📁 I miei file**: tutto ciò che FilCutPush ha creato (cartella `sorties`), dal più recente al più vecchio. Filtra per tipo,
   cartella o nome, guarda o ascolta, apri la cartella, aggiungi il file alla libreria media del Montaggio, oppure usa
   un suono come musica o voce fuori campo del progetto.
 - **❓ Aiuto**: questa pagina.
 
 **🏠 Home** (aperta all'avvio): scegli un'attività (Short virale, voce fuori campo, registrare lo schermo,
-doppiare un video…) e MSV apre lo strumento giusto; le ultime creazioni si aprono con un clic in «I miei file».
+doppiare un video…) e FilCutPush apre lo strumento giusto; le ultime creazioni si aprono con un clic in «I miei file».
 **Modalità semplice / avanzata** (pulsante 🌱 / 🧩 in alto a destra): la modalità semplice mostra solo le
 impostazioni essenziali; quella avanzata mostra tutto (effetti speciali, ritmo, bus effetti, encoder,
 regolazioni fini delle voci…). Le impostazioni nascoste mantengono il loro valore.
@@ -3646,7 +3679,7 @@ d'accento), guarda l'anteprima, poi « Crea la scena » e « Aggiungi alla timel
 progetto », la scena viene aggiunta automaticamente a ogni render, nel formato del progetto (e nei modelli di serie).
 
 ### Musica generata
-Impostazioni → Audio → **Musica generata**: calma, ispirante, energica o suspense. Senza diritti, composta sul tuo PC
+Impostazioni → Audio → **Musica generata**: calma, ispirante, energica, suspense o epica e misteriosa. Senza diritti, composta sul tuo PC
 alla durata esatta del video, e abbassata quando qualcuno parla. « Ascolta 12 s » fa sentire un estratto.
 
 ### Livelli e foto animate
@@ -3664,10 +3697,10 @@ alla durata esatta del video, e abbassata quando qualcuno parla. « Ascolta 12 s
   forte), **zoom progressivo**, **flash** bianco o nero, **glitch** e filtri (bianco e nero, vintage, colori vivaci,
   cinema, caldo, freddo, vignettatura, sfocato, negativo), con un'intensità da 0,1 a 1. Sticker e testi restano
   nitidi sopra.
-- **Ritmo ed effetti sonori** (sezione 6): MSV trova il tempo della musica (BPM) e mette un effetto ogni 1, 2, 4 o
+- **Ritmo ed effetti sonori** (sezione 6): FilCutPush trova il tempo della musica (BPM) e mette un effetto ogni 1, 2, 4 o
   8 battiti; le immagini fisse possono finire esattamente su un battito. **A ogni taglio**: « zoom alternato »
   (un'inquadratura su due più stretta, stile jump cut) o un effetto breve, più un suono (whoosh, pop, ding, boom,
-  salita…). Gli 11 suoni sono creati da MSV, senza diritti; puoi anche metterne uno in un momento preciso o
+  salita…). Gli 11 suoni sono creati da FilCutPush, senza diritti; puoi anche metterne uno in un momento preciso o
   importare il tuo.
 - **Modalità virale** (in alto a destra): un clic imposta tutto come uno Short: 9:16, gancio animato, sottotitoli
   karaoke, silenzi tagliati, zoom alternato + whoosh, musica energica a tempo, sticker Iscriviti negli ultimi 3
@@ -3724,7 +3757,7 @@ In serie, spunta «Crea la voce fuori campo dalla colonna texte». Una scena gen
 in **Audio → Doppiaggio**.
 **Audio → Doppiaggio**: ① «Separa voce e sfondo» (Demucs, sul tuo PC: la voce da sola da una parte, la musica e l'ambiente dall'altra, più il video senza la voce); «Trascrivi la voce» dà il testo, che correggi o traduci prima di inviarlo a Voce fuori campo. ② «Posa la nuova voce»: il video è già compilato, la nuova voce viene posata sullo sfondo al momento scelto. La prima separazione installa Demucs (≈ 100 MB se la clonazione della voce è installata, altrimenti ≈ 3 GB). Usa solo video di cui hai i diritti.
 **La mia voce (clonazione locale)**: registra da 30 a 60 s della tua voce (stanza silenziosa, tono naturale), crea la voce una volta, poi sceglila come le altre. Tutto resta sul tuo PC; il primo utilizzo installa circa 5 GB. Clona solo la tua voce, o con il consenso della persona.
-**Voci più naturali**: ogni frase viene letta separatamente con una pausa adatta alla punteggiatura; `[pause 1s]` forza una pausa. Numeri, orari, prezzi e sigle vengono letti per esteso, e il **dizionario di pronuncia** («Pause e pronuncia») corregge una parola pronunciata male (`MSV = emme-esse-vu`). «Suono da studio» dà a tutte le voci un suono più caldo e pulito. Per La mia voce, scegli uno **stile di lettura** (Narrazione calma, Conversazione, Promo energica); con **2 o 3 riprese per frase**, ogni frase viene verificata da una trascrizione automatica e rifatta se manca una parola o se ne viene aggiunta una inventata. Il modello imita il tono della tua registrazione: per una promo, registrati con un tono da promo. Scrivi per l'orecchio: frasi brevi, punteggiatura curata.
+**Voci più naturali**: ogni frase viene letta separatamente con una pausa adatta alla punteggiatura; `[pause 1s]` forza una pausa. Numeri, orari, prezzi e sigle vengono letti per esteso, e il **dizionario di pronuncia** («Pause e pronuncia») corregge una parola pronunciata male (`FilCutPush = fil-kat-pusc`). «Suono da studio» dà a tutte le voci un suono più caldo e pulito. Per La mia voce, scegli uno **stile di lettura** (Narrazione calma, Conversazione, Promo energica); con **2 o 3 riprese per frase**, ogni frase viene verificata da una trascrizione automatica e rifatta se manca una parola o se ne viene aggiunta una inventata. Il modello imita il tono della tua registrazione: per una promo, registrati con un tono da promo. Il menu **Tono** imposta tutto in un colpo: «Profondo, documentaristico, appassionato» porta la velocità a 1,07×, una lettura più espressiva, una voce più profonda e una musica epica e misteriosa a −24 dB sotto la voce (traccia «con musica» oltre alla sola voce). Scrivi per l'orecchio: frasi brevi, punteggiatura curata.
 
 ### Scene e schermo diviso
 **Video → Dividi in scene**: aggiungi un video, scegli «cambi di inquadratura» (l'immagine cambia), «pause nel parlato» (tutorial, podcast, discorso ripreso con un'unica inquadratura) o «ogni N secondi» (pezzi di durata fissa, ogni taglio spostato sulla pausa più vicina), poi «Trova le scene». «Unisci le scene più corte di» non divide: raggruppa le scene troppo corte. Clicca su una scena per tenerla (✓) o escluderla; ▶ la riproduce. Il **clic destro** (o ⋯, o Maiusc + F10 da tastiera) apre tutte le opzioni: tieni solo questa, unisci alla precedente o alla successiva, dividi in due, esporta solo questa scena, tieni tutte, inverti, annulla. «Crea il video» mette in fila le scene tenute.
@@ -3734,10 +3767,10 @@ in **Audio → Doppiaggio**.
 - **Convertitore di tempo** (Montaggio → Ispettore): scrivi `90`, `1:30`, `1h 2m 3s` o `2,5 min`, poi «→ Inizio» / «→ Fine».
 - **Video → Video → Short**: trasforma un video in uno Short 9:16 (sfondo sfocato, ritagliato o bande), silenzi tagliati.
 - **Video → Sottotitoli**: trascrive un audio o un video in `.srt` e in testo, con Whisper.
-- **Video → Green screen e scontorno**: toglie il green screen (o blu, o un colore scelto) con FFmpeg, oppure scontorna una persona senza green screen (scontorno IA sul tuo PC: RobustVideoMatting, o MODNet in MSV Pro). Nuovo sfondo: trasparente (WebM o PNG, da aggiungere alla mediateca e usare come livello), colore, immagine, video o sfocato (scontorno IA). «Anteprima» mostra il risultato al momento scelto (scacchiera = trasparente).
+- **Video → Green screen e scontorno**: toglie il green screen (o blu, o un colore scelto) con FFmpeg, oppure scontorna una persona senza green screen (scontorno IA sul tuo PC: RobustVideoMatting, o MODNet in FilCutPush Pro). Nuovo sfondo: trasparente (WebM o PNG, da aggiungere alla mediateca e usare come livello), colore, immagine, video o sfocato (scontorno IA). «Anteprima» mostra il risultato al momento scelto (scacchiera = trasparente).
 - **Video → Stabilizza**: per un video girato a mano che trema; intensità leggera, media o forte (come su un treppiede), bordi mai neri grazie a un leggero zoom, e un video «prima / dopo» per confrontare.
 - **Video → Rimuovi un logo**: scegli la zona (angolo rapido + cursori), controlla con «Anteprima», poi rimuovilo da tutto il video.
-- **Video → Logo MSV**: aggiungi il logo Montage Studio; la posizione resta memorizzata nel video per poterlo togliere con precisione.
+- **Video → Logo FilCutPush**: aggiungi il logo FilCutPush; la posizione resta memorizzata nel video per poterlo togliere con precisione.
 - **Crea → Miniatura YouTube**: un fotogramma del video con un grande testo, in 16:9 o 9:16.
 - **Audio → Riduci il rumore**: scegli il livello, ascolta 10 s prima / dopo, poi pulisci il file (l'immagine di un video viene copiata senza perdita). In un montaggio: Impostazioni → Audio → «Riduzione del rumore».
 - **Audio → Estrai l'audio**: la colonna sonora di un video in MP3.
@@ -3750,12 +3783,12 @@ in **Audio → Doppiaggio**.
 3. **Pausa**: pulsante «Pausa» oppure **Ctrl + Shift + F8**; durante la pausa non viene catturato niente. «Riprendi»
    riparte dopo 3 secondi, la scorciatoia riparte subito.
 4. Ferma con il pulsante «Ferma» oppure con **Ctrl + Shift + F9** da qualsiasi finestra.
-5. MSV taglia i momenti passati in MSV, accorcia le pause lunghe e fa zoom su ogni clic.
+5. FilCutPush taglia i momenti passati in FilCutPush, accorcia le pause lunghe e fa zoom su ogni clic.
    Il video viene salvato in `sorties/screen_record`. Versione 9:16 a scelta: **segui il cursore**, **schermo intero
    + sfondo sfocato**, oppure **schermo sopra + webcam sotto**.
-6. «Crea un link di condivisione»: il link si apre sui dispositivi della stessa rete Wi-Fi, finché MSV è aperto.
+6. «Crea un link di condivisione»: il link si apre sui dispositivi della stessa rete Wi-Fi, finché FilCutPush è aperto.
 
-**Barra sul desktop** («Mostra la barra sul desktop»): una piccola barra bronzo, sempre in primo piano. › la riduce. 📷 e 🎥 scuriscono lo schermo: **trascina per scegliere una zona, o clicca su uno schermo per prenderlo intero** (comodo con più schermi). 📷 salva la foto **e la copia**: incollala subito con Ctrl+V. 🎥 registra (con le ultime impostazioni scelte in MSV) poi ■ ferma, ⏸ mette in pausa. ▭ sceglie uno schermo, una finestra o una zona disegnata, poi «Foto» o «Registra». ⚙ apre MSV o la cartella. Trascinala dove vuoi. Su Windows 10 / 11 non compare né nei video né nelle foto.
+**Barra sul desktop** («Mostra la barra sul desktop»): una piccola barra bronzo, sempre in primo piano. › la riduce. 📷 e 🎥 scuriscono lo schermo: **trascina per scegliere una zona, o clicca su uno schermo per prenderlo intero** (comodo con più schermi). 📷 salva la foto **e la copia**: incollala subito con Ctrl+V. 🎥 registra (con le ultime impostazioni scelte in FilCutPush) poi ■ ferma, ⏸ mette in pausa. ▭ sceglie uno schermo, una finestra o una zona disegnata, poi «Foto» o «Registra». ⚙ apre FilCutPush o la cartella. Trascinala dove vuoi. Su Windows 10 / 11 non compare né nei video né nelle foto.
 
 Linux: sessione X11 (Xorg), schermi interi; microfono e audio del computer tramite PulseAudio / PipeWire. Mac: schermi interi; autorizza «Registrazione schermo», «Microfono», «Fotocamera» e «Monitoraggio input»; per l'audio del computer installa BlackHole (gratuito). La scelta di una sola finestra esiste solo su Windows.
 
@@ -3770,14 +3803,14 @@ El menú (a la izquierda, o arriba en el teléfono) reúne todo en 6 espacios:
 - **✨ Crear**: escenas animadas, clasificación «Top N», pantalla dividida, miniatura de YouTube, Shorts en serie.
 - **🎚️ Audio**: voz en off y clonación de tu voz, encadenar, cortar, superponer, mesa de DJ, efectos de micro,
   doblaje (separar voz y fondo), reducir el ruido, extraer el audio de un vídeo.
-- **🎥 Vídeo**: grabar pantalla, dividir en escenas, croma y recorte, estabilizar, vídeo → Short 9:16, subtítulos (Whisper), quitar un logo, logo MSV.
-- **📁 Mis archivos**: todo lo que MSV ha creado (carpeta `sorties`), del más reciente al más antiguo. Filtra por tipo,
+- **🎥 Vídeo**: grabar pantalla, dividir en escenas, croma y recorte, estabilizar, vídeo → Short 9:16, subtítulos (Whisper), quitar un logo, logo FilCutPush.
+- **📁 Mis archivos**: todo lo que FilCutPush ha creado (carpeta `sorties`), del más reciente al más antiguo. Filtra por tipo,
   carpeta o nombre, mira o escucha, abre la carpeta, añade el archivo a la biblioteca de Edición, o usa un sonido como
   música o voz en off del proyecto.
 - **❓ Ayuda**: esta página.
 
 **🏠 Inicio** (se abre al arrancar): elige una actividad (Short viral, voz en off, grabar la pantalla, doblar
-un vídeo…) y MSV abre la herramienta adecuada; tus últimas creaciones se abren con un clic en «Mis archivos».
+un vídeo…) y FilCutPush abre la herramienta adecuada; tus últimas creaciones se abren con un clic en «Mis archivos».
 **Modo sencillo / avanzado** (botón 🌱 / 🧩 arriba a la derecha): el modo sencillo muestra solo los ajustes
 esenciales; el avanzado lo muestra todo (efectos especiales, ritmo, buses de efectos, codificador, ajustes
 finos de las voces…). Los ajustes ocultos conservan su valor.
@@ -3818,7 +3851,7 @@ intro / final del proyecto», la escena se añade automáticamente a cada render
 las plantillas de serie).
 
 ### Música generada
-Ajustes → Audio → **Música generada**: tranquila, inspiradora, enérgica o suspense. Libre de derechos, compuesta en tu
+Ajustes → Audio → **Música generada**: tranquila, inspiradora, enérgica, suspense o épica y misteriosa. Libre de derechos, compuesta en tu
 PC a la duración exacta del vídeo y bajada cuando alguien habla. «Escuchar 12 s» reproduce un fragmento.
 
 ### Capas y fotos animadas
@@ -3835,10 +3868,10 @@ PC a la duración exacta del vídeo y bajada cuando alguien habla. «Escuchar 12
   momento clave), **zoom progresivo**, **destello** blanco o negro, **glitch** y filtros (blanco y negro, vintage,
   colores vivos, cine, cálido, frío, viñeta, desenfoque, negativo), con una intensidad de 0,1 a 1. Los stickers y
   los textos quedan nítidos encima.
-- **Ritmo y efectos de sonido** (sección 6): MSV encuentra el tempo de la música (BPM) y coloca un efecto cada 1, 2,
+- **Ritmo y efectos de sonido** (sección 6): FilCutPush encuentra el tempo de la música (BPM) y coloca un efecto cada 1, 2,
   4 u 8 tiempos; las imágenes fijas pueden terminar justo en un tiempo. **En cada corte**: «zoom alterno» (un plano
   de cada dos más cerrado, estilo jump cut) o un efecto breve, y un sonido (whoosh, pop, ding, boom, subida…). Los
-  11 sonidos los crea MSV, libres de derechos; también puedes colocar uno en un momento preciso o importar el tuyo.
+  11 sonidos los crea FilCutPush, libres de derechos; también puedes colocar uno en un momento preciso o importar el tuyo.
 - **Modo viral** (arriba a la derecha): un clic lo ajusta todo como un Short: 9:16, gancho animado, subtítulos
   karaoke, silencios cortados, zoom alterno + whoosh, música enérgica al ritmo, sticker Suscribirse los últimos 3
   segundos. En la tabla de superposiciones, un inicio negativo (-3) cuenta desde el final del vídeo.
@@ -3893,7 +3926,7 @@ En serie, marca «Crear la voz en off a partir de la columna texte». Una escena
 en **Audio → Doblaje**.
 **Audio → Doblaje**: ① «Separar voz y fondo» (Demucs, en tu PC: la voz sola por un lado, la música y el ambiente por otro, más el vídeo sin la voz); «Transcribir la voz» da el texto, que corriges o traduces antes de enviarlo a Voz en off. ② «Colocar la voz nueva»: el vídeo ya está rellenado y la voz nueva se coloca sobre el fondo en el momento elegido. La primera separación instala Demucs (≈ 100 MB si la clonación de voz está instalada, si no ≈ 3 GB). Usa solo vídeos de los que tengas los derechos.
 **Mi voz (clonación local)**: graba de 30 a 60 s de tu voz (habitación tranquila, tono natural), crea la voz una vez y elígela como cualquier otra. Todo se queda en tu PC; el primer uso instala unos 5 GB. Clona solo tu voz, o con el consentimiento de la persona.
-**Voces más naturales**: cada frase se lee por separado con una pausa adaptada a su puntuación; `[pause 1s]` fuerza una pausa. Números, horas, precios y siglas se leen en letras, y el **diccionario de pronunciación** («Pausas y pronunciación») corrige una palabra mal dicha (`MSV = eme-ese-uve`). «Sonido de estudio» da a todas las voces un sonido más cálido y limpio. Para Mi voz, elige un **estilo de lectura** (Narración tranquila, Conversación, Promo enérgica); con **2 o 3 tomas por frase**, cada frase se verifica con una transcripción automática y se rehace si falta una palabra o se añade una inventada. El modelo imita el tono de tu grabación: para una promo, grábate con tono de promo. Escribe para el oído: frases cortas, puntuación cuidada.
+**Voces más naturales**: cada frase se lee por separado con una pausa adaptada a su puntuación; `[pause 1s]` fuerza una pausa. Números, horas, precios y siglas se leen en letras, y el **diccionario de pronunciación** («Pausas y pronunciación») corrige una palabra mal dicha (`FilCutPush = fil-kat-push`). «Sonido de estudio» da a todas las voces un sonido más cálido y limpio. Para Mi voz, elige un **estilo de lectura** (Narración tranquila, Conversación, Promo enérgica); con **2 o 3 tomas por frase**, cada frase se verifica con una transcripción automática y se rehace si falta una palabra o se añade una inventada. El modelo imita el tono de tu grabación: para una promo, grábate con tono de promo. El menú **Tono** lo rellena todo de una vez: «Grave, documental, apasionado» pone la velocidad a 1,07×, una lectura más expresiva, una voz más grave y una música épica y misteriosa a −24 dB bajo la voz (pista «con música» además de la voz sola). Escribe para el oído: frases cortas, puntuación cuidada.
 
 ### Escenas y pantalla dividida
 **Vídeo → Dividir en escenas**: añade un vídeo, elige «cambios de plano» (la imagen cambia), «pausas al hablar» (tutorial, pódcast, discurso grabado en un solo plano) o «cada N segundos» (trozos de duración fija, cada corte movido a la pausa más cercana) y luego «Buscar las escenas». «Unir las escenas más cortas que» no divide: agrupa las escenas demasiado cortas. Haz clic en una escena para conservarla (✓) o excluirla; ▶ la reproduce. El **clic derecho** (o ⋯, o Mayús + F10 con el teclado) abre todas las opciones: conservar solo esta, unir con la anterior o la siguiente, cortar en dos, exportar solo esta escena, conservar todas, invertir, deshacer. «Crear el vídeo» une las escenas conservadas.
@@ -3903,10 +3936,10 @@ en **Audio → Doblaje**.
 - **Conversor de tiempo** (Edición → Inspector): escribe `90`, `1:30`, `1h 2m 3s` o `2,5 min`, y luego «→ Inicio» / «→ Fin».
 - **Vídeo → Vídeo → Short**: convierte un vídeo en un Short 9:16 (fondo desenfocado, recortado o bandas), sin silencios.
 - **Vídeo → Subtítulos**: transcribe un audio o un vídeo a `.srt` y a texto, con Whisper.
-- **Vídeo → Croma y recorte**: quita el croma verde (o azul, o un color elegido) con FFmpeg, o recorta a una persona sin croma (recorte IA en tu PC: RobustVideoMatting, o MODNet en MSV Pro). Nuevo fondo: transparente (WebM o PNG, para añadir a la mediateca y usar como capa), color, imagen, vídeo o desenfoque (recorte IA). «Vista previa» muestra el resultado en el momento elegido (damero = transparente).
+- **Vídeo → Croma y recorte**: quita el croma verde (o azul, o un color elegido) con FFmpeg, o recorta a una persona sin croma (recorte IA en tu PC: RobustVideoMatting, o MODNet en FilCutPush Pro). Nuevo fondo: transparente (WebM o PNG, para añadir a la mediateca y usar como capa), color, imagen, vídeo o desenfoque (recorte IA). «Vista previa» muestra el resultado en el momento elegido (damero = transparente).
 - **Vídeo → Estabilizar**: para un vídeo grabado a mano que tiembla; intensidad ligera, media o fuerte (como en un trípode), sin bordes negros gracias a un ligero zoom, y un vídeo «antes / después» para comparar.
 - **Vídeo → Quitar un logo**: elige la zona (esquina rápida + controles), compruébalo con «Vista previa» y quítalo de todo el vídeo.
-- **Vídeo → Logo MSV**: añade el logo de Montage Studio; su posición se guarda en el vídeo para poder quitarlo con precisión.
+- **Vídeo → Logo FilCutPush**: añade el logo de FilCutPush; su posición se guarda en el vídeo para poder quitarlo con precisión.
 - **Crear → Miniatura de YouTube**: un fotograma del vídeo con un texto grande, en 16:9 o 9:16.
 - **Audio → Reducir el ruido**: elige el nivel, escucha 10 s antes / después y limpia el archivo (la imagen de un vídeo se copia sin pérdida). En un montaje: Ajustes → Audio → «Reducción de ruido».
 - **Audio → Extraer el audio**: la banda sonora de un vídeo en MP3.
@@ -3919,12 +3952,12 @@ en **Audio → Doblaje**.
 3. **Pausa**: botón «Pausa» o **Ctrl + Shift + F8**; no se captura nada durante la pausa. «Reanudar» vuelve a empezar
    tras 3 segundos, el atajo vuelve a empezar al instante.
 4. Detén con el botón «Detener» o con **Ctrl + Shift + F9** desde cualquier ventana.
-5. MSV recorta los momentos pasados en MSV, acorta las pausas largas y hace zoom en cada clic.
+5. FilCutPush recorta los momentos pasados en FilCutPush, acorta las pausas largas y hace zoom en cada clic.
    El vídeo se guarda en `sorties/screen_record`. Versión 9:16 a elegir: **seguir el cursor**, **pantalla completa
    + fondo desenfocado**, o **pantalla arriba + webcam abajo**.
-6. «Crear un enlace para compartir»: el enlace se abre en los dispositivos de la misma Wi-Fi, mientras MSV esté abierto.
+6. «Crear un enlace para compartir»: el enlace se abre en los dispositivos de la misma Wi-Fi, mientras FilCutPush esté abierto.
 
-**Barra en el escritorio** («Mostrar la barra en el escritorio»): una pequeña barra bronce, siempre en primer plano. › la reduce. 📷 y 🎥 oscurecen la pantalla: **arrastra para elegir una zona, o haz clic en una pantalla para tomarla entera** (práctico con varias pantallas). 📷 guarda la captura **y la copia**: pégala enseguida con Ctrl+V. 🎥 graba (con los últimos ajustes elegidos en MSV) y luego ■ detiene, ⏸ pausa. ▭ elige una pantalla, una ventana o una zona dibujada, y luego «Captura» o «Grabar». ⚙ abre MSV o la carpeta. Arrástrala donde quieras. En Windows 10 / 11 no aparece ni en los vídeos ni en las capturas.
+**Barra en el escritorio** («Mostrar la barra en el escritorio»): una pequeña barra bronce, siempre en primer plano. › la reduce. 📷 y 🎥 oscurecen la pantalla: **arrastra para elegir una zona, o haz clic en una pantalla para tomarla entera** (práctico con varias pantallas). 📷 guarda la captura **y la copia**: pégala enseguida con Ctrl+V. 🎥 graba (con los últimos ajustes elegidos en FilCutPush) y luego ■ detiene, ⏸ pausa. ▭ elige una pantalla, una ventana o una zona dibujada, y luego «Captura» o «Grabar». ⚙ abre FilCutPush o la carpeta. Arrástrala donde quieras. En Windows 10 / 11 no aparece ni en los vídeos ni en las capturas.
 
 Linux: sesión X11 (Xorg), pantallas completas; micrófono y audio del ordenador mediante PulseAudio / PipeWire. Mac: pantallas completas; autoriza «Grabación de pantalla», «Micrófono», «Cámara» y «Monitorización de entrada»; para el audio del ordenador, instala BlackHole (gratis). Grabar una sola ventana solo es posible en Windows.
 

@@ -1,5 +1,5 @@
 "use strict";
-/* Écran d'attente et questions communs aux pages de MSV : studio miniature, page Miniatures, éditeur, page Pro.
+/* Écran d'attente et questions communs aux pages de FilCutPush : studio miniature, page Miniatures, éditeur, page Pro.
 
    const w = MSV.attente("Export…", "Rendu en 1920 × 1080", { now: true, astuces: true });
    w.step("Enregistrement…", "Compression JPG"); w.progress(0.4); w.done();
@@ -80,7 +80,7 @@
     };
   };
 
-  /* Question dans une fenêtre de MSV (au lieu de celle du navigateur) ; promesse vraie si « oui ». */
+  /* Question dans une fenêtre de FilCutPush (au lieu de celle du navigateur) ; promesse vraie si « oui ». */
   M.question = function question({ titre, texte = "", oui = "OK", non = "Annuler", ico = "❓", danger = false } = {}) {
     if (!dlg) {
       style();

@@ -10,7 +10,7 @@ Ce module ne fait que ce que le navigateur ne sait pas faire :
   * export : l'image dessinée par la page est enregistrée dans les sorties (JPG de 2 Mo au plus, ou PNG) ;
   * projets : le contenu du studio enregistré pour être repris plus tard.
 
-Extra de MSV Pro (licence « miniature »), comme la page /miniature : sans lui, l'aperçu porte un filigrane, le
+Extra de FilCutPush Pro (licence « miniature »), comme la page /miniature : sans lui, l'aperçu porte un filigrane, le
 détourage et l'export sont refusés.
 """
 from __future__ import annotations
@@ -141,7 +141,7 @@ def cutout(path: str, t: float = 0.0) -> dict:
 def background(spec: dict, with_text: bool) -> dict:
     """Le modèle de la page /miniature en grand, sans ses textes (with_text=False) : la page les pose en calques."""
     s = miniature._check_images(spec)
-    if not s["images"]:                                 # sans image choisie : les illustrations de MSV
+    if not s["images"]:                                 # sans image choisie : les illustrations de FilCutPush
         from . import miniature_samples
         s["images"] = miniature_samples.images_for(s["modele"])
     if not with_text:

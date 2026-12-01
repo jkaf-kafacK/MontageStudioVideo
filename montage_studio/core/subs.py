@@ -167,7 +167,7 @@ def extract_embedded(path: str, track_index: int) -> list[dict]:
 
 def _without_pyav() -> None:
     """Édition pro : PyAV n'est pas installé (son FFmpeg contient x264 / x265, sous GPL). faster-whisper l'importe
-    pour lire les fichiers audio, ce que MSV ne lui demande jamais (il reçoit le son décodé par le FFmpeg de MSV,
+    pour lire les fichiers audio, ce que FilCutPush ne lui demande jamais (il reçoit le son décodé par le FFmpeg de FilCutPush,
     load_audio_16k) : un module vide prend sa place et explique l'erreur si quelque chose essayait de s'en servir."""
     import importlib.util
     import sys
@@ -179,7 +179,7 @@ def _without_pyav() -> None:
         def __getattr__(self, name):
             if name.startswith("__"):
                 raise AttributeError(name)
-            raise RuntimeError("PyAV n'est pas installé (édition pro, sans GPL) : MSV décode le son avec son FFmpeg.")
+            raise RuntimeError("PyAV n'est pas installé (édition pro, sans GPL) : FilCutPush décode le son avec son FFmpeg.")
     sys.modules["av"] = _NoPyAV("av")
 
 
@@ -193,7 +193,7 @@ def whisper_available() -> bool:
 
 
 def load_audio_16k(path: str):
-    """Son d'un fichier audio ou vidéo en 16 kHz mono (float32), lu par le FFmpeg de MSV.
+    """Son d'un fichier audio ou vidéo en 16 kHz mono (float32), lu par le FFmpeg de FilCutPush.
 
     faster-whisper sait lire les fichiers lui-même avec PyAV, mais ses versions récentes (19+) ont retiré une option
     qu'il utilise (« metadata_errors ») : on lui donne donc directement le son décodé.

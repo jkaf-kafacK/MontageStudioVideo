@@ -1,4 +1,4 @@
-﻿MONTAGE STUDIO VIDEO PRO
+﻿FILCUTPUSH PRO
 CONTRAT DE LICENCE D'UTILISATION
 
 Version du [À COMPLÉTER : date]
@@ -16,7 +16,7 @@ Contact : [À COMPLÉTER : adresse e-mail de contact].
 
 2. DÉFINITIONS
 
-« Logiciel » : Montage Studio Video Pro (MSV Pro), ses mises à jour et sa documentation.
+« Logiciel » : FilCutPush Pro (FilCutPush Pro), ses mises à jour et sa documentation.
 « Composants tiers » : les logiciels, bibliothèques, modèles et voix d'autres auteurs fournis avec le
 Logiciel ou téléchargés par lui. Ils sont listés dans le fichier TIERS.md, installé avec le Logiciel.
 « Vos contenus » : les vidéos, images, sons, textes et projets que vous importez ou créez avec le Logiciel.
@@ -165,5 +165,5 @@ par la loi.
 Si une clause de ce contrat est jugée non valable, les autres clauses restent applicables.
 Ce contrat est l'accord complet entre vous et l'Éditeur sur le Logiciel.
 
-© [À COMPLÉTER : année] Jacques Kafack. Montage Studio Video est une marque de son éditeur [À COMPLÉTER : à
+© [À COMPLÉTER : année] Jacques Kafack. FilCutPush est une marque de son éditeur [À COMPLÉTER : à
 retirer si la marque n'est pas déposée].

@@ -3,7 +3,7 @@ de CapCut : un montage complet (plans, textes, transitions, filtre, sous-titres,
 emplacements à remplir.
 
 Un modèle (templates/montage/<nom>.json, et le dossier « modeles/montage » de l'utilisateur) :
-    {"title", "ico", "format", "description", "project": {… projet MSV …, "clips": [{"slot": {"label",
+    {"title", "ico", "format", "description", "project": {… projet FilCutPush …, "clips": [{"slot": {"label",
      "duration"}, "keyframes": "…", …}]}}
 Chaque emplacement devient une image « ＋ Plan 1 · <label> » (cache des proxies) de la durée prévue : le projet se
 lit et s'exporte tel quel. L'éditeur remplace un emplacement par une vidéo ou une image (double-clic sur un média,

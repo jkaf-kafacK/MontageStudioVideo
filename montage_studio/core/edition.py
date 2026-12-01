@@ -1,4 +1,4 @@
-"""Édition de MSV.
+"""Édition de FilCutPush.
 
   * « libre » (par défaut) : GPL-3.0, tout est disponible (x264, vid.stab, Rubber Band, RobustVideoMatting…).
   * « pro » : aucun composant GPL fourni avec le logiciel. FFmpeg doit être une build LGPL (vérifié au lancement),

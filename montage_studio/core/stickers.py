@@ -1,4 +1,4 @@
-"""Bibliothèque de stickers : dessinés par MSV (aucune licence, aucun téléchargement) et emoji en couleur.
+"""Bibliothèque de stickers : dessinés par FilCutPush (aucune licence, aucun téléchargement) et emoji en couleur.
 
 Chaque sticker est un PNG transparent rangé dans medias/stickers : il s'ajoute au montage comme n'importe quelle
 incrustation (voir core/layers.py), avec sa position, sa taille, ses heures et son animation.

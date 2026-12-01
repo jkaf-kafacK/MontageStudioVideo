@@ -1,13 +1,13 @@
-"""Détourage IA sans fond vert : RobustVideoMatting (Peter Lin et al., licence GPL-3.0 comme MSV), lancé par MSV
+"""Détourage IA sans fond vert : RobustVideoMatting (Peter Lin et al., licence GPL-3.0 comme FilCutPush), lancé par FilCutPush
 dans l'environnement séparé du clonage de voix (PyTorch + torchvision) : python matting_worker.py demande.json
 
 Le code du modèle est téléchargé par torch.hub au premier usage, figé sur un commit (« repo » de la demande), avec
 ses poids (≈ 15 Mo). Les images arrivent par un tuyau FFmpeg (rgb24, fréquence d'images constante) ; le résultat
-est le masque de transparence seul (niveaux de gris, FFV1 sans perte) : MSV fait le reste avec FFmpeg
+est le masque de transparence seul (niveaux de gris, FFV1 sans perte) : FilCutPush fait le reste avec FFmpeg
 (alphamerge, nouveau fond). Le modèle est récurrent : il se souvient des images précédentes (pas de scintillement).
 
 Lignes écrites sur la sortie standard : « DEVICE cuda|cpu », « PART i n », « FRAMES n », « FIN ».
-Ce fichier n'importe rien de MSV.
+Ce fichier n'importe rien de FilCutPush.
 """
 import json
 import subprocess

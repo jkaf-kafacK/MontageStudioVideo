@@ -30,15 +30,15 @@ def test_intervalles():
 
 
 def test_coupe_du_debut_et_de_la_fin_dans_msv():
-    windows = [(-0.5, "Montage Studio Video - Google Chrome"), (2.0, "Document - Word"),
-               (18.0, "Montage Studio Video - Google Chrome")]
+    windows = [(-0.5, "FilCutPush - Google Chrome"), (2.0, "Document - Word"),
+               (18.0, "FilCutPush - Google Chrome")]
     cuts = sr.msv_cuts(windows, 20.0)
     assert cuts[0] == (0.0, 2.25)
     assert cuts[1][0] == pytest.approx(17.9) and cuts[1][1] == 20.0
 
 
 def test_filmer_msv_lui_meme_ne_coupe_rien():
-    assert sr.msv_cuts([(-1, "Montage Studio Video - Edge")], 30.0) == []
+    assert sr.msv_cuts([(-1, "FilCutPush - Edge")], 30.0) == []
 
 
 def test_longues_pauses_raccourcies():
@@ -90,7 +90,7 @@ def test_recadrage_yuv():
 
 @pytest.fixture()
 def brut(tmp_path):
-    """Enregistrement brut simulé : 6 s d'écran, webcam, micro, clics et passages dans MSV."""
+    """Enregistrement brut simulé : 6 s d'écran, webcam, micro, clics et passages dans FilCutPush."""
     raw = tmp_path / "20260101_120000"
     raw.mkdir()
     exe = ff.ffmpeg_exe()
@@ -110,8 +110,8 @@ def brut(tmp_path):
                         "vertical": True, "fps": 30, "cam_position": "bas droite"}}
     events = {"clicks": [[v0 + 2.5, 200, 150]], "samples": [[v0, 200, 150]],
               "activity": [v0 + i * 0.3 for i in range(20)],
-              "windows": [[v0 - 1, "Montage Studio Video - Chrome"], [v0 + 1.0, "Notes"],
-                          [v0 + 5.2, "Montage Studio Video - Chrome"]]}
+              "windows": [[v0 - 1, "FilCutPush - Chrome"], [v0 + 1.0, "Notes"],
+                          [v0 + 5.2, "FilCutPush - Chrome"]]}
     (raw / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (raw / "events.json").write_text(json.dumps(events), encoding="utf-8")
     return raw
@@ -122,7 +122,7 @@ def test_montage_automatique(brut, tmp_path):
     main, vert = ff.probe(res["video"]), ff.probe(res["vertical"])
     assert (main.width, main.height) == (640, 360) and (vert.width, vert.height) == (1080, 1920)
     assert main.has_audio and vert.has_audio
-    # coupé : 1,25 s au début (dans MSV) et ~0,9 s à la fin (retour dans MSV pour arrêter)
+    # coupé : 1,25 s au début (dans FilCutPush) et ~0,9 s à la fin (retour dans FilCutPush pour arrêter)
     assert res["removed"] == pytest.approx(2.15, abs=0.15)
     assert main.duration == pytest.approx(res["raw_duration"] - res["removed"], abs=0.2)
     assert res["zooms"] == 1
@@ -178,13 +178,13 @@ def _dominant_hz(path: Path, start: float, dur: float) -> float:
 
 @pytest.fixture()
 def brut_avec_pause(tmp_path):
-    """Deux morceaux de 3 s séparés par 10 s de pause ; on clique « Pause » et « Reprendre » dans MSV."""
+    """Deux morceaux de 3 s séparés par 10 s de pause ; on clique « Pause » et « Reprendre » dans FilCutPush."""
     raw = tmp_path / "20260101_130000"
     raw.mkdir()
     s0 = _segment(raw, 0, 3.0, 1000.0, 440, "testsrc2")
     s1 = _segment(raw, 1, 3.0, 1013.0, 880, "smptebars")
     v0, v1 = s0["t_stop"] - ff.probe(s0["screen"]).duration, s1["t_stop"] - ff.probe(s1["screen"]).duration
-    msv, notes = "Montage Studio Video - Chrome", "Notes"
+    msv, notes = "FilCutPush - Chrome", "Notes"
     meta = {"segments": [s0, s1], "rect": [0, 0, 640, 360], "fps": 30, "encoder": "test",
             "options": {"source": "screen:0,0,640,360", "zoom": True, "zoom_level": 1.8, "trim": True,
                         "vertical": True, "vertical_layout": "écran en haut + webcam en bas", "fps": 30,
@@ -192,8 +192,8 @@ def brut_avec_pause(tmp_path):
     events = {"clicks": [[v0 + 1.5, 300, 200], [1005.0, 10, 10], [v1 + 1.5, 100, 100]],     # le 2e : pendant la pause
               "samples": [[v0, 300, 200], [v1 - 0.8, 100, 100]],
               "activity": [v0 + k * 0.3 for k in range(10)] + [v1 + k * 0.3 for k in range(10)],
-              "windows": [[v0 - 2, msv], [v0 + 0.5, notes], [v0 + 2.5, msv],     # 1er morceau : MSV au début et à la fin
-                          [v1 - 0.8, msv], [v1 + 0.4, notes]]}                   # reprise depuis MSV
+              "windows": [[v0 - 2, msv], [v0 + 0.5, notes], [v0 + 2.5, msv],     # 1er morceau : FilCutPush au début et à la fin
+                          [v1 - 0.8, msv], [v1 + 0.4, notes]]}                   # reprise depuis FilCutPush
     (raw / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     (raw / "events.json").write_text(json.dumps(events), encoding="utf-8")
     return raw
@@ -207,7 +207,7 @@ def test_assemblage_des_morceaux(brut_avec_pause):
     assert D == pytest.approx(6.0, abs=0.1) and flat["v0"] == 0.0
     assert [round(a, 1) for a, _d in flat["bounds"]] == [0.0, 3.0]
     assert [round(c[0], 1) for c in ev["clicks"]] == [1.5, 4.5]                 # le clic pendant la pause a disparu
-    assert ev["windows"][-2][0] == pytest.approx(3.0) and ev["windows"][-2][1].startswith("Montage")
+    assert ev["windows"][-2][0] == pytest.approx(3.0) and ev["windows"][-2][1].startswith("FilCutPush")
     mic = flat["audio"][0]
     assert mic["t0"] == 0.0 and mic["frames"] == pytest.approx(48000 * D, abs=48 * 30)
     assert ff.probe(flat["cam"]).duration == pytest.approx(D, abs=0.15) and flat["cam_t0"] == 0.0
@@ -216,7 +216,7 @@ def test_assemblage_des_morceaux(brut_avec_pause):
 def test_montage_avec_pause(brut_avec_pause, tmp_path):
     res = sr.process(brut_avec_pause, out_dir=tmp_path / "sorties")
     main, vert = ff.probe(res["video"]), ff.probe(res["vertical"])
-    # coupé : MSV au début (0,75 s) et à la fin (0,6 s) du 1er morceau, au début du 2e (0,65 s)
+    # coupé : FilCutPush au début (0,75 s) et à la fin (0,6 s) du 1er morceau, au début du 2e (0,65 s)
     assert res["raw_duration"] == pytest.approx(6.0, abs=0.1)
     assert res["removed"] == pytest.approx(2.0, abs=0.2)
     assert main.duration == pytest.approx(4.0, abs=0.25) and main.has_audio

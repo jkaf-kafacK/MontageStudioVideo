@@ -1,23 +1,23 @@
 # Composants tiers et licences
 
-Montage Studio Video (MSV) est distribué sous **GPL-3.0-or-later** (voir `LICENSE`).
+FilCutPush est distribué sous **GPL-3.0-or-later** (voir `LICENSE`).
 Ce choix est imposé par FFmpeg : le binaire fourni par `imageio-ffmpeg` est compilé avec
 `--enable-gpl --enable-version3` (il inclut l'encodeur x264), il est donc sous GPL version 3.
 
 ## Deux éditions : libre et pro
 
-MSV existe en deux éditions, choisies par la variable `MSV_EDITION` (ou le fichier `EDITION` écrit par
+FilCutPush existe en deux éditions, choisies par la variable `MSV_EDITION` (ou le fichier `EDITION` écrit par
 l'installateur) : `libre` par défaut, ou `pro`. Voir `core/edition.py`.
 
 - **Libre** (GPL-3.0-or-later) : tout ce qui est décrit dans ce fichier.
-- **Pro** : aucun composant GPL n'est fourni ni utilisé. MSV refuse de démarrer FFmpeg s'il est compilé avec
+- **Pro** : aucun composant GPL n'est fourni ni utilisé. FilCutPush refuse de démarrer FFmpeg s'il est compilé avec
   `--enable-gpl` (il faut une build LGPL, indiquée par `MONTAGE_FFMPEG`), et refuse toute commande qui utiliserait
   un encodeur ou un filtre GPL (`core/ff.py`, `check_edition`).
 
 | Fonction | Édition libre | Édition pro (sans GPL) |
 |---|---|---|
 | Encodage H.264 | x264 (GPL) | Carte graphique (NVENC, Quick Sync, AMF, VideoToolbox), sinon encodeur de Windows (Media Foundation) ou OpenH264 (BSD-2) |
-| Stabilisation | vid.stab (GPL) | Mesure du tremblement par MSV (numpy, corrélation de phase) et recadrage par FFmpeg (`sendcmd` + `crop`, LGPL) ; corrige les déplacements, pas les rotations |
+| Stabilisation | vid.stab (GPL) | Mesure du tremblement par FilCutPush (numpy, corrélation de phase) et recadrage par FFmpeg (`sendcmd` + `crop`, LGPL) ; corrige les déplacements, pas les rotations |
 | Changer la hauteur de la voix off | Rubber Band (GPL), garde le timbre | Vocodeur WORLD (pyworld, MIT ; WORLD, BSD modifiée), garde le timbre |
 | Effets micro « voix grave », « monstre »… | Rubber Band (GPL) | Rééchantillonnage + `atempo` (LGPL), le timbre suit la hauteur |
 | Effacer un logo | Filtre `delogo` (GPL) | Zone reconstruite à partir de ses 4 bords (`blend`, LGPL) |
@@ -50,8 +50,8 @@ payant (OpenH264 de Cisco et l'encodeur de Windows couvrent H.264).
 | ONNX Runtime (Microsoft), avec flatbuffers (Apache-2.0) et protobuf (BSD-3-Clause) ; dans `requirements-pro.txt`, à installer à part dans l'édition libre | MIT | Exécute le modèle MODNet |
 | Modèle MODNet de détourage des personnes (Zhanghan Ke et al., export ONNX de Xenova/modnet figé sur une révision), téléchargé au premier usage et vérifié par empreinte SHA-256 | Apache-2.0 | Détourage IA de l'édition pro, « Détourer la personne » des miniatures |
 | sherpa-onnx | Apache-2.0 | Voix off Piper hors ligne |
-| faster-whisper (optionnel dans l'édition libre, inclus dans la pro), CTranslate2, tokenizers ; modèles Whisper « faster-whisper » (Systran) téléchargés au premier usage | MIT / MIT / Apache-2.0 ; modèles MIT | Sous-titres automatiques, Long → Shorts. Édition pro : **sans PyAV** (son FFmpeg inclut x264 et x265, sous GPL) ; MSV donne à Whisper le son décodé par son FFmpeg LGPL et remplace « av » par un module vide (`core/subs.py`) |
-| SDK MCP `mcp`, `mcp-types` (optionnel, `requirements-mcp.txt`) | MIT | Serveur MCP (`mcp_server.py`) : une IA pilote MSV |
+| faster-whisper (optionnel dans l'édition libre, inclus dans la pro), CTranslate2, tokenizers ; modèles Whisper « faster-whisper » (Systran) téléchargés au premier usage | MIT / MIT / Apache-2.0 ; modèles MIT | Sous-titres automatiques, Long → Shorts. Édition pro : **sans PyAV** (son FFmpeg inclut x264 et x265, sous GPL) ; FilCutPush donne à Whisper le son décodé par son FFmpeg LGPL et remplace « av » par un module vide (`core/subs.py`) |
+| SDK MCP `mcp`, `mcp-types` (optionnel, `requirements-mcp.txt`) | MIT | Serveur MCP (`mcp_server.py`) : une IA pilote FilCutPush |
 | Dépendances du SDK MCP : attrs, jsonschema, PyJWT, referencing, rpds-py / cffi / cryptography / pycparser, sse-starlette / pywin32 (Windows) | MIT / MIT-0 / Apache-2.0 ou BSD-3-Clause / BSD-3-Clause / PSF | Protocole MCP |
 
 ## Fichiers fournis avec le logiciel
@@ -60,6 +60,7 @@ payant (OpenH264 de Cisco et l'encodeur de Windows couvrent H.264).
 |---|---|---|
 | `fonts/Anton-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Anton.txt`) | Oui |
 | `fonts/Montserrat.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Montserrat.txt`) | Oui |
+| `fonts/Inter.ttf` (logo FilCutPush, généré par `assets/make_logo.py`), `editeur/inter.woff2` et `docs/fonts/inter.woff2` (nom FilCutPush dans l'interface et sur le site, sous-ensemble latin) | SIL Open Font License 1.1 (`fonts/OFL-Inter.txt`) | Oui |
 | `editeur/fabric.min.js` (Fabric.js 6.9.1, dessin du studio miniature `/miniature/studio`) | MIT (`editeur/fabric.LICENSE.txt`) | Oui |
 | `fonts/ArchivoBlack-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-ArchivoBlack.txt`) | Oui |
 | `fonts/Bangers-Regular.ttf` | SIL Open Font License 1.1 (`fonts/OFL-Bangers.txt`) | Oui |
@@ -78,7 +79,7 @@ payant (OpenH264 de Cisco et l'encodeur de Windows couvrent H.264).
 
 | Composant | Licence | Utilisation |
 |---|---|---|
-| Tauri 2 et ses bibliothèques Rust (tao, wry, serde…) | MIT ou Apache-2.0 | Fenêtre de l'application, qui affiche l'éditeur servi par MSV |
+| Tauri 2 et ses bibliothèques Rust (tao, wry, serde…) | MIT ou Apache-2.0 | Fenêtre de l'application, qui affiche l'éditeur servi par FilCutPush |
 | Microsoft Edge WebView2 (déjà présent dans Windows 10 et 11, non fourni) | Licence Microsoft (composant du système) | Affichage de la page dans la fenêtre |
 
 ## Voix Piper (téléchargées au premier usage, non incluses dans le logiciel)

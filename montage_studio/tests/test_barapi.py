@@ -1,4 +1,4 @@
-"""Barre flottante, côté MSV : clé secrète, adresses /msv-barre/…, lancement du programme, réglages partagés."""
+"""Barre flottante, côté FilCutPush : clé secrète, adresses /msv-barre/…, lancement du programme, réglages partagés."""
 from __future__ import annotations
 
 import sys
@@ -121,7 +121,7 @@ def test_derniers_reglages_et_zone(monkeypatch, tmp_path):
     monkeypatch.setattr(screenrec, "LAST_OPTIONS", tmp_path / "opts.json")
     monkeypatch.setattr(screenrec, "audio_devices",
                         lambda kind: [("Micro A", "mic-a")] if kind == "mic" else [("Casse", "out-1")])
-    o = screenrec.last_options("screen:0,0,800,600")         # jamais enregistré depuis MSV : micro + son par défaut
+    o = screenrec.last_options("screen:0,0,800,600")         # jamais enregistré depuis FilCutPush : micro + son par défaut
     assert (o.source, o.mic, o.system_audio, o.webcam) == ("screen:0,0,800,600", "mic-a", "out-1", "")
     screenrec.save_last_options(screenrec.Options(source="window:1", mic="m2", webcam="cam", zoom=False, fps=60))
     assert "source" not in json.loads((tmp_path / "opts.json").read_text(encoding="utf-8"))

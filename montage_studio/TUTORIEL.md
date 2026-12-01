@@ -1,8 +1,8 @@
-<p align="center"><img src="assets/logo.svg" alt="Montage Studio Video" width="380"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo_dark.svg"><img src="assets/logo.svg" alt="FilCutPush" width="380"></picture></p>
 
-# Tutoriel : prendre en main Montage Studio Video
+# Tutoriel : prendre en main FilCutPush
 
-Ce tutoriel est fait pour toi si tu ouvres Montage Studio Video (MSV) pour la première fois. Il présente les sept
+Ce tutoriel est fait pour toi si tu ouvres FilCutPush pour la première fois. Il présente les sept
 onglets de l'application, dans l'ordre de l'écran. Chaque onglet a son petit exercice guidé : tu cliques en même
 temps que tu lis.
 
@@ -32,7 +32,7 @@ Compte environ 1 heure pour tout faire. Tu peux aussi aller directement à l'ong
 
 | Si tu as… | Fais ceci |
 |---|---|
-| la version installée (Windows) | Menu Démarrer → **Montage Studio Video** |
+| la version installée (Windows) | Menu Démarrer → **FilCutPush** |
 | le dossier du logiciel (Windows) | Double-clic sur `lancer_windows.bat` |
 | macOS ou Linux | Dans un terminal : `./lancer_mac_linux.sh` |
 
@@ -518,7 +518,7 @@ Six outils indépendants. Chacun : tu déposes un fichier, tu règles, tu clique
 | **C · Extraire l'audio en MP3** | Récupérer le son d'une vidéo | Dépose la vidéo, puis « Extraire ». |
 | **D · Transcrire en sous-titres .srt** | Obtenir le texte de ce qui est dit | Dépose un audio ou une vidéo, choisis la langue, puis « Transcrire ». Demande le module Whisper (voir [Problèmes fréquents](#8-problèmes-fréquents)). |
 | **E · Effacer un logo** | Retirer ton ancien logo ou un texte incrusté | Choisis la zone (coin rapide, puis curseurs X, Y, largeur, hauteur), vérifie avec « Aperçu », puis « Effacer sur toute la vidéo ». |
-| **F · Logo MSV** | Ajouter ton logo, ou l'enlever proprement plus tard | « ajouter » : choisis la position, la taille et l'opacité. La position est mémorisée dans la vidéo, ce qui permet ensuite de l'« enlever » exactement. |
+| **F · Logo FilCutPush** | Ajouter ton logo, ou l'enlever proprement plus tard | « ajouter » : choisis la position, la taille et l'opacité. La position est mémorisée dans la vidéo, ce qui permet ensuite de l'« enlever » exactement. |
 
 > L'outil E est réservé aux vidéos dont **tu détiens les droits**.
 

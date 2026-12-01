@@ -1,4 +1,4 @@
-"""Export du montage vers Premiere Pro et DaVinci Resolve (extra de MSV Pro, voir core/licence.py).
+"""Export du montage vers Premiere Pro et DaVinci Resolve (extra de FilCutPush Pro, voir core/licence.py).
 
 Écrit dans un dossier :
   <nom>.xml     XML Final Cut Pro 7 (xmeml 4) : importé par Premiere Pro (Fichier > Importer) et DaVinci Resolve
@@ -7,7 +7,7 @@
   calques/      textes et calques en PNG transparents de la taille de l'image, déjà placés (position, taille, angle)
   LISEZMOI.txt  ce qui est exporté et ce qui reste à refaire dans le logiciel de montage
 
-Pistes : V1 les clips (bout à bout, comme dans MSV), V2 et plus un calque ou un texte chacun (dans l'ordre d'affichage) ;
+Pistes : V1 les clips (bout à bout, comme dans FilCutPush), V2 et plus un calque ou un texte chacun (dans l'ordre d'affichage) ;
 A1 le son des clips, A2 la musique, A3 la voix off. Les médias ne sont pas copiés : les fichiers désignent leur
 emplacement actuel.
 """
@@ -61,7 +61,7 @@ def layout(p: dict) -> list[dict]:
 
 
 def _layer_png(kind: str, L: dict, W: int, H: int, out: Path) -> Path:
-    """Calque ou texte posé sur une image transparente de la taille de la vidéo (comme l'aperçu de MSV)."""
+    """Calque ou texte posé sur une image transparente de la taille de la vidéo (comme l'aperçu de FilCutPush)."""
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if kind == "texts":
         lay = layers.text_image(L, W, H)
@@ -269,10 +269,10 @@ def export(project: dict, out_dir: Path | None = None) -> dict:
     if (p.get("lut") or {}).get("name") not in (None, "", "aucun"):
         notes.append(_("Filtre couleur (LUT) non exporté : applique-le dans l'étalonnage."))
     if (p.get("subtitles") or {}).get("source", "aucun") != "aucun":
-        notes.append(_("Sous-titres non exportés : exporte la vidéo depuis MSV pour les avoir, ou ajoute-les dans le logiciel."))
+        notes.append(_("Sous-titres non exportés : exporte la vidéo depuis FilCutPush pour les avoir, ou ajoute-les dans le logiciel."))
     if any(c.get("keyframes") for c in p.get("clips") or []) or p.get("fit") not in ("rogner", None):
         notes.append(_("Cadrage, zooms et images clés des clips non exportés : les clips sont posés tels quels."))
-    lisez = [_("Montage exporté par Montage Studio Video pour Premiere Pro et DaVinci Resolve."), "",
+    lisez = [_("Montage exporté par FilCutPush pour Premiere Pro et DaVinci Resolve."), "",
              _("Premiere Pro : Fichier > Importer, choisis {xml}.", xml=xml_path.name),
              _("DaVinci Resolve : Fichier > Importer > Timeline, choisis {xml} (ou {otio}).", xml=xml_path.name,
                otio=otio_path.name), "",

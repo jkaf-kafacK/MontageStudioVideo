@@ -1,4 +1,4 @@
-"""Outil du vendeur de MSV Pro : crée les clés de licence des clients (à garder pour toi, jamais dans l'application).
+"""Outil du vendeur de FilCutPush Pro : crée les clés de licence des clients (à garder pour toi, jamais dans l'application).
 
     python outils/licence_vendeur.py nouvelle-cle
         Crée ta clé privée de vendeur (une seule fois) et affiche la clé publique à mettre dans
@@ -48,12 +48,12 @@ def read_secret(path: Path) -> bytes:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Clés de licence de MSV Pro (outil du vendeur)")
+    ap = argparse.ArgumentParser(description="Clés de licence de FilCutPush Pro (outil du vendeur)")
     ap.add_argument("--cle", type=Path, default=default_key_path(), help="fichier de la clé privée du vendeur")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("nouvelle-cle", help="crée la clé privée du vendeur (une seule fois)")
     c = sub.add_parser("creer", help="crée la clé de licence d'un client")
-    c.add_argument("nom", help="nom du client (affiché dans MSV Pro)")
+    c.add_argument("nom", help="nom du client (affiché dans FilCutPush Pro)")
     c.add_argument("--expire", help="date de fin AAAA-MM-JJ (sans : licence permanente)")
     v = sub.add_parser("verifier", help="vérifie une clé de licence")
     v.add_argument("cle_licence")

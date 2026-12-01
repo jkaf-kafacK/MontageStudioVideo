@@ -28,7 +28,7 @@ FIX = ["-c:v", "libx264"] if ff.is_gpl_build(ff._find_ffmpeg()) else ["-c:v", "m
 
 @pytest.fixture(autouse=True)
 def editeur_autorise(monkeypatch):
-    """L'éditeur demande MSV Pro et une licence (testé dans test_export_pro) : ici, il est autorisé."""
+    """L'éditeur demande FilCutPush Pro et une licence (testé dans test_export_pro) : ici, il est autorisé."""
     from core import licence
     allowed = licence.allowed
     monkeypatch.setattr(licence, "allowed", lambda feature: feature == "editeur" or allowed(feature))
@@ -254,7 +254,7 @@ def test_fichiers_de_la_page_coherents():
     used = {u for u in used if not u.startswith("panneau-") and not u.startswith("p-")} | \
         {f"panneau-{n}" for n in ("emoji", "stickers", "creer")} | {f"p-{n}" for n in ("clips", "overlays", "texts", "audio")}
     assert not used - ids, sorted(used - ids)
-    # même numéro de version des adresses des deux côtés : sinon la page demande de relancer MSV
+    # même numéro de version des adresses des deux côtés : sinon la page demande de relancer FilCutPush
     assert f"const API_VERSION = {editor.API_VERSION};" in js
 
 

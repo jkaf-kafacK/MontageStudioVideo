@@ -99,7 +99,7 @@ def test_choix_du_ffmpeg(monkeypatch):
     monkeypatch.setattr(cu.ff, "ffmpeg_exe", lambda: "msv-ffmpeg")
     monkeypatch.setattr(cu.shutil, "which", lambda name: "/usr/bin/ffmpeg")
     monkeypatch.setattr(cu, "_devices_text", lambda exe: DEVICES if exe == "/usr/bin/ffmpeg" else "")
-    assert cu.capture_ffmpeg(("x11grab", "pulse")) == "/usr/bin/ffmpeg"   # celui de MSV n'a pas x11grab
+    assert cu.capture_ffmpeg(("x11grab", "pulse")) == "/usr/bin/ffmpeg"   # celui de FilCutPush n'a pas x11grab
     with pytest.raises(UserError):
         cu.capture_ffmpeg(("avfoundation",))
     cu.capture_ffmpeg.cache_clear()
@@ -219,7 +219,7 @@ class FauxSysteme:
         return self.n // 3
 
     def title(self):
-        return "Montage Studio Video - Chrome" if self.n < 20 else "Notes"
+        return "FilCutPush - Chrome" if self.n < 20 else "Notes"
 
     def hotkeys(self):
         return (40 <= self.n < 46, 25 <= self.n < 31)
@@ -239,7 +239,7 @@ def test_suivi_souris_clavier_independant_du_systeme():
     assert not tr.error
     assert len(ev["clicks"]) == 1 and ev["clicks"][0][1:] == (3, 100)
     assert len(ev["samples"]) > 5 and ev["activity"]
-    assert [t for _t, t in ev["windows"]] == ["Montage Studio Video - Chrome", "Notes"]
+    assert [t for _t, t in ev["windows"]] == ["FilCutPush - Chrome", "Notes"]
     assert events == {"stop": 1, "pause": 1}                             # un seul déclenchement par appui
 
 

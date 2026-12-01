@@ -63,13 +63,13 @@ def has_devices(text: str, needed: tuple[str, ...]) -> bool:
 
 @functools.lru_cache(maxsize=8)
 def capture_ffmpeg(needed: tuple[str, ...]) -> str:
-    """Premier FFmpeg (celui de MSV, puis celui du système) qui sait capturer avec ces périphériques."""
+    """Premier FFmpeg (celui de FilCutPush, puis celui du système) qui sait capturer avec ces périphériques."""
     for exe in dict.fromkeys(e for e in (ff.ffmpeg_exe(), shutil.which("ffmpeg")) if e):
         if has_devices(_devices_text(exe), needed):
             return exe
     raise UserError(_("Le FFmpeg trouvé ne sait pas capturer l'écran ou le son ({what}).", what=", ".join(needed)),
                     _("Installe FFmpeg avec ton gestionnaire de paquets : « sudo apt install ffmpeg » (Linux) ou "
-                      "« brew install ffmpeg » (Mac), puis relance MSV."))
+                      "« brew install ffmpeg » (Mac), puis relance FilCutPush."))
 
 
 # ======================================================================================== Linux (X11)
@@ -82,10 +82,10 @@ def check_session() -> None:
     if wayland_session():
         raise UserError(_("Sous Wayland, l'enregistrement d'écran n'est pas encore possible."),
                         _("À l'écran de connexion, choisis une session « Xorg » (par exemple « Ubuntu sur Xorg »), "
-                          "puis relance MSV."))
+                          "puis relance FilCutPush."))
     if not os.environ.get("DISPLAY"):
         raise UserError(_("Aucun affichage X11 trouvé (variable DISPLAY vide)."),
-                        _("Lance MSV depuis ta session de bureau, pas depuis une console sans affichage."))
+                        _("Lance FilCutPush depuis ta session de bureau, pas depuis une console sans affichage."))
 
 
 def parse_xrandr(text: str) -> list[dict]:

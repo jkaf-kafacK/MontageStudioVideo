@@ -72,7 +72,7 @@ def test_pro_absente(client, libre, monkeypatch):
     assert "n’est pas installé" in t and "ouvrira bientôt" in t and 'id="go"' not in t
     monkeypatch.setenv("MSV_PRO_URL", "https://exemple.org/msv-pro")
     t = client.get("/pro").text
-    assert "https://exemple.org/msv-pro" in t and "Obtenir MSV Pro" in t
+    assert "https://exemple.org/msv-pro" in t and "Obtenir FilCutPush Pro" in t
     assert client.post("/api/pro/ouvrir").json()["state"] == "absent"           # rien n'est lancé
 
 
@@ -80,7 +80,7 @@ def test_pro_deja_ouverte(client, libre, monkeypatch):
     monkeypatch.setattr(pro, "running", lambda *a, **k: True)
     st = client.get("/api/pro/etat").json()
     assert st == {"state": "ouvert", "url": f"http://127.0.0.1:{pro.PRO_PORT}/"}
-    assert "Ouvrir MSV Pro" in client.get("/pro").text
+    assert "Ouvrir FilCutPush Pro" in client.get("/pro").text
     assert 'LANG_PATH = "langue/it"' in client.get("/pro", params={"lang": "it"}).text   # même langue dans la Pro
 
 
@@ -94,7 +94,7 @@ def test_pro_installee_demarree_une_seule_fois(client, libre, monkeypatch, tmp_p
     calls = []
     monkeypatch.setattr(pro.subprocess, "Popen", lambda args, **kw: calls.append((args, kw)))
     assert client.get("/api/pro/etat").json()["state"] == "installe"
-    assert "Démarrer MSV Pro" in client.get("/pro").text
+    assert "Démarrer FilCutPush Pro" in client.get("/pro").text
     assert client.post("/api/pro/ouvrir").json()["state"] == "demarrage"
     assert client.post("/api/pro/ouvrir").json()["state"] == "demarrage"        # pas de 2e lancement
     assert len(calls) == 1

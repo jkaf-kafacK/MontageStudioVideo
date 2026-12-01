@@ -166,7 +166,7 @@ details.carte > .corps { padding: 0 14px 12px; }
 <body>
 <header>
   <a class="retour" href="/editeur">◀ Éditeur</a>
-  <a class="retour" href="/">MSV</a>
+  <a class="retour" href="/">FilCutPush</a>
   <h1>🖼 Miniatures <b>Pro</b></h1>
   <span class="espace"></span>
   <span data-msv-langue></span>
@@ -188,7 +188,7 @@ details.carte > .corps { padding: 0 14px 12px; }
         <div id="modeles" class="galerie" role="group" aria-label="Modèles de miniature"></div>
         <label class="ligne aide"><input type="checkbox" id="vignettes-moi"> Vignettes avec mon image</label>
         <div class="ligne" style="margin-top:6px">
-          <button id="exemples-creer" title="MSV prend des images dans tes vidéos et fait un exemple de chaque modèle">🎬 Créer les exemples avec mes vidéos</button>
+          <button id="exemples-creer" title="FilCutPush prend des images dans tes vidéos et fait un exemple de chaque modèle">🎬 Créer les exemples avec mes vidéos</button>
           <button id="exemple-reprendre" hidden title="Reprendre les images (vidéo et moment) de l'exemple de ce modèle">Reprendre l'exemple</button>
         </div>
         <p id="exemples-msg" class="aide" role="status" aria-live="polite"></p>
@@ -348,7 +348,7 @@ async function importFile(f) {
     return await (await api("/api/editeur/importer", { method: "POST", body: fd })).json();
   } finally { w.done(); }
 }
-const OLD_SERVER = "MSV tourne avec une ancienne version : ferme sa fenêtre noire, relance-le, puis recharge cette page (Ctrl+F5).";
+const OLD_SERVER = "FilCutPush tourne avec une ancienne version : ferme sa fenêtre noire, relance-le, puis recharge cette page (Ctrl+F5).";
 const S = { cfg: null, spec: null, medias: [], seq: 0, ctl: null, timer: 0, url: "" };
 
 async function api(url, opts = {}) {
@@ -423,7 +423,7 @@ function fillForm() {
 
 // ------------------------------------------------------------------ galerie des modèles (vignettes)
 let vignTimer = 0, vignGen = 0, vignObs = null;
-async function loadVignette(b) {   // une vignette, dessinée par MSV (ou l'exemple fait avec tes vidéos)
+async function loadVignette(b) {   // une vignette, dessinée par FilCutPush (ou l'exemple fait avec tes vidéos)
   const gen = vignGen;
   if (b.dataset.gen === String(gen)) return;
   b.dataset.gen = String(gen);
@@ -468,7 +468,7 @@ async function examplesStatus() {
     if (st.etat === "erreur") $("#exemples-msg").textContent = "⚠ " + st.erreur;
     else if (st.etat === "fini") { $("#exemples-msg").textContent = `✅ ${st.nombre} exemples créés avec ${st.videos.length} de tes vidéos, rangés dans ${st.dossier}.`; loadVignettes(); }
     else if (examplesReady) $("#exemples-msg").textContent = `Les vignettes montrent tes exemples (${examplesReady}) · dossier : ${st.dossier}`;
-  } catch (e) { /* ancienne version de MSV : rien à afficher */ }
+  } catch (e) { /* ancienne version de FilCutPush : rien à afficher */ }
 }
 async function examplesBuild() {
   try {
@@ -650,7 +650,7 @@ function renderSources() {
       ${dur ? `<div class="temps"><input type="range" min="0" max="${dur.toFixed(2)}" step="0.04" value="${it.t || 0}" aria-label="Moment de la vidéo" data-r="t">
         <input type="number" min="0" max="${dur.toFixed(2)}" step="0.1" value="${(it.t || 0).toFixed(1)}" aria-label="Moment en secondes" data-r="tn"></div>` : ""}
     </div>`;
-  }).join("") + (n > 1 && S.spec.modele === "podcast" ? `<p class="aide">Une seule image avec les deux visages suffit : MSV cadre chaque personne.</p>` : "");
+  }).join("") + (n > 1 && S.spec.modele === "podcast" ? `<p class="aide">Une seule image avec les deux visages suffit : FilCutPush cadre chaque personne.</p>` : "");
 }
 
 function setImage(i, patch) {
@@ -821,8 +821,8 @@ async function start() {
   if (!cfg.allowed) {
     const v = $("#verrou"); v.hidden = false;
     v.innerHTML = cfg.edition === "pro"
-      ? `Aperçu avec filigrane : la création des miniatures demande une licence MSV Pro active. <a href="${cfg.pro_page}">Activer ma licence</a>`
-      : `Aperçu avec filigrane : les miniatures Pro font partie de MSV Pro. <a href="${cfg.pro_page}">⭐ Passer à Pro</a>`;
+      ? `Aperçu avec filigrane : la création des miniatures demande une licence FilCutPush Pro active. <a href="${cfg.pro_page}">Activer ma licence</a>`
+      : `Aperçu avec filigrane : les miniatures Pro font partie de FilCutPush Pro. <a href="${cfg.pro_page}">⭐ Passer à Pro</a>`;
   }
   bindInputs(); bindPerso(); fillForm(); fillPerso(); showFields(); refresh(0); loadVignettes();
   showSelected(); examplesStatus();

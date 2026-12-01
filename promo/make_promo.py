@@ -387,8 +387,8 @@ def s_intro(layer, u, D):
     a = ease_back((u - 0.1) / 0.8)
     if a > 0:
         place(layer, LOGO, L.W / 2, (560 if L.portrait else 110) + (1 - a) * 60, clamp(a), (0.42 + 0.38 * a) * s)
-    stack(layer, u, [(text_img("Montage", int(132 * s ** 0.5), 800), 0.6, 10),
-                     (text_img("STUDIO VIDEO", 44, 600, GREY, tracking=14), 0.8, 70 if L.portrait else 40),
+    stack(layer, u, [(text_img("FilCutPush", int(132 * s ** 0.5), 700), 0.6, 10),
+                     (text_img("Capture, cut and push", 44, 600, GREY), 0.8, 70 if L.portrait else 40),
                      (text_img(T["tagline"], 56, 700, max_w=980), 1.3, 0)],
           1010 if L.portrait else 470)
 
@@ -497,7 +497,7 @@ def s_logo(layer, u, D, with_logo, without):
     yl = y + c.height - 10
     place(layer, pill(T["with_logo"], 26, WHITE, (30, 28, 44)), L.vx + 240, yl, a * (1 - wipe))
     place(layer, pill(T["without_logo"], 26), L.vx - 240, yl, a * wipe)
-    rise(layer, pill("+ LOGO MSV", 30, WHITE, (60, 40, 110), border=AMBER), L.vx, yl + 120, u, 2.6)
+    rise(layer, pill("+ LOGO FilCutPush", 30, WHITE, (60, 40, 110), border=AMBER), L.vx, yl + 120, u, 2.6)
 
 
 def s_grid(layer, u, D, lang):
@@ -576,7 +576,7 @@ def s_cta(layer, u, D):
         place(layer, LOGO, L.W / 2, 470 if L.portrait else 70, clamp(a), (0.32 + 0.12 * a) * pulse * s)
     b = appear(u, 1.9, 0.5)
     bounce = 10 * math.sin(u * 6) * b
-    items = [(text_img("Montage Studio Video", 70, 800), 0.4, 40 if L.portrait else 20),
+    items = [(text_img("FilCutPush", 70, 800), 0.4, 40 if L.portrait else 20),
              (text_img(T["cta"], 110 if L.portrait else 100, 800, max_w=980 if L.portrait else 1500), 0.7,
               60 if L.portrait else 40),
              (pill(T["install"], 34, WHITE, INDIGO, pad=(40, 24)), 1.1, 40 if L.portrait else 26),

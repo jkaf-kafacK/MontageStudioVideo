@@ -1,4 +1,4 @@
-"""Clé de licence de MSV Pro : signature Ed25519 (RFC 8032), clés refusées, activation, extras verrouillés, outil du
+"""Clé de licence de FilCutPush Pro : signature Ed25519 (RFC 8032), clés refusées, activation, extras verrouillés, outil du
 vendeur.
 
     .venv\\Scripts\\python.exe -m pytest tests/test_licence.py -v
@@ -61,7 +61,7 @@ def test_cle_valide_et_cles_refusees(vendeur):
     body, sig = k[len("MSV-PRO-"):].split(".")
     trafiquee = licence.encode({"p": licence.PRODUCT, "nom": "Pirate", "exp": ""}, secrets.token_bytes(32))
     for mauvaise, mot in ((k.replace("MSV-PRO-", "ABC-"), "MSV-PRO"), ("MSV-PRO-" + body + "." + sig[:-6] + "AAAAAA", "valide"),
-                          (trafiquee, "valide"), (cle(vendeur, p="autre"), "MSV Pro"),
+                          (trafiquee, "valide"), (cle(vendeur, p="autre"), "FilCutPush Pro"),
                           (cle(vendeur, exp=(date.today() - timedelta(days=1)).isoformat()), "expiré")):
         with pytest.raises(ValueError, match=mot):
             licence.decode(mauvaise)
@@ -71,12 +71,12 @@ def test_cle_valide_et_cles_refusees(vendeur):
 def test_activation_et_extras(vendeur, monkeypatch):
     # édition libre : extras toujours verrouillés, message vers la Pro
     assert not licence.allowed("4k")
-    with pytest.raises(UserError, match="fait partie de MSV Pro"):
+    with pytest.raises(UserError, match="fait partie de FilCutPush Pro"):
         licence.require("4k")
     monkeypatch.setenv("MSV_EDITION", "pro")
     st = licence.status()
     assert st["edition"] == "pro" and not st["active"]
-    with pytest.raises(UserError, match="licence MSV Pro active"):
+    with pytest.raises(UserError, match="licence FilCutPush Pro active"):
         licence.require("serie")
     with pytest.raises(ValueError):
         licence.activate("MSV-PRO-faux.faux")
@@ -94,7 +94,7 @@ def test_activation_et_extras(vendeur, monkeypatch):
 def test_4k_verrouillee_au_rendu(vendeur, monkeypatch, tmp_path):
     from core.render import QUALITY, render_project
     assert QUALITY["4K"]["scale"] == 2.0
-    with pytest.raises(UserError, match="fait partie de MSV Pro"):             # vérifié avant tout calcul
+    with pytest.raises(UserError, match="fait partie de FilCutPush Pro"):             # vérifié avant tout calcul
         render_project({"clips": [{"path": "x.mp4"}]}, tmp_path / "x.mp4", quality="4K")
     monkeypatch.setenv("MSV_EDITION", "pro")
     with pytest.raises(UserError, match="licence"):

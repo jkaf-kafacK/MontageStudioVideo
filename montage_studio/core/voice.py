@@ -33,7 +33,7 @@ import urllib.request
 import wave
 from pathlib import Path
 
-from . import ff, pitch, speech, subs
+from . import ff, music, pitch, speech, subs
 from .errors import PIPER_CMD, PIPER_FIX, UserError
 from .i18n import _
 
@@ -98,8 +98,20 @@ CLONE_PRESETS = {
     "Narration calme": (0.5, 0.5),
     "Conversation": (0.6, 0.4),
     "Promo énergique": (0.75, 0.3),
+    "Documentaire passionné": (0.7, 0.4),
 }
 CUSTOM_PRESET = "Personnalisé"
+
+# Ton de la narration : remplit les réglages visibles de l'onglet Voix off (vitesse, réglages de chaque moteur,
+# musique de fond) ; « eq » colore ensuite chaque piste (« grave » : plus de corps dans les basses, aigus adoucis).
+TONE_NEUTRAL = "Neutre"
+TONES = {
+    TONE_NEUTRAL: {"speed": 1.0, "eleven": (0.45, 0.8, 0.15), "clone": "Narration calme", "pitch": 0.0,
+                   "music": "aucune", "music_db": -24, "eq": ""},
+    "Grave, documentaire, passionné": {"speed": 1.07, "eleven": (0.35, 0.85, 0.45), "clone": "Documentaire passionné",
+                                       "pitch": -1.5, "music": "épique et mystérieuse", "music_db": -24,
+                                       "eq": "bass=g=3:f=120:w=0.7,treble=g=-1.5:f=7000"},
+}
 
 # Traitement « studio » de toutes les voix : coupe des basses inutiles, chaleur (180 Hz) et présence (3,2 kHz),
 # « s » adoucis, compression douce, ambiance de pièce très légère, puis limiteur (pas de saturation).
@@ -549,6 +561,7 @@ def generate(text: str, out_dir: str | Path, name: str = "voix", provider: str =
     files, all_words, durations = [], [], []
     offset = 0.0
     studio, lexicon = bool(opts.get("studio", True)), opts.get("lexicon")
+    eq = TONES.get(opts.get("tone") or "", {}).get("eq", "")
     summary = ""
     if provider == "clone":   # toutes les scènes d'un coup : le modèle n'est chargé qu'une fois
         clone_words, summary = clone_tts_batch(
@@ -575,6 +588,11 @@ def generate(text: str, out_dir: str | Path, name: str = "voix", provider: str =
         else:
             words = piper_tts(sc, voice, f, speed=opts.get("speed", 1.0), pitch_semitones=opts.get("pitch", 0.0),
                               lexicon=lexicon, studio=studio)
+        if eq:
+            colored = f.with_suffix(".ton.wav")
+            ff.run_ffmpeg(["-i", str(f), "-af", eq + ",alimiter=limit=0.89:level=0", "-ac", "1", "-ar", "48000",
+                           str(colored)])
+            colored.replace(f)
         d = ff.probe(f).duration
         files.append(str(f))
         durations.append(d)
@@ -594,7 +612,37 @@ def generate(text: str, out_dir: str | Path, name: str = "voix", provider: str =
         ff.run_ffmpeg([*args, "-filter_complex", ";".join(fc), "-map", "[out]", str(full)])
     cues = subs.group_words(all_words, max_words=max_words)
     srt = subs.write_srt(cues, out_dir / f"{name}.srt")
-    return {"audio": str(full), "scenes": files, "srt": srt, "durations": durations, "summary": summary}
+    mood, mix = opts.get("music") or "", None
+    if mood in music.MOODS:   # piste « avec musique » en plus de la voix seule
+        mix = add_music(full, out_dir / f"{name}_avec_musique.wav", mood, opts.get("music_db", -24.0))
+    return {"audio": str(full), "scenes": files, "srt": srt, "durations": durations, "summary": summary, "mix": mix}
+
+
+def add_music(voice_path: str | Path, out: str | Path, mood: str, db: float = -24.0, seed: int = 0) -> str:
+    """Pose une musique générée sous la voix, `db` décibels sous son niveau (voix seule mesurée quand elle parle).
+
+    La musique dure 2 s de plus que la voix et finit en fondu ; la voix commence à 0 (sous-titres inchangés).
+    """
+    import numpy as np
+    out = Path(out)
+    dur = ff.probe(str(voice_path)).duration
+    bed = music.synth(dur + 2.0, mood, seed)
+    rms = float(np.sqrt((bed ** 2).mean())) or 1e-4
+    bed *= _rms_active(str(voice_path)) * 10 ** (float(db) / 20) / rms
+    tmp = out.with_suffix(".musique.wav")
+    with wave.open(str(tmp), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(music.SR)
+        w.writeframes((np.clip(bed, -1, 1) * 32767).astype(np.int16).tobytes())
+    try:
+        ff.run_ffmpeg(["-i", str(voice_path), "-i", str(tmp), "-filter_complex",
+                       "[0:a]aresample=48000,aformat=channel_layouts=stereo[v];[1:a]aresample=48000[m];"
+                       "[v][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0[out]",
+                       "-map", "[out]", "-ar", "48000", str(out)])
+    finally:
+        tmp.unlink(missing_ok=True)
+    return str(out)
 
 
 def replace_clip_voice(video: str, new_voice: str, out_path: str, at: float = 0.0,

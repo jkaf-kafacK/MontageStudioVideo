@@ -269,7 +269,7 @@ def test_barre_flottante_dans_l_onglet(monkeypatch, tmp_path):
         assert barapi.auto_open() and barapi.read_config()["lang"] == "it"
         app.bar_auto(False)
         assert not barapi.auto_open()
-        # un enregistrement lancé depuis MSV : ses réglages sont gardés pour la barre
+        # un enregistrement lancé depuis FilCutPush : ses réglages sont gardés pour la barre
         monkeypatch.setattr(screenrec, "LAST_OPTIONS", tmp_path / "opts.json")
         monkeypatch.setattr(screenrec.RECORDER, "start", lambda opts, lang: None)
         app.sr_start("screen:0,0,800,600", "micro", "", "", "bas droite", True, 1.8, True, False, 60,
@@ -312,7 +312,7 @@ def test_bouton_theme_a_cote_des_langues():
 
 
 def test_bouton_editeur_selon_la_licence(monkeypatch):
-    """Bouton « Éditeur » : ouvert avec MSV Pro et sa licence, sinon cadenas et lien vers la page Pro."""
+    """Bouton « Éditeur » : ouvert avec FilCutPush Pro et sa licence, sinon cadenas et lien vers la page Pro."""
     import app
     from core import licence
     monkeypatch.setattr(licence, "allowed", lambda feature: False)
@@ -320,7 +320,7 @@ def test_bouton_editeur_selon_la_licence(monkeypatch):
     monkeypatch.setattr("core.edition.EDITION_FILE", Path("inexistant_EDITION"))
     ferme = app.editor_link("fr")
     assert 'class="editeur-lien verrouille"' in ferme and 'href="/pro?lang=fr"' in ferme and "🔒" in ferme
-    assert "MSV Pro" in ferme                                            # l'infobulle dit pourquoi
+    assert "FilCutPush Pro" in ferme                                            # l'infobulle dit pourquoi
     monkeypatch.setattr(licence, "allowed", lambda feature: True)
     ouvert = app.editor_link("fr")
     assert 'class="editeur-lien"' in ouvert and 'href="/editeur"' in ouvert and "🎬" in ouvert
@@ -620,7 +620,7 @@ def test_action_qui_plante_donne_un_message_clair(journal):
 
     with pytest.raises(gr.Error) as err:
         app.bind(action, "it")()
-    assert "Errore interno di MSV (KeyError)" in err.value.message and "Cosa fare" in err.value.message
+    assert "Errore interno di FilCutPush (KeyError)" in err.value.message and "Cosa fare" in err.value.message
 
 
 def test_piper_version_compatible():
@@ -693,6 +693,17 @@ def test_musique_generee():
     for mood in music.MOODS:
         sig = music.synth(6, mood, seed=1)
         assert sig.shape == (6 * music.SR, 2) and 0.2 < abs(sig).max() <= 1
+
+
+def test_ton_de_la_voix_off_remplit_les_reglages():
+    import app
+    from core import voice
+
+    assert app.apply_tone("Grave, documentaire, passionné") == (1.07, 0.35, 0.85, 0.45, -1.5, "Documentaire passionné",
+                                                                 "épique et mystérieuse", -24)
+    assert app.apply_tone("Neutre")[0] == 1.0 and app.apply_tone("Neutre")[6] == "aucune"
+    for t in voice.TONES.values():   # chaque ton désigne un style de Ma voix et une musique qui existent
+        assert t["clone"] in voice.CLONE_PRESETS and t["music"] in ["aucune", *app.MOODS]
 
 
 def test_choix_de_scene_dans_l_interface():

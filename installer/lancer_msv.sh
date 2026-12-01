@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lanceur de Montage Studio Video (version installée, macOS / Linux) : même logique que lancer_msv.bat.
+# Lanceur de FilCutPush (version installée, macOS / Linux) : même logique que lancer_msv.bat.
 set -euo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 APP="$ICI/app"
@@ -16,7 +16,7 @@ if grep -qix "pro" "$APP/EDITION" 2>/dev/null; then LOCK="$APP/requirements-pro.
 if [ -x "$ICI/ffmpeg/ffmpeg" ]; then export MONTAGE_FFMPEG="$ICI/ffmpeg/ffmpeg"; fi
 
 if [ ! -x "$VENV/bin/python" ] || ! cmp -s "$LOCK" "$VENV/requirements.lock"; then
-  echo "Montage Studio Video : première configuration (une seule fois, 2 à 5 minutes)..."
+  echo "FilCutPush : première configuration (une seule fois, 2 à 5 minutes)..."
   rm -rf "$VENV"
   "$UV" venv --python 3.12 "$VENV"
   "$UV" pip install --no-deps --python "$VENV/bin/python" -r "$LOCK"

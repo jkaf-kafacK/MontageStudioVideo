@@ -73,7 +73,7 @@ def test_polices_et_librairie_avec_leur_licence():
         stem = f.stem.split("-")[0].split("[")[0]
         assert list(fonts.glob(f"*{stem}*.txt")), f"licence manquante pour {f.name}"
     lic = (ROOT / "editeur" / "fabric.LICENSE.txt").read_text(encoding="utf-8")
-    assert "Permission is hereby granted" in lic                      # MIT : compatible avec MSV Pro (pas de GPL)
+    assert "Permission is hereby granted" in lic                      # MIT : compatible avec FilCutPush Pro (pas de GPL)
     assert (ROOT / "editeur" / "fabric.min.js").stat().st_size > 100_000
 
 
@@ -122,7 +122,7 @@ def test_fond_de_modele_sans_ses_textes(client):
 
 def test_export_refuse_sans_pro(client):
     r = client.post("/api/miniature/studio/exporter", json={"image": _data_url()})
-    assert r.status_code == 403 and "MSV Pro" in r.json()["detail"]
+    assert r.status_code == 403 and "FilCutPush Pro" in r.json()["detail"]
     r = client.post("/api/miniature/studio/detourer", json={"path": "x"})
     assert r.status_code == 403
     assert not list(paths.OUT_DIR.rglob("*.jpg"))

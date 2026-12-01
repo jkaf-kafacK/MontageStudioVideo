@@ -175,7 +175,7 @@ def test_clonage_garde_la_meilleure_prise_et_coupe_les_mots_inventes():
 
 
 def test_style_de_lecture_et_pauses_elevenlabs():
-    assert set(voice.CLONE_PRESETS) == {"Narration calme", "Conversation", "Promo énergique"}
+    assert set(voice.CLONE_PRESETS) == {"Narration calme", "Conversation", "Promo énergique", "Documentaire passionné"}
     assert voice.eleven_text("Oui. [pause 1s] Non.", "eleven_multilingual_v2") == 'Oui. <break time="1.0s" /> Non.'
     assert voice.eleven_text("Oui. [pause] Non.", "eleven_v3") == "Oui. … Non."
     assert all(voice._BREAK_WORD.match(w) for w in ("<break", 'time="1.0s"', "/>", "…"))
@@ -217,6 +217,41 @@ def test_elevenlabs_generation_scenes_et_srt(faux_elevenlabs, tmp_path):
     debuts = re.findall(r"(\d\d:\d\d:\d\d,\d{3}) -->", srt)
     assert debuts[0] == "00:00:00,000"
     assert any(d.startswith("00:00:02,") for d in debuts)   # 2e scène après 2 s + pause
+
+
+def _niveau_db(wav: Path, debut: float, fin: float) -> float:
+    import numpy as np
+    raw = subprocess.run([ff.ffmpeg_exe(), "-loglevel", "error", "-i", str(wav), "-ss", str(debut), "-to", str(fin),
+                          "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], capture_output=True, check=True).stdout
+    a = np.frombuffer(raw, dtype=np.int16).astype("float32") / 32768
+    return 20 * np.log10(np.sqrt((a ** 2).mean()) + 1e-9)
+
+
+def test_musique_sous_la_voix_au_bon_niveau(tmp_path):
+    """La musique est réglée 24 dB sous la voix (mesurée quand elle parle) et dure 2 s de plus."""
+    voix = tmp_path / "voix.wav"   # 3 s de voix, 4 s de silence (on y écoute la musique seule), 3 s de voix
+    subprocess.run([ff.ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "aevalsrc='if(between(t,3,7),0,0.3*sin(2*PI*180*t))':s=48000:d=10", str(voix)], check=True)
+    mix = Path(voice.add_music(voix, tmp_path / "mix.wav", "épique et mystérieuse", db=-24))
+    assert ff.probe(str(mix)).duration == pytest.approx(12.0, abs=0.1)
+    ecart = _niveau_db(voix, 0.5, 2.5) - _niveau_db(mix, 3.5, 6.5)
+    assert 18 < ecart < 30, ecart
+    assert not list(tmp_path.glob("*.musique.wav"))   # fichier intermédiaire supprimé
+
+
+def test_ton_grave_et_musique_a_la_generation(faux_elevenlabs, tmp_path, monkeypatch):
+    filtres, vrai = [], ff.run_ffmpeg
+    monkeypatch.setattr(ff, "run_ffmpeg", lambda args, *a, **k: (filtres.append(" ".join(map(str, args))),
+                                                                  vrai(args, *a, **k))[1])
+    neutre = voice.generate("Il est vivant.", tmp_path / "a", provider="elevenlabs", voice="v123", key=CLE)
+    assert neutre["mix"] is None and not any("bass=g=3" in f for f in filtres)
+    grave = voice.generate("Il est vivant.\n---\nSa famille apprend la nouvelle.", tmp_path / "b",
+                           provider="elevenlabs", voice="v123", key=CLE, tone="Grave, documentaire, passionné",
+                           music="épique et mystérieuse", music_db=-24)
+    assert sum(voice.TONES["Grave, documentaire, passionné"]["eq"] in f for f in filtres) == 2   # chaque scène
+    assert Path(grave["mix"]).name == "voix_avec_musique.wav"
+    assert ff.probe(grave["mix"]).duration == pytest.approx(ff.probe(grave["audio"]).duration + 2, abs=0.15)
+    assert not list((tmp_path / "b").glob("*.ton.wav"))
 
 
 def test_serie_avec_voix_automatique(faux_elevenlabs, tmp_path):

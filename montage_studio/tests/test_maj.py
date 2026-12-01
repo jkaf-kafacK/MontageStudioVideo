@@ -30,7 +30,7 @@ SECRET = secrets.token_bytes(32)
 
 @pytest.fixture
 def site(tmp_path, monkeypatch):
-    """Clé du vendeur de test, dossier servi en http://127.0.0.1:<port>/, MSV en version 1.2.0, édition pro."""
+    """Clé du vendeur de test, dossier servi en http://127.0.0.1:<port>/, FilCutPush en version 1.2.0, édition pro."""
     monkeypatch.setattr(licence, "PUBLIC_KEY_HEX", ed25519.public_key(SECRET).hex())
     monkeypatch.setattr(updates, "__version__", "1.2.0")
     monkeypatch.setattr(updates, "DOWNLOAD_DIR", tmp_path / "telecharge")

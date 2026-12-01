@@ -1,4 +1,4 @@
-"""Montage Studio Video (MSV) : interface locale de montage vidéo (Gradio + FFmpeg).
+"""FilCutPush : interface locale de montage vidéo (Gradio + FFmpeg).
 
 Lancer :  python app.py      puis ouvrir http://127.0.0.1:7860
 Interface en 4 langues : /fr/, /en/, /it/, /es/ (la racine choisit d'après le navigateur ou le dernier choix).
@@ -39,6 +39,7 @@ from core import miniature as miniature_page  # noqa: E402  (page /miniature : m
 from core import miniature_studio  # noqa: E402  (page /miniature/studio : éditeur de miniatures)
 from core import i18n_editeurs  # noqa: E402  (langue des éditeurs du navigateur)
 from core import autoshorts, licence  # noqa: E402  (Long → Shorts automatique, extras Pro)
+from core import logo_anime  # noqa: E402  (logo FilCutPush animé : accueil, logo des vidéos)
 from core import (audiostudio, barapi, batch, beats, denoise, djdeck, editor, effects, errors, ff, keyframes, keying,
                   layers, luts, paths, ranking, rhythm, scenecut, scenes, screenrec, separation, sfx, share, splitscreen,
                   stabilize, stickers, subanim, subs, timeline, tools, voice)
@@ -1272,11 +1273,11 @@ def tool_msv_logo(file, action, variant, position, size, opacity, mode, progress
         if action == "ajouter":
             out = OUT_DIR / f"{stem}_logo_msv.mp4"
             tools.add_msv_logo(file, str(out), position, size, opacity, variant, _logo_progress(progress))
-            msg = _("✅ Logo MSV ajouté : sa position est mémorisée dans la vidéo pour pouvoir l'enlever plus tard.")
+            msg = _("✅ Logo FilCutPush ajouté : sa position est mémorisée dans la vidéo pour pouvoir l'enlever plus tard.")
         else:
             out = OUT_DIR / f"{stem}_sans_logo_msv.mp4"
             _o, exact = tools.remove_msv_logo(file, str(out), position, size, variant, mode, _logo_progress(progress))
-            msg = (_("✅ Logo MSV enlevé (position exacte retrouvée dans la vidéo).") if exact else
+            msg = (_("✅ Logo FilCutPush enlevé (position exacte retrouvée dans la vidéo).") if exact else
                    _("✅ Logo enlevé à la position choisie (cette vidéo ne contenait pas la position mémorisée : "
                      "vérifie que position et taille correspondent)."))
     except Exception as e:
@@ -1604,6 +1605,25 @@ def clone_preset(name):
     return (gr.update() if exag is None else exag), (gr.update() if cfg is None else cfg)
 
 
+def apply_tone(name):
+    """Ton choisi → vitesse, réglages ElevenLabs, hauteur (voix locales), style de Ma voix, musique et son volume."""
+    t = voice.TONES.get(name)
+    if not t:
+        return (gr.update(),) * 8
+    return (t["speed"], *t["eleven"], t["pitch"], t["clone"], t["music"], t["music_db"])
+
+
+def use_animated_logo(kind, progress=gr.Progress()):
+    """Logo du Montage : la vidéo transparente du logo FilCutPush animé (créée au premier usage)."""
+    progress(0.1, desc=_("Création du logo animé (une seule fois)"))
+    try:
+        path = logo_anime.ensure(kind)
+    except Exception as e:
+        raise fail(e)
+    gr.Info(_("Logo FilCutPush animé ajouté : il se dessine au début de la vidéo, puis reste affiché."))
+    return path, (0.12 if logo_anime.VARIANTS.get(kind) == "icone" else 0.3)
+
+
 def load_el_voices(key, remember):
     try:
         if key and remember:
@@ -1622,9 +1642,14 @@ def piper_licence(label):
 
 def gen_voice(script, name, engine, key, el_voice, el_model, stab, sim, style, piper_voice, pitch, speed,
               gap, max_words, clone_voice=None, exag=0.5, cfg=0.5, takes=2, studio=True, lexicon=None,
-              progress=gr.Progress()):
+              tone=None, music_mood="aucune", music_db=-24, progress=gr.Progress()):
     provider, v, options = voice_settings(engine, el_voice, el_model, stab, sim, style, piper_voice, pitch, speed, key,
                                           clone_voice, exag, cfg, takes, studio, lexicon)
+    if tone in voice.TONES:   # le ton choisi revient à la prochaine ouverture
+        voice.save_config(ton=tone)
+        options["tone"] = tone
+    if music_mood in MOODS:
+        options.update(music=music_mood, music_db=float(music_db))
     n = len(voice.split_scenes(script or ""))
     if not n:
         raise gr.Error(_("Écris le texte de la voix off."))
@@ -1648,7 +1673,12 @@ def gen_voice(script, name, engine, key, el_voice, el_model, stab, sim, style, p
         lines.append(_("Vérification : {summary}", summary=res["summary"]))
     lines.append(_("Sous-titres : minutage exact (ElevenLabs)") if provider == "elevenlabs"
                  else _("Sous-titres : minutage estimé"))
-    return res["audio"], [res["audio"], res["srt"]] + res["scenes"], "\n".join(lines), res
+    files = [res["audio"], res["srt"]] + res["scenes"]
+    if res.get("mix"):
+        lines.append(_("🎵 Musique « {mood} » à {db:.0f} dB sous la voix : {file}", mood=_(music_mood),
+                       db=float(music_db), file=Path(res["mix"]).name))
+        files.insert(0, res["mix"])
+    return res.get("mix") or res["audio"], files, "\n".join(lines), res
 
 
 def clone_status() -> str:
@@ -1965,7 +1995,7 @@ LOGO_SVG = (ASSETS / "logo_icon.svg").read_text(encoding="utf-8") if (ASSETS / "
 CSS = """
 .gradio-container {max-width: 1480px !important; margin: 0 auto !important;}
 
-/* ---- attente : la petite miniature animée de MSV (editeur/attente.css) à la place du logo de Gradio, pendant
+/* ---- attente : la petite miniature animée de FilCutPush (editeur/attente.css) à la place du logo de Gradio, pendant
    chaque traitement ; les barres de progression et les textes de Gradio restent. */
 div:has(> svg[viewBox="-1200 -1200 3000 3000"]) > svg {display: none !important;}
 div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .progress-level::before {content: "";
@@ -1987,13 +2017,17 @@ div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .prog
 /* ---- en-tête */
 #entete {display: flex; align-items: center; gap: 16px; padding: 18px 22px; margin-bottom: 6px;
          border-radius: 18px; border: 1px solid var(--border-color-primary);
-         background: linear-gradient(120deg, rgba(196,122,18,.14), rgba(138,75,3,.06) 55%, rgba(251,191,36,.08));}
+         background: #FFFFFF;}                         /* blanc ; noir en thème sombre (comme le logo) */
+.dark #entete {background: #0A0A0A; border-color: #27272A;}
 #entete .marque {width: 52px; height: 52px; flex: none; filter: drop-shadow(0 4px 10px rgba(24,24,27,.22));}
 #entete .marque svg {width: 100%; height: 100%; display: block;}
 #entete .titres {flex: 1; min-width: 0;}
-#entete h1 {font-size: 1.65rem; font-weight: 800; margin: 0; letter-spacing: -0.03em; line-height: 1.1;}
-#entete h1 span {font-weight: 500; letter-spacing: 0.18em; font-size: 0.62em; text-transform: uppercase;
-                 margin-left: 8px; color: var(--body-text-color-subdued);}
+/* nom de l'application : police Inter demi-grasse, comme le logo (editeur/inter.woff2, sous-ensemble latin) */
+@font-face {font-family: "Inter FilCutPush"; src: url("/editeur/inter.woff2") format("woff2");
+            font-weight: 100 900; font-display: swap;}
+#entete h1 {font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-size: 1.75rem;
+            font-weight: 600; margin: 0; letter-spacing: -0.025em; line-height: 1.1;
+            font-variation-settings: "opsz" 32;}
 #entete p {margin: 4px 0 0; font-size: 0.92rem; color: var(--entete-sous-titre, #52525B);}
 .dark #entete p {color: #A1A1AA;}
 #entete .droite {display: flex; flex-direction: column; align-items: flex-end; gap: 10px;}
@@ -2044,6 +2078,43 @@ body:not(.mode-simple) .si-simple {display: none !important;}
 #entete .mode-btn[aria-pressed="true"] {color: #8A4B03; border-color: #E8B46A; background: #FDF6EC;}
 .dark #entete .mode-btn[aria-pressed="true"] {color: #F5DDB8; border-color: #6B3B03; background: #2A241B;}
 
+/* ---- Accueil : logo animé FilCutPush (maquette « logo verticale », core/logo_anime.py) : joué une fois (6 s),
+   puis affiché ; un clic le rejoue. Minutage de la maquette (7 s en boucle) ramené à une lecture : t' = t / 0,86. */
+.acc-logo {display: flex; justify-content: center; padding: 18px 0 6px; cursor: pointer;}
+.fcp-anim {--fcp-encre: #0A0A0A; --fcp-grille: #CFCFCF; display: flex; flex-direction: column; align-items: center;
+           gap: 14px; color: var(--fcp-encre);}
+.dark .fcp-anim {--fcp-encre: #FAFAFA; --fcp-grille: #3F3F46;}
+.fcp-anim svg {width: 230px; height: auto; display: block; overflow: visible;}
+.fcp-pt {fill: var(--fcp-grille); opacity: 0; animation: fcp-pt 6s ease forwards;}
+.fcp-ln {fill: none; stroke: var(--fcp-encre); stroke-width: 18; stroke-linecap: round; stroke-linejoin: round;
+         stroke-dasharray: 1; stroke-dashoffset: 1; animation: 6s cubic-bezier(.65,0,.35,1) forwards;}
+.fcp-l0 {animation-name: fcp-l0;} .fcp-l1 {animation-name: fcp-l1;} .fcp-l2 {animation-name: fcp-l2;}
+.fcp-l3 {animation-name: fcp-l3;} .fcp-l4 {animation-name: fcp-l4;}
+.fcp-rec {fill: var(--fcp-encre); opacity: 0; transform-origin: 540px 120px; animation: fcp-rec 6s ease forwards;}
+.fcp-nom {font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-weight: 600;
+          font-variation-settings: "opsz" 32; font-size: 3.4rem; letter-spacing: -0.025em; line-height: 1;
+          opacity: 0; animation: fcp-nom 6s cubic-bezier(.2,.7,.2,1) forwards;}
+.fcp-slogan {display: flex; gap: .32em; font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif;
+             font-weight: 500; font-size: 1.15rem; letter-spacing: .02em;}
+.fcp-w {display: inline-block; opacity: 0; animation: 6s cubic-bezier(.2,.7,.2,1) forwards;}
+.fcp-w0 {animation-name: fcp-w0;} .fcp-w1 {animation-name: fcp-w1;} .fcp-w2 {animation-name: fcp-w2;}
+@keyframes fcp-pt {0% {opacity: 0} 9.3%, 100% {opacity: 1}}
+@keyframes fcp-l0 {0%, 7% {stroke-dashoffset: 1} 27.9%, 100% {stroke-dashoffset: 0}}
+@keyframes fcp-l1 {0%, 16.3% {stroke-dashoffset: 1} 34.9%, 100% {stroke-dashoffset: 0}}
+@keyframes fcp-l2 {0%, 27.9% {stroke-dashoffset: 1} 48.8%, 100% {stroke-dashoffset: 0}}
+@keyframes fcp-l3 {0%, 39.5% {stroke-dashoffset: 1} 62.8%, 100% {stroke-dashoffset: 0}}
+@keyframes fcp-l4 {0%, 46.5% {stroke-dashoffset: 1} 65.1%, 100% {stroke-dashoffset: 0}}
+@keyframes fcp-rec {0%, 62.8% {opacity: 0; transform: scale(0)} 67.4% {opacity: 1; transform: scale(1.15)}
+                    70.9% {opacity: 1; transform: scale(1)} 76.7% {opacity: .2} 82.6% {opacity: 1}
+                    88.4% {opacity: .2} 94.2%, 100% {opacity: 1; transform: scale(1)}}
+@keyframes fcp-nom {0%, 60.5% {opacity: 0; transform: translateX(-24px)} 72.1%, 100% {opacity: 1; transform: none}}
+@keyframes fcp-w0 {0%, 72.1% {opacity: 0; transform: translateY(12px)} 79.1%, 100% {opacity: 1; transform: none}}
+@keyframes fcp-w1 {0%, 76.7% {opacity: 0; transform: translateY(12px)} 83.7%, 100% {opacity: 1; transform: none}}
+@keyframes fcp-w2 {0%, 81.4% {opacity: 0; transform: translateY(12px)} 88.4%, 100% {opacity: 1; transform: none}}
+@media (prefers-reduced-motion: reduce) {
+  .fcp-pt, .fcp-ln, .fcp-rec, .fcp-nom, .fcp-w {animation: none; opacity: 1; stroke-dashoffset: 0; transform: none;}
+}
+@media (max-width: 640px) {.fcp-anim svg {width: 170px;} .fcp-nom {font-size: 2.5rem;} .fcp-slogan {font-size: 1rem;}}
 /* ---- Accueil : « Que veux-tu faire ? » */
 .accueil {display: flex; flex-direction: column; gap: 22px; padding: 4px 2px 8px;}
 .accueil h2 {margin: 0 0 4px; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.01em;}
@@ -2657,6 +2728,8 @@ MODE_JS = """() => {
   };
   apply(mode);
   document.addEventListener('click', e => {
+    const logo = e.target.closest('[data-fcp-rejouer]');
+    if (logo) { const a = logo.firstElementChild; if (a) a.replaceWith(a.cloneNode(true)); return; }
     if (!e.target.closest('#mode-btn, [data-mode-toggle]')) return;
     const m = mode === 'simple' ? 'avance' : 'simple';
     try { localStorage.setItem(KEY, m); } catch (e) {}
@@ -2665,7 +2738,7 @@ MODE_JS = """() => {
   const wait = (n = 0) => { if (document.getElementById('mode-btn')) apply(mode); else if (n < 60) setTimeout(() => wait(n + 1), 250); };
   wait();
 }"""
-# Bouton « Éditeur » : réservé à MSV Pro avec licence ; remis à jour à chaque chargement (voir editor_link)
+# Bouton « Éditeur » : réservé à FilCutPush Pro avec licence ; remis à jour à chaque chargement (voir editor_link)
 EDITOR_JS = """() => {
   const a = document.getElementById("editeur-lien");
   if (!a) return;
@@ -2722,7 +2795,7 @@ THEME = gr.themes.Base(
 )
 
 def quality_choices() -> list[tuple[str, str]]:
-    """Qualités d'export ; la 4K est marquée « ⭐ Pro » dans l'édition libre (elle demande MSV Pro et sa licence)."""
+    """Qualités d'export ; la 4K est marquée « ⭐ Pro » dans l'édition libre (elle demande FilCutPush Pro et sa licence)."""
     return [(_(q) + (" ⭐ Pro" if q == "4K" and not ff.is_pro() else ""), q) for q in QUALITY]
 
 
@@ -2731,12 +2804,12 @@ def pro_link(lang: str) -> str:
     if ff.is_pro():                                   # édition pro : page de la licence
         return (f'<a class="pro-lien" href="/pro?lang={lang}" title="{_("État de la licence, activation d’une clé")}">'
                 f'🔑 {_("Licence Pro")}</a>')
-    tip = _("Découvrir MSV Pro, l'édition professionnelle")
+    tip = _("Découvrir FilCutPush Pro, l'édition professionnelle")
     return f'<a class="pro-lien" href="/pro?lang={lang}" title="{tip}">⭐ {_("Passer à Pro")}</a>'
 
 
 def editor_link(lang: str) -> str:
-    """Bouton « 🎬 Éditeur » ; sans MSV Pro ou sans licence active : « 🔒 Éditeur · Pro », vers la page Pro.
+    """Bouton « 🎬 Éditeur » ; sans FilCutPush Pro ou sans licence active : « 🔒 Éditeur · Pro », vers la page Pro.
     L'en-tête est construit au démarrage : EDITOR_JS remet le bouton à jour à chaque chargement de la page
     (licence activée ou retirée entre-temps)."""
     from core import licence
@@ -2762,7 +2835,7 @@ def entete(lang: str) -> str:
 <div id="entete">
   <div class="marque">{LOGO_SVG}</div>
   <div class="titres">
-    <h1>Montage<span>Studio Video</span></h1>
+    <h1>FilCutPush</h1>
     <p>{_("Montage vidéo local pour Shorts et vidéos YouTube, propulsé par FFmpeg.")}</p>
   </div>
   <div class="droite">
@@ -3038,7 +3111,7 @@ def sr_status_md(st: dict) -> str:
         msg = _("⏳ Départ dans {n} s : affiche la fenêtre ou la page à enregistrer.", n=math.ceil(st["countdown"]))
     elif state == "recording":
         msg = (_("🔴 Enregistrement en cours · {time}", time=_mmss(st["elapsed"])) + "  \n" +
-               _("Pour arrêter : bouton « Arrêter » dans MSV, ou {key} depuis n'importe quelle fenêtre.",
+               _("Pour arrêter : bouton « Arrêter » dans FilCutPush, ou {key} depuis n'importe quelle fenêtre.",
                  key=screenrec.HOTKEY) + "  \n" +
                _("Pause : bouton « Pause », ou {key}.", key=screenrec.PAUSE_HOTKEY))
     elif state == "paused":
@@ -3117,7 +3190,7 @@ def sr_cam_preview(shape, size, pos, cam="") -> str:
 
 # Webcam en direct dans le schéma : avant l'enregistrement, le navigateur (bouton) ; pendant, les images de
 # l'enregistreur (/msv-webcam/image, ~10 par seconde). La caméra du navigateur est rendue dès qu'un enregistrement
-# démarre (depuis MSV ou la barre flottante) : sous Windows, un seul programme peut souvent l'utiliser à la fois.
+# démarre (depuis FilCutPush ou la barre flottante) : sous Windows, un seul programme peut souvent l'utiliser à la fois.
 SR_CAM_JS = r"""
 let stream = null, wanted = false, live = false, busy = false, url = '', msg = '', cam = null;
 const q = s => element.querySelector(s);
@@ -3166,14 +3239,14 @@ element.addEventListener('click', e => {
   if (wanted) startCam(); else stopCam();
   show();
 });
-document.addEventListener('click', e => {        // « Ok, démarrer » dans MSV : la webcam est rendue tout de suite
+document.addEventListener('click', e => {        // « Ok, démarrer » dans FilCutPush : la webcam est rendue tout de suite
   if (e.target.closest('#sr-popup-ok') && stream) { wanted = false; msg = ''; stopCam(); }
 }, true);
 async function poll() {
   const r = q('.sr-campv');
   const inPage = !!(r && r.offsetParent !== null);
   let delay = 1000;
-  if (stream && !inPage) { wanted = false; msg = ''; stopCam(); }       // autre onglet de MSV : caméra rendue
+  if (stream && !inPage) { wanted = false; msg = ''; stopCam(); }       // autre onglet de FilCutPush : caméra rendue
   if ((inPage && document.visibilityState === 'visible') || stream) {
     try {
       const res = await fetch('/msv-webcam/image', {cache: 'no-store', headers: {'X-MSV-Apercu': '1'}});
@@ -4698,7 +4771,7 @@ def build_studio_audio(L, lib, sa_tabs: gr.Tabs) -> None:
 
 # --------------------------------------------------------------------------- Mes fichiers
 
-# Tout ce que MSV crée est rangé sous sorties/ : une seule liste, filtrée par type, dossier et nom.
+# Tout ce que FilCutPush crée est rangé sous sorties/ : une seule liste, filtrée par type, dossier et nom.
 FILE_TYPES = {
     "vidéos": ff.VIDEO_EXT,
     "sons": ff.AUDIO_EXT,
@@ -4768,7 +4841,7 @@ def files_list(kind=None, folder=None, query="", select=None, root: Path | None 
                for p in kept[:FILES_MAX]]
     value = select if select in {c[1] for c in choices} else (choices[0][1] if choices else None)
     if not allf:
-        count = _("Aucun fichier pour l'instant : ce que tu crées dans MSV apparaîtra ici.")
+        count = _("Aucun fichier pour l'instant : ce que tu crées dans FilCutPush apparaîtra ici.")
     elif not kept:
         count = _("Aucun fichier ne correspond à ces filtres.")
     else:
@@ -4829,8 +4902,8 @@ def files_to_library(path, lib):
 
 
 def build_files(L, lib, media_dd, ov_media, tab) -> dict:
-    """Espace « Mes fichiers » : tout ce que MSV a créé, avec aperçu et envoi vers le Montage."""
-    gr.Markdown(_("Tout ce que tu crées dans MSV, du plus récent au plus ancien. Les fichiers sont rangés dans "
+    """Espace « Mes fichiers » : tout ce que FilCutPush a créé, avec aperçu et envoi vers le Montage."""
+    gr.Markdown(_("Tout ce que tu crées dans FilCutPush, du plus récent au plus ancien. Les fichiers sont rangés dans "
                   "{path}.", path=f"`{OUT_DIR}`"))
     with gr.Row(equal_height=False):
         with gr.Column(scale=2, min_width=300):
@@ -4956,8 +5029,9 @@ def home_html(root: Path | None = None) -> str:
             f'<button type="button" class="acc-mode-btn" data-mode-toggle>'
             f'<span class="si-simple">🧩 {esc(_("Afficher tous les réglages"))}</span>'
             f'<span class="si-avance">🌱 {esc(_("Passer en mode simple"))}</span></button>')
-    return (f'<div class="accueil"><div class="acc-tete"><h2>{esc(_("Que veux-tu faire ?"))}</h2>'
-            f'<p>{esc(_("Choisis une activité : MSV ouvre le bon outil."))}</p></div>'
+    return (f'<div class="accueil"><div class="acc-logo" data-fcp-rejouer>{logo_anime.home_html()}</div>'
+            f'<div class="acc-tete"><h2>{esc(_("Que veux-tu faire ?"))}</h2>'
+            f'<p>{esc(_("Choisis une activité : FilCutPush ouvre le bon outil."))}</p></div>'
             f'<div class="acc-cartes">{"".join(cards)}</div>'
             f'<div class="acc-bas"><section class="acc-bloc acc-recents"><h3>{esc(_("Dernières créations"))}</h3>'
             f'{recents}<button type="button" class="acc-lien" data-space="Mes fichiers">'
@@ -4998,7 +5072,7 @@ def build_ui(lang: str = DEFAULT_LANG) -> gr.Blocks:
 def _build_ui(lang: str) -> gr.Blocks:
     FIELDS.clear()
     L = functools.partial(bind, lang=lang)
-    with gr.Blocks(title="Montage Studio Video") as demo:
+    with gr.Blocks(title="FilCutPush") as demo:
         gr.HTML(entete(lang))
         gr.HTML(menu_html(), js_on_load=MENU_JS, elem_id="menu-onglets")
         lib = gr.State([])
@@ -5240,6 +5314,12 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                                      label=_("Position")))
                                     reg("logo.size", gr.Slider(0.05, 0.4, value=0.14, step=0.01, label=_("Taille")))
                                     reg("logo.opacity", gr.Slider(0.1, 1, value=0.9, step=0.05, label=_("Opacité")))
+                                with gr.Row(equal_height=True):
+                                    logo_anim_kind = gr.Dropdown(opts(list(logo_anime.VARIANTS)), value="logo complet",
+                                                                 label=_("Logo FilCutPush animé"), scale=2,
+                                                                 info=_("se dessine au début de la vidéo, puis reste "
+                                                                        "affiché"))
+                                    logo_anim_btn = gr.Button("🎬 " + _("Utiliser le logo animé"), scale=1)
                             mt_nav(mt_steps, "mt-1", "mt-3")
                         with gr.Tab("③ " + _("Textes"), id="mt-3"):
                             with gr.Group():
@@ -5734,7 +5814,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                               "une ligne `mot = prononciation` ci-dessous."))
                                 v_lexicon = gr.Textbox(label=_("Dictionnaire de prononciation"), lines=4,
                                                        value=voice.load_config().get("prononciation", ""),
-                                                       placeholder=_("MSV = èm-èss-vé\nYouTube = you-tioube"))
+                                                       placeholder=_("FilCutPush = fil-keutt-pouch\nYouTube = you-tioube"))
                             v_btn = gr.Button(_("Générer la voix"), variant="primary", size="lg")
                             v_audio = gr.Audio(label=_("Écoute"), type="filepath")
                             v_send = gr.Button(_("Utiliser dans l'onglet Montage (voix + sous-titres)"))
@@ -5746,7 +5826,13 @@ def _build_ui(lang: str) -> gr.Blocks:
                             has_clone = bool(voice.clone_voices()) and not voice.clone_problem()
                             v_engine = gr.Radio(opts(ENGINES), value=ENGINES[2] if has_clone else ENGINES[0],
                                                 label=_("Moteur"))
-                            v_speed = gr.Slider(0.7, 1.2, value=1.0, step=0.01, label=_("Vitesse"))
+                            tone0 = voice.load_config().get("ton", voice.TONE_NEUTRAL)
+                            T0 = voice.TONES.get(tone0) or voice.TONES[voice.TONE_NEUTRAL]
+                            v_tone = gr.Dropdown(opts(list(voice.TONES)), value=tone0 if tone0 in voice.TONES
+                                                 else voice.TONE_NEUTRAL, label=_("Ton"),
+                                                 info=_("remplit la vitesse, les réglages de la voix et la musique ; "
+                                                        "« grave » donne aussi plus de corps à la voix"))
+                            v_speed = gr.Slider(0.7, 1.2, value=T0["speed"], step=0.01, label=_("Vitesse"))
                             v_studio = gr.Checkbox(value=True, label=_("Son studio"),
                                                    info=_("égaliseur, « s » adoucis, compression et très légère ambiance "
                                                           "de pièce : la voix sonne moins « synthèse »"))
@@ -5758,7 +5844,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 v_piper = gr.Dropdown(opts(list(voice.PIPER_VOICES)), value=voice.DEFAULT_PIPER,
                                                       label=_("Voix"))
                                 v_lic = gr.Markdown(piper_licence(voice.DEFAULT_PIPER))
-                                v_pitch = gr.Slider(-6, 6, value=0, step=0.5,
+                                v_pitch = gr.Slider(-6, 6, value=T0["pitch"], step=0.5,
                                                     label=_("Hauteur (demi-tons, négatif = plus grave)"), elem_classes="avance")
                             with gr.Group(visible=False) as g_el:
                                 gr.Markdown(_("**ElevenLabs** : voix très naturelles et voix clonées. Payant, consomme tes "
@@ -5770,10 +5856,13 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 v_el = gr.Dropdown([], label=_("Voix"), interactive=True)
                                 v_model = gr.Dropdown(list(voice.ELEVEN_MODELS), value=list(voice.ELEVEN_MODELS)[0],
                                                       label=_("Modèle"))
-                                v_stab = gr.Slider(0, 1, value=0.45, step=0.05, label=_("Stabilité (bas = plus expressif)"),
+                                v_stab = gr.Slider(0, 1, value=T0["eleven"][0], step=0.05,
+                                                   label=_("Stabilité (bas = plus expressif)"),
                                                    elem_classes="avance")
-                                v_sim = gr.Slider(0, 1, value=0.8, step=0.05, label=_("Fidélité à la voix"), elem_classes="avance")
-                                v_style = gr.Slider(0, 1, value=0.15, step=0.05, label=_("Style / exagération"), elem_classes="avance")
+                                v_sim = gr.Slider(0, 1, value=T0["eleven"][1], step=0.05,
+                                                  label=_("Fidélité à la voix"), elem_classes="avance")
+                                v_style = gr.Slider(0, 1, value=T0["eleven"][2], step=0.05,
+                                                    label=_("Style / exagération"), elem_classes="avance")
                             with gr.Group(visible=has_clone) as g_clone:
                                 gr.Markdown(_("**Ma voix** : ta propre voix, recréée sur ton PC à partir d'un enregistrement "
                                               "de 10 à 60 s. Rien n'est envoyé sur Internet. Ne clone que ta voix, ou celle "
@@ -5784,14 +5873,16 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 v_clone = gr.Dropdown(voice.clone_voices(), value=(voice.clone_voices() or [None])[0],
                                                       label=_("Mes voix"), interactive=True)
                                 v_preset = gr.Dropdown(opts([*voice.CLONE_PRESETS, voice.CUSTOM_PRESET]),
-                                                       value="Narration calme", label=_("Style de lecture"))
+                                                       value=T0["clone"], label=_("Style de lecture"))
                                 v_takes = gr.Slider(1, 3, value=2, step=1, label=_("Prises par phrase"),
                                                     info=_("2 ou 3 : chaque phrase est vérifiée (transcription) et refaite "
                                                            "si un mot manque ; le premier usage télécharge le vérificateur "
                                                            "(≈ 1 Go)"), elem_classes="avance")
-                                v_exag = gr.Slider(0.25, 1.2, value=0.5, step=0.05, label=_("Expressivité"),
+                                v_exag = gr.Slider(0.25, 1.2, value=voice.CLONE_PRESETS[T0["clone"]][0], step=0.05,
+                                                   label=_("Expressivité"),
                                                    info=_("0,5 = naturel ; plus haut = plus d'émotion (et plus rapide)"))
-                                v_cfg = gr.Slider(0, 1, value=0.5, step=0.05, label=_("Rythme"),
+                                v_cfg = gr.Slider(0, 1, value=voice.CLONE_PRESETS[T0["clone"]][1], step=0.05,
+                                                  label=_("Rythme"),
                                                   info=_("plus bas = plus posé, conseillé si la voix parle trop vite"),
                                                   elem_classes="avance")
                                 with gr.Accordion(_("Créer une nouvelle voix"), open=not voice.clone_voices()):
@@ -5801,6 +5892,14 @@ def _build_ui(lang: str) -> gr.Blocks:
                                     cl_consent = gr.Checkbox(value=False, label=_("C'est ma voix, ou j'ai l'accord de la "
                                                                                   "personne enregistrée"))
                                     cl_make = gr.Button(_("Créer la voix"), size="sm")
+                            with gr.Group():
+                                v_music = gr.Dropdown(opts(["aucune"] + list(MOODS)), value=T0["music"],
+                                                      label=_("Musique de fond"),
+                                                      info=_("générée sur ton PC, libre de droits ; donne une piste "
+                                                             "« avec musique » en plus de la voix seule"))
+                                v_music_db = gr.Slider(-40, -10, value=T0["music_db"], step=1,
+                                                       label=_("Volume de la musique (dB sous la voix)"),
+                                                       info=_("−24 dB : bien audible, la voix reste devant"))
                 build_studio_audio(L, lib, audio_tabs)     # Enchaîner, Découper, Superposer, Platine DJ, Effets micro
                 with gr.Tab("🔁 " + _("Doublage"), id="au-remplacer"):
                     gr.Markdown(_("Doubler une vidéo : sépare la voix d'origine du fond (musique, ambiance), récupère "
@@ -5958,9 +6057,9 @@ def _build_ui(lang: str) -> gr.Blocks:
                             with gr.Group(elem_id="sr-bar"):
                                 sr_bar_btn = gr.Button("🧭 " + _("Afficher la barre sur le bureau"), elem_id="sr-bar-btn")
                                 sr_bar_auto = gr.Checkbox(value=barapi.auto_open(), label=_("Ouvrir la barre au démarrage "
-                                                                                            "de MSV"),
+                                                                                            "de FilCutPush"),
                                                           info=_("toujours au premier plan : enregistrer, pause, arrêter, "
-                                                                 "photo de l'écran ou d'une zone, sans revenir dans MSV"),
+                                                                 "photo de l'écran ou d'une zone, sans revenir dans FilCutPush"),
                                                           elem_id="sr-bar-auto")
                             # rappel affiché à chaque démarrage, fermé par X (annule) ou Ok (lance l'enregistrement)
                             with gr.Column(visible=False, elem_id="sr-popup") as sr_popup:
@@ -5973,7 +6072,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                   "passe, notifications)."), elem_id="sr-popup-msg")
                                     sr_popup_ok = gr.Button(_("Ok, démarrer"), variant="primary", elem_id="sr-popup-ok")
                             if screenrec.MAC:
-                                gr.Markdown(_("Mac : autorise MSV (ou le Terminal) dans Réglages Système → Confidentialité "
+                                gr.Markdown(_("Mac : autorise FilCutPush (ou le Terminal) dans Réglages Système → Confidentialité "
                                               "et sécurité : « Enregistrement de l'écran », « Micro », « Caméra », et "
                                               "« Surveillance de l'entrée » pour les raccourcis. Sur un portable, les touches "
                                               "F8 / F9 se tapent avec fn."), elem_classes="sr-note")
@@ -5996,7 +6095,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 sr_link = gr.Textbox(label=_("Lien de partage"), buttons=["copy"], interactive=False)
                                 gr.Markdown(_("Ouvre ce lien sur un téléphone ou un ordinateur connecté au même Wi-Fi. "
                                               "La première fois, Windows peut demander d'autoriser l'accès au réseau : choisis "
-                                              "« Réseaux privés ». Le lien fonctionne tant que MSV est ouvert."),
+                                              "« Réseaux privés ». Le lien fonctionne tant que FilCutPush est ouvert."),
                                             elem_classes="sr-note")
                     sr_timer = gr.Timer(1.0, active=False)
                 with gr.Tab("🎞 " + _("Découper en scènes"), id="vi-scenes"):
@@ -6090,7 +6189,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                             kd_log = gr.Markdown(elem_classes="sr-note")
                             kd_lib = gr.Button("➕ " + _("Ajouter à la médiathèque du Montage"), size="sm")
                 with gr.Tab("🎯 " + _("Stabiliser"), id="vi-stab"):
-                    gr.Markdown(_("Pour une vidéo filmée à la main qui tremble : MSV mesure les secousses de la "
+                    gr.Markdown(_("Pour une vidéo filmée à la main qui tremble : FilCutPush mesure les secousses de la "
                                   "caméra puis les lisse (vid.stab, sur ton PC)."))
                     stb_path = gr.State("")
                     with gr.Row(equal_height=False):
@@ -6129,7 +6228,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                             qs_vid = gr.Video(label="Short", height=360)
                             qs_out = gr.File(label=_("Télécharger"))
                 with gr.Tab("✂ " + _("Long → Shorts"), id="vi-longshorts"):
-                    gr.Markdown(_("Une vidéo longue (podcast, interview, live) devient plusieurs Shorts : MSV écoute "
+                    gr.Markdown(_("Une vidéo longue (podcast, interview, live) devient plusieurs Shorts : FilCutPush écoute "
                                   "tout, choisit les passages qui accrochent, puis les recadre en 9:16 avec des "
                                   "sous-titres animés."))
                     with gr.Row(equal_height=False):
@@ -6210,10 +6309,10 @@ def _build_ui(lang: str) -> gr.Blocks:
                             section("2", "Résultat")
                             rl_vid = gr.Video(label=_("Résultat"), height=320)
                             rl_out = gr.File(label=_("Télécharger"))
-                with gr.Tab("🏷 " + _("Logo MSV"), id="vi-msv"):
+                with gr.Tab("🏷 " + _("Logo FilCutPush"), id="vi-msv"):
                     with gr.Row(equal_height=False):
                         with gr.Column():
-                            section("1", "Logo MSV", "ajouter ou enlever ton logo")
+                            section("1", "Logo FilCutPush", "ajouter ou enlever ton logo")
                             ml_file = gr.File(label=_("Vidéo"), type="filepath", height=DROP_H)
                             with gr.Row():
                                 ml_action = gr.Radio(opts(["ajouter", "enlever"]), value="ajouter", label=_("Action"))
@@ -6250,7 +6349,7 @@ def _build_ui(lang: str) -> gr.Blocks:
             gr.HTML(help_html(
                 f"{_('FFmpeg utilisé')} : `{ff.ffmpeg_exe()}`  \nWhisper : "
                 f"{_('installé ✅') if subs.whisper_available() else _('non installé (optionnel)')}"))
-        pied = _("Montage Studio Video · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet")
+        pied = _("FilCutPush · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet")
         gr.HTML(f"<div id='pied'>{pied} · v{__version__}</div>")
 
         # ------------------------------------------------------------- événements
@@ -6341,8 +6440,10 @@ def _build_ui(lang: str) -> gr.Blocks:
         v_load.click(L(load_el_voices), [v_key, v_remember], v_el)
         v_btn.click(L(gen_voice), [v_script, v_name, v_engine, v_key, v_el, v_model, v_stab, v_sim, v_style, v_piper,
                                    v_pitch, v_speed, v_gap, v_words, v_clone, v_exag, v_cfg, v_takes, v_studio,
-                                   v_lexicon],
+                                   v_lexicon, v_tone, v_music, v_music_db],
                     [v_audio, v_files, v_log, voice_res])
+        v_tone.change(L(apply_tone), v_tone, [v_speed, v_stab, v_sim, v_style, v_pitch, v_preset, v_music, v_music_db])
+        logo_anim_btn.click(L(use_animated_logo), logo_anim_kind, [FIELDS["logo.path"], FIELDS["logo.size"]])
         v_preset.change(L(clone_preset), v_preset, [v_exag, v_cfg])
         for sl in (v_exag, v_cfg):   # réglage à la main → style « Personnalisé »
             sl.input(lambda: voice.CUSTOM_PRESET, None, v_preset)
@@ -6466,7 +6567,7 @@ def _build_ui(lang: str) -> gr.Blocks:
     return demo
 
 
-DEFAULT_PORT = 7860          # adresse fixe utilisée par le bouton « Open MSV » de la page d'accueil du site
+DEFAULT_PORT = 7860          # adresse fixe utilisée par le bouton « Open FilCutPush » de la page d'accueil du site
 APP_ID = "Montage Studio Video"
 
 
@@ -6479,7 +6580,7 @@ def free_port(start: int = DEFAULT_PORT) -> int:
 
 
 def running_instance(port: int = DEFAULT_PORT) -> bool:
-    """MSV tourne-t-il déjà sur ce port ? (évite une 2e copie sur 7861 quand on relance l'application)"""
+    """FilCutPush tourne-t-il déjà sur ce port ? (évite une 2e copie sur 7861 quand on relance l'application)"""
     import urllib.request
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/msv-ping", timeout=1.5) as r:
@@ -6600,27 +6701,27 @@ if __name__ == "__main__":
 
     import uvicorn
 
-    ap = argparse.ArgumentParser(description="Montage Studio Video (MSV)")
+    ap = argparse.ArgumentParser(description="FilCutPush")
     ap.add_argument("--port", type=int, default=None,
                     help=f"par défaut : {DEFAULT_PORT}, ou le premier port libre après lui s'il est occupé")
     ap.add_argument("--no-browser", action="store_true", help="ne pas ouvrir le navigateur (ou MSV_NO_BROWSER=1)")
-    ap.add_argument("--version", action="version", version=f"Montage Studio Video {__version__}")
+    ap.add_argument("--version", action="version", version=f"FilCutPush {__version__}")
     a = ap.parse_args()
     a.no_browser = a.no_browser or os.environ.get("MSV_NO_BROWSER") == "1"   # application de bureau, page /pro
     if a.port is None and running_instance():
-        # Déjà ouvert (double-clic sur le raccourci, ou bouton « Open MSV » du site) : on réutilise cette copie.
+        # Déjà ouvert (double-clic sur le raccourci, ou bouton « Open FilCutPush » du site) : on réutilise cette copie.
         url = f"http://127.0.0.1:{DEFAULT_PORT}/"
-        print(f"Montage Studio Video est déjà ouvert : {url}")
+        print(f"FilCutPush est déjà ouvert : {url}")
         if not a.no_browser:
             webbrowser.open(url)
         raise SystemExit(0)
     port = a.port or free_port()
     if port != DEFAULT_PORT and a.port is None:
-        print(f"Port {DEFAULT_PORT} occupé par un autre programme : MSV utilise le port {port}.")
+        print(f"Port {DEFAULT_PORT} occupé par un autre programme : FilCutPush utilise le port {port}.")
     url = f"http://127.0.0.1:{port}/"
     barapi.SERVER["port"] = port
     app = build_app()
-    if barapi.auto_open():                     # « Ouvrir la barre au démarrage de MSV »
+    if barapi.auto_open():                     # « Ouvrir la barre au démarrage de FilCutPush »
         def _open_bar():
             for _i in range(60):
                 if running_instance(port):
@@ -6628,8 +6729,8 @@ if __name__ == "__main__":
                     return
                 time.sleep(0.5)
         threading.Thread(target=_open_bar, daemon=True).start()
-    print(f"Montage Studio Video {__version__} · dossier de travail : {paths.DATA_DIR}")
-    print(f"Montage Studio Video : {url}  (FR {url}fr/ · EN {url}en/ · IT {url}it/ · ES {url}es/)")
+    print(f"FilCutPush {__version__} · dossier de travail : {paths.DATA_DIR}")
+    print(f"FilCutPush : {url}  (FR {url}fr/ · EN {url}en/ · IT {url}it/ · ES {url}es/)")
     if not a.no_browser:
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

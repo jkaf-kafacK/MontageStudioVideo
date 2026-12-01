@@ -1,5 +1,5 @@
-/* Éditeur MSV : timeline, aperçu en temps réel, images clés à la souris.
-   Le projet est au format MSV (le même que l'onglet Montage) ; l'export utilise le moteur de rendu de MSV.
+/* Éditeur FilCutPush : timeline, aperçu en temps réel, images clés à la souris.
+   Le projet est au format FilCutPush (le même que l'onglet Montage) ; l'export utilise le moteur de rendu de FilCutPush.
    Aucune bibliothèque, aucune étape de compilation : ce fichier fonctionne tel quel dans une application Tauri. */
 "use strict";
 
@@ -7,8 +7,8 @@ const $ = (s) => document.querySelector(s);
 const enc = encodeURIComponent;
 const IN_DUR = 0.5, OUT_DUR = 0.3, PREVIEW_DIV = 2, SNAP = 1 / 60;   // aperçu calculé en demi-résolution
 const FILE = (p) => `/api/editeur/fichier?path=${enc(p)}`;
-const API_VERSION = 9;   // même nombre que core/editor.py : sinon MSV tourne encore avec une ancienne version
-const OLD_SERVER = "MSV tourne avec une ancienne version : ferme sa fenêtre noire, relance-le, puis recharge cette page (Ctrl+F5).";
+const API_VERSION = 9;   // même nombre que core/editor.py : sinon FilCutPush tourne encore avec une ancienne version
+const OLD_SERVER = "FilCutPush tourne avec une ancienne version : ferme sa fenêtre noire, relance-le, puis recharge cette page (Ctrl+F5).";
 
 async function api(url, opts = {}) {
   const r = await fetch(url, opts.body && typeof opts.body !== "string" && !(opts.body instanceof FormData)
@@ -1226,7 +1226,7 @@ function placeHandle() {
   Object.assign(h.style, { left: `${r.left - sr.left + box.x * k}px`, top: `${r.top - sr.top + box.y * k}px`, width: `${box.w * k}px`, height: `${box.h * k}px` });
 }
 
-// ---- suivi d'objet : cadre tracé sur l'aperçu, suivi par MSV (core/tracking.py), images clés du calque
+// ---- suivi d'objet : cadre tracé sur l'aperçu, suivi par FilCutPush (core/tracking.py), images clés du calque
 function videoMapping(c, cw, ch) {   // aperçu <-> image source (fractions), mêmes calculs que drawMedia
   const m = info(c.path), sw = m.width || 1, sh = m.height || 1, crop = c.crop;
   let sx = 0, sy = 0, w = sw, h = sh;
@@ -1673,7 +1673,7 @@ async function showFile(path, action) {   // ouvert par Windows (lecteur vidéo,
   catch (e) { toast("Impossible d'ouvrir le fichier : " + e.message); }
 }
 
-// ---- export : vidéo HD ou 4K, plusieurs vidéos d'un coup, projet Premiere Pro / DaVinci Resolve (extras MSV Pro)
+// ---- export : vidéo HD ou 4K, plusieurs vidéos d'un coup, projet Premiere Pro / DaVinci Resolve (extras FilCutPush Pro)
 const exportChoice = () => document.querySelector('input[name="export-type"]:checked').value;
 const seriesChecked = () => [...document.querySelectorAll("#serie-liste input:checked")].map((i) => i.value);
 
@@ -1685,8 +1685,8 @@ function updateExportChoice() {   // seuls les choix possibles ici peuvent être
   const n = seriesChecked().length;
   let why = "";
   if (extra) why = S.cfg.edition === "pro"
-    ? `🔑 Cet export demande une licence MSV Pro active. <a href="${S.cfg.pro_page}">Activer ma licence</a>`
-    : `⭐ Cet export fait partie de MSV Pro. <a href="${S.cfg.pro_page}">Découvrir MSV Pro</a>`;
+    ? `🔑 Cet export demande une licence FilCutPush Pro active. <a href="${S.cfg.pro_page}">Activer ma licence</a>`
+    : `⭐ Cet export fait partie de FilCutPush Pro. <a href="${S.cfg.pro_page}">Découvrir FilCutPush Pro</a>`;
   else if (v !== "serie" && !S.P.clips.length) why = "Ajoute d'abord des clips à la timeline.";
   else if (v === "serie" && !n) why = "Coche les vidéos à traiter.";
   lock.innerHTML = why; lock.hidden = !why;

@@ -219,7 +219,7 @@
     "Ctrl+D duplique un calque, les flèches le déplacent au pixel près.",
     "Les *mots* entre étoiles prennent la couleur d'accent.",
     "Glisse une image de ton ordinateur directement sur la toile."];
-  // attente et questions : module commun de MSV (editeur/attente.js), avec les astuces du studio
+  // attente et questions : module commun de FilCutPush (editeur/attente.js), avec les astuces du studio
   const busy = (title, detail = "", opt = {}) => MSV.attente(title, detail, { now: opt.now, astuces: opt.tips ? TIPS : null });
   const ask = (o) => MSV.question(o);
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));   // laisse l'attente s'afficher
@@ -236,7 +236,7 @@
         if (x.status >= 200 && x.status < 300 && j) resolve(j);
         else reject(new Error((j && (typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail))) || x.statusText || "Import impossible."));
       };
-      x.onerror = () => reject(new Error("Import impossible : MSV ne répond pas."));
+      x.onerror = () => reject(new Error("Import impossible : FilCutPush ne répond pas."));
       x.send(fd);
     });
   }
@@ -598,7 +598,7 @@
     o.setCoords();
   }
   async function cutoutSubject(o) {
-    if (!S.cfg.allowed) { msg("Le détourage demande MSV Pro avec l'extra « Miniatures ».", true); return; }
+    if (!S.cfg.allowed) { msg("Le détourage demande FilCutPush Pro avec l'extra « Miniatures ».", true); return; }
     if (!o.srcPath) { msg("Cette image ne vient pas de la médiathèque : importe-la d'abord.", true); return; }
     const w = busy("Détourage de la personne…", "L'IA sépare le sujet du fond (quelques secondes)", { tips: true });
     try {
@@ -1147,7 +1147,7 @@
   }
   function fillImageSelects() {
     const list = S.medias.filter((m) => m.kind === "image" || m.kind === "video");
-    const opts = `<option value="">— illustrations de MSV —</option>` + list.map((m) => `<option value="${esc(m.path)}">${m.kind === "video" ? "🎬 " : ""}${esc(m.name)}</option>`).join("");
+    const opts = `<option value="">— illustrations de FilCutPush —</option>` + list.map((m) => `<option value="${esc(m.path)}">${m.kind === "video" ? "🎬 " : ""}${esc(m.name)}</option>`).join("");
     for (const id of ["#m-img1", "#m-img2"]) { const keep = $(id).value; $(id).innerHTML = opts; $(id).value = keep; }
     const t = S.cfg.templates[$("#m-modele").value];
     $("#m-img2-champ").hidden = !t || t.images < 2;
@@ -1170,7 +1170,7 @@
   async function applyTemplate(withText) {
     if (!TEMPLATE_FORMATS.includes(S.format)) { msg("Les modèles existent en 16:9, 9:16 et 1:1 : change le format d'abord.", true); return; }
     const spec = templateSpec();
-    if (!spec.images.length) {           // sans image choisie : les illustrations de MSV (comme la galerie)
+    if (!spec.images.length) {           // sans image choisie : les illustrations de FilCutPush (comme la galerie)
       delete spec.images;
     }
     const btns = [$("#m-appliquer"), $("#m-fige")];
@@ -1361,7 +1361,7 @@
     </div></details>
     <details open><summary>Profondeur</summary><div>
       <p class="aide">Détoure la personne et la pose devant les textes ; floute le fond pour l'effet « portrait ».</p>
-      <div class="pile">${btn("detourer", "✂ Détourer le sujet (devant le texte)", S.cfg.allowed ? "" : "Demande MSV Pro")}
+      <div class="pile">${btn("detourer", "✂ Détourer le sujet (devant le texte)", S.cfg.allowed ? "" : "Demande FilCutPush Pro")}
       ${btn("flou-fond", "◎ Flouter cette image (arrière-plan)", "Flou de profondeur de champ")}</div>
     </div></details>`;
   }
@@ -1816,7 +1816,7 @@
 
   // --------------------------------------------------------------------------- export, projets
   async function exportImage() {
-    if (!S.cfg.allowed) { msg("L'export demande MSV Pro avec l'extra « Miniatures ». L'aperçu reste disponible.", true, 8000); return; }
+    if (!S.cfg.allowed) { msg("L'export demande FilCutPush Pro avec l'extra « Miniatures ». L'aperçu reste disponible.", true, 8000); return; }
     const [rw] = S.cfg.formats[S.format][S.res];
     const fmt = $("#export-format").value;
     const [, rh] = S.cfg.formats[S.format][S.res];
@@ -2155,7 +2155,7 @@
     const w0 = busy("Ouverture du studio…", "Réglages et modèles", { now: true });
     const step = (t, d = "") => w0.step(t, d);
     try { S.cfg = await api("/api/miniature/studio/config"); } catch (e) {
-      step("Le studio n'a pas pu s'ouvrir", `${e.message} · Vérifie que MSV est lancé, puis recharge la page (F5).`);
+      step("Le studio n'a pas pu s'ouvrir", `${e.message} · Vérifie que FilCutPush est lancé, puis recharge la page (F5).`);
       return;
     }
     step("Chargement des polices…", `${S.cfg.fonts.length} polices pour tes titres`);
@@ -2165,7 +2165,7 @@
     if (S.cfg.charte && S.cfg.charte.accent) { S.accent = S.cfg.charte.accent; S.badge = S.cfg.charte.badge_color || S.badge; }
     $("#verrou").hidden = S.cfg.allowed;
     $("#filigrane").hidden = S.cfg.allowed;
-    $("#filigrane").innerHTML = `<span>${"APERÇU · MSV PRO ".repeat(160)}</span>`;
+    $("#filigrane").innerHTML = `<span>${"APERÇU · FILCUTPUSH PRO ".repeat(160)}</span>`;
     $("#lien-pro").href = S.cfg.pro_page;
     $("#m-accent").value = S.accent; $("#m-badge").value = S.badge;
     renderStatic();

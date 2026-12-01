@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MSV Editeur",
+  "productName": "FilCutPush Editeur",
   "mainBinaryName": "MSV-Editeur",
   "version": "1.0.0",
   "identifier": "com.montagestudiovideo.editeur",
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Montage Studio Video — Éditeur",
+        "title": "FilCutPush — Éditeur",
         "url": "index.html",
         "width": 1600,
         "height": 950,

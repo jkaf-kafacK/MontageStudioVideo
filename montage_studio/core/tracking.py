@@ -1,7 +1,7 @@
 """Suivi d'objet : un calque (texte, sticker, image) suit un objet qui bouge dans la vidéo.
 
-Dans l'éditeur, on trace un cadre autour de l'objet ; MSV le suit image par image dans la vidéo source puis écrit
-les images clés du calque (editeur/editeur.js). Méthode (OpenCV, licence Apache-2.0, déjà utilisé par MSV) :
+Dans l'éditeur, on trace un cadre autour de l'objet ; FilCutPush le suit image par image dans la vidéo source puis écrit
+les images clés du calque (editeur/editeur.js). Méthode (OpenCV, licence Apache-2.0, déjà utilisé par FilCutPush) :
   * flux optique de Lucas-Kanade sur des points caractéristiques de l'objet, vérifié dans les deux sens (aller
     puis retour) : seuls les points fiables comptent ; déplacement et changement de taille = médianes ;
   * points recherchés de nouveau régulièrement, et quand il en reste peu ;

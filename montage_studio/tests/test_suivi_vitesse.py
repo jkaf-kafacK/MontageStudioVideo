@@ -25,7 +25,7 @@ FIX = ["-c:v", "libx264"] if ff.is_gpl_build(ff._find_ffmpeg()) else ["-c:v", "m
 
 @pytest.fixture(autouse=True)
 def editeur_autorise(monkeypatch):
-    """L'éditeur demande MSV Pro et une licence (testé dans test_export_pro) : ici, il est autorisé."""
+    """L'éditeur demande FilCutPush Pro et une licence (testé dans test_export_pro) : ici, il est autorisé."""
     from core import licence
     allowed = licence.allowed
     monkeypatch.setattr(licence, "allowed", lambda feature: feature == "editeur" or allowed(feature))

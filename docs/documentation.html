@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Montage Studio Video · Documentation</title>
-<meta name="description" content="Documentation de Montage Studio Video (MSV) : logiciel de montage local pour Shorts, Reels, TikTok et vidéos YouTube. Installation, montage pas à pas, scènes animées, voix off, production en série.">
-<meta property="og:title" content="Montage Studio Video · Documentation">
-<meta property="og:description" content="Documentation de Montage Studio Video (MSV) : logiciel de montage local pour Shorts, Reels, TikTok et vidéos YouTube. Installation, montage pas à pas, scènes animées, voix off, production en série.">
+<title>FilCutPush · Documentation</title>
+<meta name="description" content="Documentation de FilCutPush : logiciel de montage local pour Shorts, Reels, TikTok et vidéos YouTube. Installation, montage pas à pas, scènes animées, voix off, production en série.">
+<meta property="og:title" content="FilCutPush · Documentation">
+<meta property="og:description" content="Documentation de FilCutPush : logiciel de montage local pour Shorts, Reels, TikTok et vidéos YouTube. Installation, montage pas à pas, scènes animées, voix off, production en série.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
@@ -85,7 +85,9 @@ code, kbd { font-family: var(--font-mono); font-size: 0.88em; background: var(--
 .brand svg, .brand img { width: 56px; height: 56px; flex: none; }
 .brand span { font-family: var(--font-display); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.2em;
   text-transform: uppercase; color: var(--muted); }
-.hero h1 { font-size: var(--step-4); font-weight: 800; margin: 0 0 16px; }
+@font-face { font-family: "Inter FilCutPush"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+.hero h1 { font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--step-4); font-weight: 600; letter-spacing: -0.025em; margin: 0 0 6px; }
+.hero .slogan { font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-size: var(--step-1); margin: 0 0 18px; color: var(--muted); }
 .hero h1 em { font-style: normal; color: var(--amber); }
 .lede { font-size: var(--step-1); color: var(--muted); max-width: 46ch; margin-bottom: 26px; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -177,10 +179,11 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
   <header class="hero">
     <div>
       <div class="brand">
-        <img src="img/logo.svg" alt="Logo Montage Studio Video" width="56" height="56">
+        <img src="img/logo.svg" alt="Logo FilCutPush" width="56" height="56">
         <span>Documentation · version 1.3</span>
       </div>
-      <h1>Montage Studio <em>Video</em></h1>
+      <h1>FilCutPush</h1>
+      <p class="slogan">Capture, cut and push</p>
       <p class="lede">Le logiciel de montage qui fabrique vos Shorts, Reels, TikTok et vidéos YouTube sur votre propre ordinateur, à la main ou en série, sans abonnement et sans envoyer vos fichiers sur Internet.</p>
       <ul class="facts">
         <li><b>4</b>formats d'image</li>
@@ -191,7 +194,7 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
       </ul>
       <p class="muted" style="margin-top:14px">Version PDF : <a href="MSV_documentation_FR.pdf">français</a> · <a href="MSV_documentation_EN.pdf">English</a></p>
     </div>
-    <div class="reel" aria-label="Images d'un Short produit par MSV">
+    <div class="reel" aria-label="Images d'un Short produit par FilCutPush">
       <figure><img src="img/resultat_1.webp" alt="Intro animée : logo, titre « Le secret du lac gelé »" width="540" height="960"><figcaption><b>0 – 3 s</b>Intro animée</figcaption></figure>
       <figure><img src="img/resultat_2.webp" alt="Vidéo avec titre, sous-titres karaoké et logo" width="540" height="960"><figcaption><b>3 – 8 s</b>Titre, sous-titres, logo</figcaption></figure>
       <figure><img src="img/resultat_3.webp" alt="Photo animée avec le texte « Abonne-toi ! »" width="540" height="960"><figcaption><b>8 – 11 s</b>Photo animée, texte</figcaption></figure>
@@ -227,8 +230,8 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
       <section id="apercu">
         <p class="eyebrow">En bref</p>
         <h2>Un studio de montage complet, pensé pour les formats courts</h2>
-        <p>Montage Studio Video (MSV) s'adresse aux créateurs de contenu, aux petites équipes et aux entreprises qui publient régulièrement des vidéos sur les réseaux sociaux. Il réunit dans une seule application ce qui demande d'habitude plusieurs outils : le montage, les titres et sous-titres, la voix off, la musique, les scènes animées et la production en série.</p>
-        <p>Les quatre images ci-dessus viennent d'un Short de 14,5 secondes fabriqué entièrement par MSV : une intro animée, une vidéo avec titre et sous-titres karaoké, une photo animée, un écran final « Abonne-toi », le tout sur une musique générée. Il a été rendu en <strong>15,5 secondes</strong>, en 1080 × 1920, sur un ordinateur portable (Intel Core i7 de 13ᵉ génération).</p>
+        <p>FilCutPush s'adresse aux créateurs de contenu, aux petites équipes et aux entreprises qui publient régulièrement des vidéos sur les réseaux sociaux. Il réunit dans une seule application ce qui demande d'habitude plusieurs outils : le montage, les titres et sous-titres, la voix off, la musique, les scènes animées et la production en série.</p>
+        <p>Les quatre images ci-dessus viennent d'un Short de 14,5 secondes fabriqué entièrement par FilCutPush : une intro animée, une vidéo avec titre et sous-titres karaoké, une photo animée, un écran final « Abonne-toi », le tout sur une musique générée. Il a été rendu en <strong>15,5 secondes</strong>, en 1080 × 1920, sur un ordinateur portable (Intel Core i7 de 13ᵉ génération).</p>
         <div class="cards">
           <div class="card"><h4>Montage à la main</h4><p>Coupez, recadrez, assemblez vos vidéos et photos, ajoutez titres, sous-titres, logo et transitions.</p></div>
           <div class="card"><h4>Production en série</h4><p>Un tableau CSV ou un dossier devient des dizaines de vidéos au même style, sans intervention.</p></div>
@@ -240,15 +243,15 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
       <!-- ============================================================ 2 -->
       <section id="installation">
         <p class="eyebrow">Installation</p>
-        <h2>Installer et lancer MSV</h2>
+        <h2>Installer et lancer FilCutPush</h2>
         <div class="table-wrap"><table>
           <thead><tr><th>Système</th><th>Comment l'installer</th></tr></thead>
           <tbody>
-            <tr><td><strong>Windows 10 ou 11</strong> (64 bits)</td><td>Lancer l'installateur <code>MontageStudioVideo-&lt;version&gt;-Setup.exe</code>, puis ouvrir <em>Montage Studio Video</em> depuis le menu Démarrer. Aucun droit administrateur n'est demandé et Python n'a pas besoin d'être installé.</td></tr>
+            <tr><td><strong>Windows 10 ou 11</strong> (64 bits)</td><td>Lancer l'installateur <code>MontageStudioVideo-&lt;version&gt;-Setup.exe</code>, puis ouvrir <em>FilCutPush</em> depuis le menu Démarrer. Aucun droit administrateur n'est demandé et Python n'a pas besoin d'être installé.</td></tr>
             <tr><td><strong>macOS et Linux</strong></td><td>Avec Python 3.11 ou plus récent, lancer le script <code>lancer_mac_linux.sh</code>.</td></tr>
           </tbody>
         </table></div>
-        <p>Au premier lancement, MSV télécharge ses composants (environ 400 Mo, une seule fois). L'outil de traitement vidéo FFmpeg est fourni : il n'y a rien d'autre à installer. L'application s'ouvre ensuite dans votre navigateur, à l'adresse <code>http://127.0.0.1:7860</code>, qui n'est accessible que depuis votre ordinateur.</p>
+        <p>Au premier lancement, FilCutPush télécharge ses composants (environ 400 Mo, une seule fois). L'outil de traitement vidéo FFmpeg est fourni : il n'y a rien d'autre à installer. L'application s'ouvre ensuite dans votre navigateur, à l'adresse <code>http://127.0.0.1:7860</code>, qui n'est accessible que depuis votre ordinateur.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Où sont vos fichiers (version installée)</th><th>Contenu</th></tr></thead>
           <tbody>
@@ -268,7 +271,7 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
         <h2>L'interface</h2>
         <p>Tout se passe dans une seule fenêtre, organisée en sept onglets. Le sélecteur en haut à droite change la langue de l'interface : français, anglais, italien ou espagnol.</p>
         <figure class="shot">
-          <img src="img/interface.webp" alt="Interface de MSV : onglets, médiathèque, inspecteur et réglages" width="1600" height="1111" loading="lazy">
+          <img src="img/interface.webp" alt="Interface de FilCutPush : onglets, médiathèque, inspecteur et réglages" width="1600" height="1111" loading="lazy">
           <figcaption>L'onglet Montage : la médiathèque et l'inspecteur à gauche, les réglages du projet à droite.</figcaption>
         </figure>
         <div class="table-wrap"><table>
@@ -292,14 +295,14 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
         <ol class="steps">
           <li>
             <h3>Importer vos médias</h3>
-            <p>Glissez vos vidéos, photos et sons dans la <strong>médiathèque</strong>, ou indiquez un dossier de votre ordinateur pour tout importer d'un coup. Les fichiers glissés sont copiés dans le dossier de travail de MSV et restent disponibles d'une séance à l'autre ; un dossier indiqué est utilisé sur place, sans copie.</p>
+            <p>Glissez vos vidéos, photos et sons dans la <strong>médiathèque</strong>, ou indiquez un dossier de votre ordinateur pour tout importer d'un coup. Les fichiers glissés sont copiés dans le dossier de travail de FilCutPush et restent disponibles d'une séance à l'autre ; un dossier indiqué est utilisé sur place, sans copie.</p>
           </li>
           <li>
             <h3>Choisir le début et la fin de chaque extrait</h3>
             <p>Dans l'<strong>inspecteur</strong>, déplacez le curseur image par image, puis fixez le début et la fin avec « Début = curseur » et « Fin = curseur ». Deux aides complètent l'inspecteur :</p>
             <ul>
               <li><strong>Recadrer l'image</strong> : retirez des bords (en %), ou gardez d'un clic la plus grande zone au format 9:16, 1:1, 4:5 ou 16:9. La zone gardée s'affiche encadrée sur l'image.</li>
-              <li><strong>Convertisseur de temps</strong> : tapez « 1h 2m 3s », « 1:30 » ou « 2,5 min », MSV donne l'équivalent en secondes, minutes et heures, et peut le reporter dans le début ou la fin.</li>
+              <li><strong>Convertisseur de temps</strong> : tapez « 1h 2m 3s », « 1:30 » ou « 2,5 min », FilCutPush donne l'équivalent en secondes, minutes et heures, et peut le reporter dans le début ou la fin.</li>
             </ul>
             <figure class="shot narrow">
               <img src="img/inspecteur.webp" alt="Inspecteur avec recadrage 9:16 et convertisseur de temps" width="1110" height="1710" loading="lazy">
@@ -355,7 +358,7 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
             <div class="table-wrap"><table>
               <thead><tr><th>Source</th><th>Fonctionnement</th></tr></thead>
               <tbody>
-                <tr><td><strong>script</strong></td><td>Vous collez le texte ; MSV le découpe et le minute automatiquement, sur la durée de la voix off s'il y en a une.</td></tr>
+                <tr><td><strong>script</strong></td><td>Vous collez le texte ; FilCutPush le découpe et le minute automatiquement, sur la durée de la voix off s'il y en a une.</td></tr>
                 <tr><td><strong>srt</strong></td><td>Un fichier de sous-titres existant, par exemple celui produit par l'onglet Voix off.</td></tr>
                 <tr><td><strong>whisper</strong></td><td>Transcription automatique au mot près de ce qui est dit (module optionnel à installer une fois).</td></tr>
                 <tr><td><strong>vidéo</strong></td><td>Les sous-titres déjà intégrés au fichier (MP4, MKV), dans la langue choisie, recalés après les coupes.</td></tr>
@@ -371,7 +374,7 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
           </li>
           <li>
             <h3>Prévisualiser et exporter</h3>
-            <p><strong>Aperçu rapide</strong> fabrique la vidéo en demi-résolution, en quelques secondes, pour vérifier le montage. <strong>Exporter la vidéo</strong> produit le fichier final : MP4 (H.264 et AAC), prêt pour la publication, accompagné de son fichier <code>.srt</code>. Trois niveaux de qualité sont proposés (aperçu, standard, haute). L'export peut utiliser la carte graphique (NVIDIA, Apple ou Intel) ; si elle n'est pas disponible, MSV repasse automatiquement sur le processeur.</p>
+            <p><strong>Aperçu rapide</strong> fabrique la vidéo en demi-résolution, en quelques secondes, pour vérifier le montage. <strong>Exporter la vidéo</strong> produit le fichier final : MP4 (H.264 et AAC), prêt pour la publication, accompagné de son fichier <code>.srt</code>. Trois niveaux de qualité sont proposés (aperçu, standard, haute). L'export peut utiliser la carte graphique (NVIDIA, Apple ou Intel) ; si elle n'est pas disponible, FilCutPush repasse automatiquement sur le processeur.</p>
             <figure class="shot">
               <img src="img/resultat.webp" alt="Résultat d'un aperçu rapide avec le journal" width="1600" height="748" loading="lazy">
               <figcaption>Aperçu rapide : 12 secondes de vidéo rendues en 2 secondes, avec la musique générée. Le journal indique chaque étape.</figcaption>
@@ -385,7 +388,7 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
       <section id="scenes">
         <p class="eyebrow">Onglet Scènes animées</p>
         <h2>Des animations prêtes à remplir</h2>
-        <p>Les scènes animées apportent le rendu « motion design » des vidéos professionnelles sans logiciel spécialisé. Vous choisissez une scène, remplissez ses textes, et MSV fabrique un clip vidéo au format de votre choix. Un mot écrit entre étoiles, comme <code>*suite*</code>, prend la couleur d'accent.</p>
+        <p>Les scènes animées apportent le rendu « motion design » des vidéos professionnelles sans logiciel spécialisé. Vous choisissez une scène, remplissez ses textes, et FilCutPush fabrique un clip vidéo au format de votre choix. Un mot écrit entre étoiles, comme <code>*suite*</code>, prend la couleur d'accent.</p>
         <div class="phones" aria-label="Les sept scènes animées">
           <figure><img src="img/scene_1.webp" alt="Scène carte titre" width="540" height="960" loading="lazy"><figcaption><b>Carte titre</b>Logo qui rebondit, titre, trait de couleur</figcaption></figure>
           <figure><img src="img/scene_2.webp" alt="Scène téléphone" width="540" height="960" loading="lazy"><figcaption><b>Téléphone</b>Votre vidéo dans un téléphone</figcaption></figure>
@@ -438,7 +441,7 @@ footer { margin-top: 24px; font-size: var(--step--1); color: var(--muted); }
       <section id="voix">
         <p class="eyebrow">Onglet Voix off</p>
         <h2>Transformer un texte en voix</h2>
-        <p>Écrivez le texte de la narration. Une ligne contenant seulement <code>---</code> sépare les scènes : MSV produit une piste par scène, une piste complète et le fichier de sous-titres <code>.srt</code> synchronisé. Un bouton envoie la voix et ses sous-titres directement dans l'onglet Montage.</p>
+        <p>Écrivez le texte de la narration. Une ligne contenant seulement <code>---</code> sépare les scènes : FilCutPush produit une piste par scène, une piste complète et le fichier de sous-titres <code>.srt</code> synchronisé. Un bouton envoie la voix et ses sous-titres directement dans l'onglet Montage.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Moteur</th><th>Qualité</th><th>Coût</th><th>Où ça tourne</th></tr></thead>
           <tbody>
@@ -489,7 +492,7 @@ histoire_02;histoires/02;La cuve de Boston;Le 15 janvier 1919...;;auto:suspense;
             <tr><td><code>id</code></td><td>Nom du fichier produit</td></tr>
             <tr><td><code>medias</code></td><td>Fichiers séparés par <code>|</code>, un dossier entier, ou un motif comme <code>images/*.jpg</code></td></tr>
             <tr><td><code>titre</code></td><td>Titre affiché au début</td></tr>
-            <tr><td><code>texte</code></td><td>Script des sous-titres ; MSV peut aussi en faire la voix off automatiquement</td></tr>
+            <tr><td><code>texte</code></td><td>Script des sous-titres ; FilCutPush peut aussi en faire la voix off automatiquement</td></tr>
             <tr><td><code>srt</code>, <code>voix_off</code></td><td>Fichier de sous-titres, fichier de narration</td></tr>
             <tr><td><code>musique</code></td><td>Un fichier, ou <code>auto</code> / <code>auto:suspense</code> pour une musique générée</td></tr>
             <tr><td><code>debut</code>, <code>fin</code></td><td>Portion à garder des vidéos (en secondes)</td></tr>
@@ -516,7 +519,7 @@ histoire_02;histoires/02;La cuve de Boston;Le 15 janvier 1919...;;auto:suspense;
             <tr><td><strong>Extraire l'audio</strong></td><td>Le son d'une vidéo en MP3.</td></tr>
             <tr><td><strong>Transcrire en .srt</strong></td><td>Sous-titres automatiques d'un audio ou d'une vidéo avec Whisper (module optionnel).</td></tr>
             <tr><td><strong>Effacer un logo</strong></td><td>Efface ou floute une zone (logo, filigrane, texte) sur toute la vidéo, avec aperçu. Réservé aux vidéos dont vous détenez les droits.</td></tr>
-            <tr><td><strong>Logo MSV</strong></td><td>Ajoute votre logo en mémorisant sa position dans la vidéo, ce qui permet de l'enlever proprement plus tard.</td></tr>
+            <tr><td><strong>Logo FilCutPush</strong></td><td>Ajoute votre logo en mémorisant sa position dans la vidéo, ce qui permet de l'enlever proprement plus tard.</td></tr>
           </tbody>
         </table></div>
       </section>
@@ -525,7 +528,7 @@ histoire_02;histoires/02;La cuve de Boston;Le 15 janvier 1919...;;auto:suspense;
       <section id="fonctionnement">
         <p class="eyebrow">Sous le capot</p>
         <h2>Comment une vidéo est fabriquée</h2>
-        <p>MSV s'appuie sur FFmpeg, l'outil de référence du traitement vidéo, et dessine textes et animations avec la bibliothèque Pillow. Le rendu est donc identique sous Windows, macOS et Linux. Chaque export suit ces étapes :</p>
+        <p>FilCutPush s'appuie sur FFmpeg, l'outil de référence du traitement vidéo, et dessine textes et animations avec la bibliothèque Pillow. Le rendu est donc identique sous Windows, macOS et Linux. Chaque export suit ces étapes :</p>
         <pre class="mermaid">
 flowchart LR
   A["Vos médias<br/>vidéos, photos, sons"] --> B["1. Préparation<br/>coupe, vitesse, recadrage,<br/>cadrage au format"]
@@ -554,7 +557,7 @@ flowchart LR
           </tbody>
         </table></div>
         <h3>Des erreurs expliquées</h3>
-        <p>Quand quelque chose ne va pas, MSV ne montre pas un message technique. Il dit ce qui s'est passé et ce qu'il faut faire, par exemple :</p>
+        <p>Quand quelque chose ne va pas, FilCutPush ne montre pas un message technique. Il dit ce qui s'est passé et ce qu'il faut faire, par exemple :</p>
         <div class="note">
           <p><strong>Ligne 1 de la timeline : la fin (2 s) est avant le début (5 s).</strong></p>
           <p>Que faire : corrigez les colonnes « début » et « fin » ; la fin doit être plus grande que le début (laissez « fin » vide pour aller jusqu'au bout du fichier).</p>
@@ -578,7 +581,7 @@ flowchart LR
       <!-- ============================================================ 11 -->
       <section id="limites">
         <p class="eyebrow">Limites actuelles</p>
-        <h2>Ce que MSV ne fait pas (encore)</h2>
+        <h2>Ce que FilCutPush ne fait pas (encore)</h2>
         <ul>
           <li>Pas de timeline graphique à glisser-déposer avec lecture en direct : le montage se fait dans un tableau, avec un aperçu instantané et un aperçu vidéo rapide.</li>
           <li>Les animations sont des modèles prêts à l'emploi (scènes, entrées de calques) : il n'y a pas d'animation libre image par image comme dans un logiciel de motion design.</li>
@@ -594,13 +597,13 @@ flowchart LR
         <h2>Questions fréquentes</h2>
         <dl class="faq">
           <dt>Faut-il une connexion Internet ?</dt>
-          <dd>Seulement pour l'installation et les premiers téléchargements (composants, voix, modèles). Ensuite, MSV fonctionne hors ligne, sauf si vous utilisez ElevenLabs.</dd>
+          <dd>Seulement pour l'installation et les premiers téléchargements (composants, voix, modèles). Ensuite, FilCutPush fonctionne hors ligne, sauf si vous utilisez ElevenLabs.</dd>
           <dt>Faut-il un abonnement ?</dt>
-          <dd>Non. MSV est un logiciel libre (licence GPL v3). Seul ElevenLabs, optionnel, est un service payant.</dd>
+          <dd>Non. FilCutPush est un logiciel libre (licence GPL v3). Seul ElevenLabs, optionnel, est un service payant.</dd>
           <dt>Puis-je publier les vidéos produites, y compris pour un usage commercial ?</dt>
           <dd>Oui. Les voix Piper proposées ont toutes une licence qui autorise l'usage commercial, la musique générée est composée sur votre PC, et les polices fournies (Montserrat, Anton) sont sous licence libre SIL OFL. Vous restez responsable des droits sur vos propres médias.</dd>
           <dt>Quelle durée de vidéo est possible ?</dt>
-          <dd>MSV est optimisé pour les formats courts, mais produit aussi des vidéos YouTube 16:9 de plusieurs minutes. Le temps de rendu dépend de la longueur et de la qualité choisie ; l'aperçu rapide permet de vérifier avant l'export final.</dd>
+          <dd>FilCutPush est optimisé pour les formats courts, mais produit aussi des vidéos YouTube 16:9 de plusieurs minutes. Le temps de rendu dépend de la longueur et de la qualité choisie ; l'aperçu rapide permet de vérifier avant l'export final.</dd>
           <dt>Mes projets sont-ils sauvegardés ?</dt>
           <dd>Un projet s'enregistre en un clic (fichier <code>.json</code>) et se recharge plus tard. Ses réglages peuvent aussi devenir un modèle de série.</dd>
           <dt>Peut-on automatiser la production ?</dt>
@@ -609,7 +612,7 @@ flowchart LR
       </section>
 
       <footer>
-        <p>Montage Studio Video · version 1.3 · logiciel libre sous licence GPL v3. Composants tiers : FFmpeg (GPL v3), Gradio (Apache 2.0), Pillow, NumPy, pandas, sherpa-onnx (Apache 2.0), Chatterbox (MIT). Captures réalisées avec l'interface en français et des médias de démonstration.</p>
+        <p>FilCutPush · version 1.3 · logiciel libre sous licence GPL v3. Composants tiers : FFmpeg (GPL v3), Gradio (Apache 2.0), Pillow, NumPy, pandas, sherpa-onnx (Apache 2.0), Chatterbox (MIT). Captures réalisées avec l'interface en français et des médias de démonstration.</p>
       </footer>
     </main>
   </div>

@@ -1,4 +1,4 @@
-"""Extras de MSV Pro dans l'éditeur : export vers Premiere Pro / DaVinci Resolve (XML Final Cut 7 + OpenTimelineIO),
+"""Extras de FilCutPush Pro dans l'éditeur : export vers Premiere Pro / DaVinci Resolve (XML Final Cut 7 + OpenTimelineIO),
 plusieurs vidéos d'un coup, 4K. Verrouillés sans l'édition pro et sa licence.
 
     .venv\\Scripts\\python.exe -m pytest tests/test_export_pro.py -v
@@ -43,7 +43,7 @@ def client(tmp_path, monkeypatch):
 
 @pytest.fixture
 def pro(monkeypatch):
-    """Extras autorisés comme avec MSV Pro et sa licence (la clé et l'édition sont testées dans test_licence ; changer
+    """Extras autorisés comme avec FilCutPush Pro et sa licence (la clé et l'édition sont testées dans test_licence ; changer
     d'édition ici refuserait le FFmpeg GPL de l'environnement de test, ce qui est voulu)."""
     monkeypatch.setattr(licence, "allowed", lambda feature: True)
 
@@ -71,7 +71,7 @@ def test_extras_verrouilles_sans_pro(client):
                       ("/api/editeur/serie", {"project": _projet(clip), "videos": [str(clip)]}),
                       ("/api/editeur/rendu", {**_projet(clip), "quality": "4K"})):
         r = client.post(url, json=body)
-        assert r.status_code == 403 and "MSV Pro" in r.json()["detail"], url
+        assert r.status_code == 403 and "FilCutPush Pro" in r.json()["detail"], url
     assert client.get("/api/editeur/config").json()["extras"] == {"editeur": False, "4k": False, "serie": False,
                                                                  "nle": False, "miniature": False, "shorts": False}
 
@@ -79,10 +79,10 @@ def test_extras_verrouilles_sans_pro(client):
 def test_editeur_verrouille_sans_pro(client):
     """Édition libre ou licence absente : page qui explique, bouton vers la page Pro, actions refusées."""
     page = client.get("/editeur").text
-    assert "🔒" in page and 'href="/pro?lang=fr"' in page and "Découvrir MSV Pro" in page and "editeur.js" not in page
+    assert "🔒" in page and 'href="/pro?lang=fr"' in page and "Découvrir FilCutPush Pro" in page and "editeur.js" not in page
     assert "Editor" in client.get("/editeur", params={"lang": "en"}).text
     st = client.get("/api/editeur/acces").json()
-    assert st["ok"] is False and "MSV Pro" in st["message"]
+    assert st["ok"] is False and "FilCutPush Pro" in st["message"]
     clip = _clip(paths.MEDIA_DIR / "a.mp4")
     for url, body in (("/api/editeur/rendu", _projet(clip)), ("/api/editeur/projet", _projet(clip)),
                       ("/api/editeur/modele", {"name": "top_3"}),

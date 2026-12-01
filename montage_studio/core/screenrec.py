@@ -9,7 +9,7 @@ Sous Linux (X11) et macOS : écrans entiers, x11grab / avfoundation, son par FFm
 Tous les flux sont datés avec la même horloge (time.perf_counter) : le montage les réaligne.
 
 Montage automatique (process) :
-  * coupe le début et la fin passés dans MSV (avant d'aller sur la page à filmer, et pour cliquer sur « Arrêter ») ;
+  * coupe le début et la fin passés dans FilCutPush (avant d'aller sur la page à filmer, et pour cliquer sur « Arrêter ») ;
   * raccourcit les longues pauses (écran immobile, aucune action, aucun son) ;
   * zoom fluide vers chaque clic, qui suit ensuite le curseur, puis revient au plan large ;
   * webcam dans un médaillon rond ou carré, de la taille choisie ; version verticale 9:16 (Shorts, Reels, TikTok) au choix : cadre qui suit le
@@ -46,9 +46,9 @@ from .i18n import LANG, _
 WINDOWS = sys.platform == "win32"
 LINUX = cu.LINUX
 MAC = cu.MAC
-APP_TITLE = "Montage Studio Video"        # titre de l'onglet MSV : ces moments-là sont coupés au montage
-HOTKEY = "Ctrl + Shift + F9"              # arrêt sans revenir dans MSV
-PAUSE_HOTKEY = "Ctrl + Shift + F8"        # pause / reprise sans revenir dans MSV
+APP_TITLE = "FilCutPush"        # titre de l'onglet FilCutPush : ces moments-là sont coupés au montage
+HOTKEY = "Ctrl + Shift + F9"              # arrêt sans revenir dans FilCutPush
+PAUSE_HOTKEY = "Ctrl + Shift + F8"        # pause / reprise sans revenir dans FilCutPush
 CAM_POSITIONS = ["bas droite", "bas gauche", "haut droite", "haut gauche"]
 CAM_SHAPES = ["rond", "carré"]
 CAM_SIZE = (12, 45, 26)       # taille du médaillon : min, max, défaut (% du petit côté de la vidéo 16:9)
@@ -330,7 +330,7 @@ def save_last_options(opts: "Options") -> None:
 
 
 def last_options(source: str) -> "Options":
-    """Options du dernier enregistrement lancé depuis MSV, avec la source donnée. Jamais lancé : micro et son de
+    """Options du dernier enregistrement lancé depuis FilCutPush, avec la source donnée. Jamais lancé : micro et son de
     l'ordinateur par défaut, sans webcam."""
     try:
         data = json.loads(LAST_OPTIONS.read_text(encoding="utf-8"))
@@ -663,7 +663,7 @@ class Recorder:
         return True
 
     def resume(self, countdown: bool = True) -> bool:
-        """Reprend après une pause (avec le compte à rebours depuis MSV, tout de suite avec le raccourci)."""
+        """Reprend après une pause (avec le compte à rebours depuis FilCutPush, tout de suite avec le raccourci)."""
         with self.lock:
             if self.state != "paused":
                 return False
@@ -962,9 +962,9 @@ def idle_gaps(times: list[float], duration: float, min_len: float = PAUSE_MIN) -
 
 
 def msv_cuts(windows: list[tuple[float, str]], duration: float) -> list[Interval]:
-    """Début et fin passés dans l'onglet MSV (avant d'aller sur la page filmée, et pour cliquer sur « Arrêter »).
+    """Début et fin passés dans l'onglet FilCutPush (avant d'aller sur la page filmée, et pour cliquer sur « Arrêter »).
 
-    Si on n'a jamais quitté MSV (on filme MSV lui-même), rien n'est coupé.
+    Si on n'a jamais quitté FilCutPush (on filme FilCutPush lui-même), rien n'est coupé.
     """
     if not windows:
         return []
@@ -979,7 +979,7 @@ def msv_cuts(windows: list[tuple[float, str]], duration: float) -> list[Interval
             return []
         lead_end = leave + 0.25
         cuts.append((0.0, lead_end))
-    if later and later[-1][1]:          # terminé dans MSV : depuis le dernier retour dans MSV
+    if later and later[-1][1]:          # terminé dans FilCutPush : depuis le dernier retour dans FilCutPush
         back = later[-1][0]
         for t, s in reversed(later):
             if not s:
@@ -1523,7 +1523,7 @@ def process(raw: Path, progress: Progress = None, out_dir: Optional[Path] = None
         for a in audios:
             idle = intersect_intervals(idle, silent_intervals(a, v0, D))
         cuts = pause_cuts(idle)
-        for S, Dseg in bounds:                 # passages dans MSV au début et à la fin de chaque morceau
+        for S, Dseg in bounds:                 # passages dans FilCutPush au début et à la fin de chaque morceau
             local = [(tt - S, title) for tt, title in windows if tt <= S + Dseg]
             cuts += [(a + S, b + S) for a, b in msv_cuts(local, min(Dseg, D - S))]
         keep = complement(cuts, D) or [(0.0, D)]

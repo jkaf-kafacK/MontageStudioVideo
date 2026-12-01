@@ -1,4 +1,4 @@
-"""Clonage de voix local (Chatterbox Multilingual, licence MIT), lancé par MSV dans son environnement séparé :
+"""Clonage de voix local (Chatterbox Multilingual, licence MIT), lancé par FilCutPush dans son environnement séparé :
 
     .venv_clonage\\Scripts\\python.exe core\\voice_clone_worker.py demande.json
 
@@ -9,7 +9,7 @@ Chaque phrase est générée jusqu'à « takes » fois : une prise est rejetée 
 transcription (Whisper) ne correspond pas au texte ; la meilleure est gardée. Les phrases sont ensuite assemblées
 avec la pause demandée après chacune.
 
-Ce script n'importe de MSV que core/speech.py (sans dépendance) : PyTorch et Chatterbox imposent leurs propres
+Ce script n'importe de FilCutPush que core/speech.py (sans dépendance) : PyTorch et Chatterbox imposent leurs propres
 versions de bibliothèques (gradio, numpy…), incompatibles avec celles de l'application. Il écrit sa progression
 sur la sortie standard : « APPAREIL cuda », « VERIF oui », « PART 3 12 », « SPANS 0 [[0.0, 1.2], …] »,
 « SCENE 1 3 », « BILAN 12 2 0 » (phrases, phrases refaites, phrases douteuses), « FIN ».

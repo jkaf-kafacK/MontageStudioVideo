@@ -6,7 +6,7 @@
 Bords : « zoom » agrandit juste assez pour ne jamais montrer de bords noirs ; « bords noirs » garde l'image entière.
 En option : une vidéo « avant / après » côte à côte pour comparer.
 
-Édition pro (sans GPL) : vid.stab est sous GPL. MSV mesure lui-même le déplacement de l'image d'une image à la
+Édition pro (sans GPL) : vid.stab est sous GPL. FilCutPush mesure lui-même le déplacement de l'image d'une image à la
 suivante (corrélation de phase, numpy), lisse la trajectoire, puis FFmpeg recadre chaque image à la bonne place
 (sendcmd + crop, filtres LGPL). Seuls les déplacements sont corrigés, pas les rotations.
 """
@@ -62,7 +62,7 @@ def stabilize(src: str, level: str = "moyenne", edges: str = EDGES[0], compare: 
     out = out_dir / f"{stem}_stable.mp4"
     t0 = time.time()
     end = 0.85 if compare else 1.0
-    if ff.is_pro():         # sans GPL : mesure par MSV (numpy), recadrage par FFmpeg
+    if ff.is_pro():         # sans GPL : mesure par FilCutPush (numpy), recadrage par FFmpeg
         _stabilize_free(src, info, out, smoothing, edges, out_dir / f"{stem}.cmd", end, progress)
     else:                   # vid.stab, deux passes : mesure du mouvement, puis correction
         half = (lambda f: progress(0.5 * f)) if progress else None

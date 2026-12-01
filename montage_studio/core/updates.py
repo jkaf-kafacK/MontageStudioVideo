@@ -1,15 +1,15 @@
-"""Mises à jour automatiques de MSV, sûres : MSV n'installe que ce que le vendeur a signé.
+"""Mises à jour automatiques de FilCutPush, sûres : FilCutPush n'installe que ce que le vendeur a signé.
 
 Le vendeur publie, à côté de l'installateur, une fiche de mise à jour (outils/licence_vendeur.py publier-maj) :
     {"payload": {"produit": "msv", "edition": "pro", "version": "1.4.0", "date": "…", "notes": "…",
                  "url": "https://…/MSV-Pro-1.4.0.exe", "sha256": "…", "taille": 123},
      "signature": "<Ed25519 du contenu, base64 url>"}
-signée avec la même clé privée que les licences (clé publique : core/licence.py). MSV :
+signée avec la même clé privée que les licences (clé publique : core/licence.py). FilCutPush :
   1. lit la fiche à l'adresse UPDATE_URL (variable MSV_UPDATE_URL, ou fichier UPDATE_URL à côté de l'application) ;
      la demande ne contient aucune donnée personnelle (seulement « MSV/<version> » comme nom de logiciel) ;
   2. refuse une fiche non signée, d'un autre produit ou d'une autre édition ;
   3. propose la version si elle est plus récente ; au clic, télécharge l'installateur, vérifie son empreinte SHA-256
-     (un fichier modifié est effacé) puis lance l'installateur, qui demande de fermer MSV.
+     (un fichier modifié est effacé) puis lance l'installateur, qui demande de fermer FilCutPush.
 Sans adresse configurée, rien n'est demandé à Internet.
 """
 from __future__ import annotations
@@ -62,9 +62,9 @@ def verify_manifest(manifest: dict) -> dict:
     except (KeyError, TypeError, ValueError):
         raise ValueError(_("Fiche de mise à jour illisible."))
     if not isinstance(payload, dict) or not ed25519.verify(bytes.fromhex(licence.PUBLIC_KEY_HEX), _canonical(payload), sig):
-        raise ValueError(_("Fiche de mise à jour non signée par l'éditeur de MSV : ignorée."))
+        raise ValueError(_("Fiche de mise à jour non signée par l'éditeur de FilCutPush : ignorée."))
     if payload.get("produit") != PRODUCT or payload.get("edition") != edition.edition():
-        raise ValueError(_("Cette mise à jour est destinée à une autre édition de MSV."))
+        raise ValueError(_("Cette mise à jour est destinée à une autre édition de FilCutPush."))
     if not _safe_url(str(payload.get("url") or "")) or not re.fullmatch(r"[0-9a-f]{64}", str(payload.get("sha256") or "")):
         raise ValueError(_("Fiche de mise à jour incomplète (adresse ou empreinte)."))
     return payload
@@ -118,7 +118,7 @@ def download() -> Path:
         raise ValueError(_("Les mises à jour ne sont pas configurées."))
     payload = verify_manifest(json.loads(_get(url).decode("utf-8")))
     if not newer(str(payload["version"]), __version__):
-        raise ValueError(_("MSV est déjà à jour."))
+        raise ValueError(_("FilCutPush est déjà à jour."))
     name = re.sub(r"[^\w.\-]+", "_", Path(str(payload["url"]).split("?")[0]).name) or "installateur.exe"
     DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
     dest = DOWNLOAD_DIR / name
@@ -144,7 +144,7 @@ def download() -> Path:
 
 
 def launch(installer: Path) -> None:
-    """Lance l'installateur (il demande de fermer MSV, puis le met à jour)."""
+    """Lance l'installateur (il demande de fermer FilCutPush, puis le met à jour)."""
     if os.name == "nt":
         os.startfile(str(installer))   # noqa: S606  (installateur vérifié : signature de la fiche + empreinte)
     else:

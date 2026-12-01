@@ -1,6 +1,6 @@
-"""Barre flottante de Screen Record : toujours au premier plan, couleur bronze de MSV.
+"""Barre flottante de Screen Record : toujours au premier plan, couleur bronze de FilCutPush.
 
-Lancée par MSV (core/barapi.py) :  python -m core.floatbar   (variables MSV_BAR_URL, MSV_BAR_TOKEN, MSV_BAR_LANG)
+Lancée par FilCutPush (core/barapi.py) :  python -m core.floatbar   (variables MSV_BAR_URL, MSV_BAR_TOKEN, MSV_BAR_LANG)
 
 Boutons, de haut en bas :
   › / ‹  replier la barre en une languette, ou la rouvrir ;
@@ -9,13 +9,13 @@ Boutons, de haut en bas :
   🎥     enregistrer : même choix de zone, puis rappel « vie privée » ; pendant l'enregistrement : ■ arrêter ;
   ⏸ / ▶  pause / reprise (seulement pendant un enregistrement) ;
   ▭      un écran, une fenêtre ou une zone dessinée, puis « Photo » ou « Enregistrer » ;
-  ⚙      ouvrir Screen Record dans MSV, le dossier des enregistrements, fermer la barre.
+  ⚙      ouvrir Screen Record dans FilCutPush, le dossier des enregistrements, fermer la barre.
 (Sous macOS, où la zone n'existe pas, 📷 et 🎥 prennent l'écran choisi dans ▭.)
 Pendant un enregistrement avec webcam, une petite fenêtre à côté de la barre montre la webcam en direct (Windows,
 invisible dans la vidéo ; à cacher par ✕ ou dans ⚙).
 On la déplace en la faisant glisser ; sa position est gardée. Sous Windows 10 (2004) et 11, elle est invisible dans
 les enregistrements et les photos (SetWindowDisplayAffinity) ; ailleurs, elle se replie pendant l'enregistrement.
-La barre se ferme toute seule quand MSV est fermé.
+La barre se ferme toute seule quand FilCutPush est fermé.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ from core import paths
 from core.i18n import LANG, _
 
 WINDOWS = sys.platform == "win32"
-TITLE = "Montage Studio Video · Screen Record"     # commence par le titre de MSV : jamais proposée comme source
+TITLE = "FilCutPush · Screen Record"     # commence par le titre de FilCutPush : jamais proposée comme source
 BRONZE, BRONZE_HOVER, BRONZE_EDGE = "#A85F05", "#8A4B03", "#6B3B03"
 INK, PAPER, MUTED, REC_RED = "#FFFFFF", "#FFFFFF", "#F3D3A3", "#E5484D"
 BUSY = ("countdown", "recording", "paused", "resuming", "processing")
@@ -49,7 +49,7 @@ ZONE_MIN = 64
 POLL_MS = 400
 CAM_MS = 80                  # aperçu de la webcam : ~12 images par seconde au plus
 CAM_W, CAM_H = 240, 180      # taille de la fenêtre d'aperçu (avant mise à l'échelle de l'écran)
-OFFLINE_LIMIT = 25           # ~10 s sans réponse de MSV : la barre se ferme
+OFFLINE_LIMIT = 25           # ~10 s sans réponse de FilCutPush : la barre se ferme
 
 
 # =============================================================================================== calculs (testés)
@@ -105,7 +105,7 @@ Rect = tuple[int, int, int, int]
 
 
 def monitors_of(sources: list[dict]) -> list[tuple[Rect, str]]:
-    """Les écrans parmi les sources de MSV : [((l, t, r, b), nom affiché)]."""
+    """Les écrans parmi les sources de FilCutPush : [((l, t, r, b), nom affiché)]."""
     out = []
     for s in sources:
         kind, _sep, arg = str(s.get("value", "")).partition(":")
@@ -219,7 +219,7 @@ def cam_window_xy(bar: tuple[int, int, int, int], size: tuple[int, int], screen:
     return max(l, min(r - w, x)), max(t, min(b - h, by))
 
 
-# =============================================================================================== appels à MSV
+# =============================================================================================== appels à FilCutPush
 class ApiError(Exception):
     def __init__(self, message: str, status: int = 0):
         super().__init__(message)
@@ -259,7 +259,7 @@ class Api:
 
 def open_path(p: str | Path) -> None:
     if WINDOWS:
-        os.startfile(str(p))                                   # noqa: S606 (fichier créé par MSV)
+        os.startfile(str(p))                                   # noqa: S606 (fichier créé par FilCutPush)
     else:
         subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(p)])
 
@@ -494,7 +494,7 @@ class Bar:
         self._dialog: Optional[tk.Toplevel] = None
         self._picker: Optional["ZonePicker"] = None
         self._shooting = False            # une photo est en cours : les clics suivants sont ignorés
-        self.zone_ok = True               # zone dessinée possible (pas sous macOS) ; vrai réponse de MSV au démarrage
+        self.zone_ok = True               # zone dessinée possible (pas sous macOS) ; vrai réponse de FilCutPush au démarrage
         self._sig: Optional[tuple] = None
         self.cam = CamWindow(self)
 
@@ -749,7 +749,7 @@ class Bar:
         try:
             data = self.api.call("GET", f"sources?lang={self.lang}")
         except ApiError as e:
-            self.toast("⚠️ " + (str(e) or _("MSV ne répond pas.")), [])
+            self.toast("⚠️ " + (str(e) or _("FilCutPush ne répond pas.")), [])
             return
         self.zone_ok = bool(data.get("zone"))
         if not self.zone_ok:                       # macOS : l'écran choisi dans le menu ▭
@@ -787,7 +787,7 @@ class Bar:
             self.shown_result = ""
             self.apply(st)
         except ApiError as e:
-            self.toast("⚠️ " + (str(e) or _("MSV ne répond pas.")), [], ms=12000)
+            self.toast("⚠️ " + (str(e) or _("FilCutPush ne répond pas.")), [], ms=12000)
 
     def pause_click(self) -> None:
         self._post("pause")
@@ -796,7 +796,7 @@ class Bar:
         try:
             self.apply(self.api.call("POST", path, {}))
         except ApiError as e:
-            self.toast("⚠️ " + (str(e) or _("MSV ne répond pas.")), [], ms=12000)
+            self.toast("⚠️ " + (str(e) or _("FilCutPush ne répond pas.")), [], ms=12000)
 
     def shoot(self, source: str) -> None:
         """Une seule photo à la fois : un double-clic ne fait pas deux fichiers."""
@@ -810,7 +810,7 @@ class Bar:
         self._tip_hide()
         self._close_toast()
 
-        # l'appel à MSV se fait dans un fil à part (la barre reste réactive) ; seul le fil principal touche à Tk
+        # l'appel à FilCutPush se fait dans un fil à part (la barre reste réactive) ; seul le fil principal touche à Tk
         done: queue.Queue = queue.Queue()
 
         def work():
@@ -818,7 +818,7 @@ class Bar:
                 res = self.api.call("POST", "capture", {"source": source, "lang": self.lang}, timeout=20)
                 done.put((res.get("path", ""), ""))
             except ApiError as e:
-                done.put(("", str(e) or _("MSV ne répond pas.")))
+                done.put(("", str(e) or _("FilCutPush ne répond pas.")))
 
         def wait():
             try:
@@ -871,7 +871,7 @@ class Bar:
         try:
             data = self.api.call("GET", f"sources?lang={self.lang}")
         except ApiError as e:
-            self.toast("⚠️ " + (str(e) or _("MSV ne répond pas.")), [])
+            self.toast("⚠️ " + (str(e) or _("FilCutPush ne répond pas.")), [])
             return
         menu = tk.Menu(self.root, tearoff=0)
         current = tk.StringVar(value=self.source)
@@ -901,7 +901,7 @@ class Bar:
 
     def gear_menu(self) -> None:
         menu = tk.Menu(self.root, tearoff=0)
-        menu.add_command(label=_("Ouvrir Screen Record dans MSV"),
+        menu.add_command(label=_("Ouvrir Screen Record dans FilCutPush"),
                          command=lambda: webbrowser.open(f"{self.api.base}{self.lang}/#screen-record"))
         menu.add_command(label=_("Ouvrir le dossier des enregistrements"),
                          command=lambda: open_path(self._out_dir()))
@@ -952,7 +952,7 @@ class Bar:
         win.geometry(f"+{x}+{y}")
 
     def privacy(self, on_ok: Callable[[], None]) -> None:
-        """Le même rappel que dans MSV, avant chaque enregistrement : Ok démarre, ✕ (ou Échap) annule."""
+        """Le même rappel que dans FilCutPush, avant chaque enregistrement : Ok démarre, ✕ (ou Échap) annule."""
         if self._dialog is not None:
             return
         k = self.k

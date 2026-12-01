@@ -1,4 +1,4 @@
-"""Montage Studio en ligne de commande (pratique pour automatiser).
+"""FilCutPush en ligne de commande (pratique pour automatiser).
 
 Exemples :
   python cli.py rendu projets/mon_projet.json -o sorties/final.mp4
@@ -59,7 +59,7 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    ap = argparse.ArgumentParser(description="Montage Studio Video (ligne de commande)")
+    ap = argparse.ArgumentParser(description="FilCutPush (ligne de commande)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("rendu", help="rendre un projet JSON")

@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/logo.svg" alt="Montage Studio Video" width="420"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo_dark.svg"><img src="assets/logo.svg" alt="FilCutPush" width="420"></picture></p>
 
-# Montage Studio Video (MSV)
+# FilCutPush
 
 Logiciel de montage vidéo **local** (rien n'est envoyé sur Internet), pensé pour produire vite des **Shorts 9:16**
 et des **vidéos YouTube 16:9** : montage manuel à la main, ou production **en série** à partir d'un tableau.
@@ -15,7 +15,7 @@ Interface dans le navigateur (Gradio), moteur FFmpeg, texte rendu avec Pillow : 
 
 | Système | Étapes |
 |---|---|
-| **Windows (recommandé)** | Télécharger **`MontageStudioVideo-<version>-Setup.exe`** dans les [Releases](https://github.com/jkaf-kafacK/MontageStudioVideo/releases), double-cliquer, puis lancer *Montage Studio Video* depuis le menu Démarrer. Pas besoin d'installer Python. |
+| **Windows (recommandé)** | Télécharger **`MontageStudioVideo-<version>-Setup.exe`** dans les [Releases](https://github.com/jkaf-kafacK/MontageStudioVideo/releases), double-cliquer, puis lancer *FilCutPush* depuis le menu Démarrer. Pas besoin d'installer Python. |
 | **Windows (développeurs)** | 1. Installer [Python 3.11+](https://www.python.org/downloads/) en cochant **« Add python.exe to PATH »**. 2. Double-cliquer sur `lancer_windows.bat`. |
 | **macOS / Linux** | 1. Avoir Python 3.11+. 2. Dans un terminal : `./lancer_mac_linux.sh` |
 
@@ -86,7 +86,7 @@ Le modèle (`small` ≈ 500 Mo) est téléchargé au premier usage. Avec une car
 | Extraire l'audio | Outils rapides | MP3 |
 | Transcription | Outils rapides | Audio/vidéo → `.srt` (Whisper) |
 | Effacer un logo | Outils rapides | Efface ou floute une zone sur toute la vidéo (vidéos dont tu as les droits) |
-| Logo MSV | Outils rapides | Ajoute ton logo en mémorisant sa position, pour l'enlever proprement ensuite |
+| Logo FilCutPush | Outils rapides | Ajoute ton logo en mémorisant sa position, pour l'enlever proprement ensuite |
 | **Voix off** | Voix off | Texte → voix avec **ElevenLabs** (ta clé API) ou **Kokoro / Piper** (gratuit, hors ligne) ; une piste par scène + `.srt` |
 | **Ma voix** | Voix off | Ta propre voix clonée sur ton PC à partir de 10 à 60 s d'enregistrement (avec consentement) |
 | Remplacer une voix | Voix off | Change la voix d'un clip existant, au même volume qu'un clip de référence |
@@ -178,11 +178,11 @@ python cli.py classement exemples/classement_exemple.json -o sorties/top5.mp4 --
 
 Pratique pour programmer un rendu de nuit (Planificateur de tâches Windows, cron).
 
-### Piloter MSV avec une IA (MCP)
+### Piloter FilCutPush avec une IA (MCP)
 
-`mcp_server.py` branche MSV sur une IA compatible MCP (Claude Desktop, Claude Code…). Tu écris par exemple
+`mcp_server.py` branche FilCutPush sur une IA compatible MCP (Claude Desktop, Claude Code…). Tu écris par exemple
 « Coupe les silences de mes 3 vidéos, ajoute des sous-titres en français et assemble-les en Short 9:16 » : l'IA
-appelle elle-même les outils de MSV.
+appelle elle-même les outils de FilCutPush.
 
 ```bash
 python mcp_server.py --installer   # une fois : SDK MCP, versions fixées avec empreintes (requirements-mcp.txt)
@@ -195,7 +195,7 @@ Outils : `lister_medias`, `infos_media`, `couper_silences`, `decouper`, `assembl
 - Les vidéos sont traitées sur ton PC et ne sont jamais envoyées à l'IA. Elle voit seulement ce que les outils lui
   renvoient : noms et chemins des fichiers, durées, textes transcrits.
 - Chaque outil crée un nouveau fichier dans `sorties/mcp` : tes fichiers d'origine ne sont jamais modifiés.
-- L'interface de MSV n'a pas besoin d'être ouverte.
+- L'interface de FilCutPush n'a pas besoin d'être ouverte.
 
 **ChatGPT** (mode développeur) n'accepte qu'une adresse HTTPS sur Internet :
 
@@ -205,7 +205,7 @@ ngrok http 8765                    # tunnel : donne une adresse https://… vers
 ```
 
 Dans ChatGPT, crée un connecteur avec l'adresse `https://<domaine-du-tunnel>/<clé>/mcp`, sans authentification :
-la clé est dans l'adresse. **Cette adresse est un mot de passe** : elle donne accès aux outils de MSV et à tes
+la clé est dans l'adresse. **Cette adresse est un mot de passe** : elle donne accès aux outils de FilCutPush et à tes
 fichiers vidéo. Ferme le tunnel quand tu as fini. Si elle a fuité, change-la avec
 `python mcp_server.py --http --nouvelle-cle`.
 
@@ -330,7 +330,7 @@ plus être publiée (tag `v*`) si l'audit ou les tests échouent.
 
 ## 8. Licences
 
-Montage Studio est un logiciel libre distribué sous **GPL-3.0-or-later** (fichier `LICENSE`) : tu peux l'utiliser,
+FilCutPush est un logiciel libre distribué sous **GPL-3.0-or-later** (fichier `LICENSE`) : tu peux l'utiliser,
 le modifier, le redistribuer et même le vendre, à condition de garder la même licence et de fournir le code source.
 Cette licence est imposée par FFmpeg (compilé avec x264, sous GPL).
 

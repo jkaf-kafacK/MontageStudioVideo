@@ -1,7 +1,7 @@
 [package]
 name = "msv-editeur"
 version = "1.0.0"
-description = "Montage Studio Video : l'éditeur dans sa propre fenêtre"
+description = "FilCutPush : l'éditeur dans sa propre fenêtre"
 edition = "2021"
 publish = false
 

@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/logo.svg" alt="Montage Studio" width="380"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo_dark.svg"><img src="assets/logo.svg" alt="FilCutPush" width="380"></picture></p>
 
-# Montage Studio : documentation complète
+# FilCutPush : documentation complète
 
 Ce document explique **ce que fait l'application, comment s'en servir, comment elle est construite**, puis contient
 **tout le code source**, fichier par fichier.
@@ -12,7 +12,7 @@ Ce document explique **ce que fait l'application, comment s'en servir, comment e
 ## Sommaire
 
 **Partie 1 : explications**
-1. [Ce que fait Montage Studio](#1-ce-que-fait-montage-studio)
+1. [Ce que fait FilCutPush](#1-ce-que-fait-montage-studio)
 2. [Installer et lancer](#2-installer-et-lancer)
 3. [Utiliser l'application](#3-utiliser-lapplication)
 4. [Organisation des fichiers](#4-organisation-des-fichiers)
@@ -31,9 +31,9 @@ Ce document explique **ce que fait l'application, comment s'en servir, comment e
 
 # Partie 1 : explications
 
-## 1. Ce que fait Montage Studio
+## 1. Ce que fait FilCutPush
 
-Montage Studio est un **logiciel de montage vidéo qui tourne entièrement sur ton ordinateur** (rien n'est envoyé sur
+FilCutPush est un **logiciel de montage vidéo qui tourne entièrement sur ton ordinateur** (rien n'est envoyé sur
 Internet). Il est pensé pour produire vite :
 
 - des **Shorts verticaux 9:16** (YouTube Shorts, TikTok, Reels) ;
@@ -68,7 +68,7 @@ cochant **« Add python.exe to PATH »**.
 
 | Méthode | Comment |
 |---|---|
-| **Raccourci du Bureau** | Double-clic sur **Montage Studio** (icône violette [ ▶ ]). |
+| **Raccourci du Bureau** | Double-clic sur **FilCutPush** (icône violette [ ▶ ]). |
 | **Windows** | Double-clic sur `lancer_windows.bat`. |
 | **macOS / Linux** | Dans un terminal : `./lancer_mac_linux.sh` |
 | **À la main** | `.venv\Scripts\python.exe app.py` |
@@ -144,7 +144,7 @@ Un modèle (le style) + un tableau CSV ou un dossier (le contenu) = autant de vi
 - **C · Extraire l'audio en MP3.**
 - **D · Transcrire en `.srt`** avec Whisper.
 - **E · Effacer un logo** : efface ou floute une zone sur toute la vidéo (vidéos dont on a les droits).
-- **F · Logo MSV** : ajoute le logo en mémorisant sa position, pour l'enlever ensuite exactement.
+- **F · Logo FilCutPush** : ajoute le logo en mémorisant sa position, pour l'enlever ensuite exactement.
 
 ### Onglet « Aide »
 Rappel des étapes, du format CSV, des modes de sous-titres, des scènes, des calques, du classement, de la voix off
@@ -246,7 +246,7 @@ série peuvent réutiliser exactement le même moteur.
 | `core/errors.py` | Transforme une exception en message « ce qui s'est passé + que faire ». | `user_message()` |
 | `core/paths.py` | Dossiers de données selon le mode (dépôt, installé, `MSV_DATA_DIR`). | `MEDIA_DIR`, `OUT_DIR`, `template_names()` |
 | `cli.py` | Commandes `rendu`, `serie`, `dossier`, `voix`, `voix-liste`, `classement`. | `main()` |
-| `assets/make_logo.py` | Génère le logo dans tous les formats à partir d'une seule géométrie. | `mark_svg()`, `mark_png()`, `lockup_png()` |
+| `assets/make_logo.py` | Génère le logo FilCutPush dans tous les formats à partir d'une seule géométrie. | `icon_svg()`, `lockup_svg()`, `mark_png()`, `icon_png()`, `lockup_png()` |
 
 ---
 
@@ -423,19 +423,21 @@ Options de `app.py` : `--port 7870` (port précis), `--no-browser` (ne pas ouvri
 
 ## 11. Le logo
 
-Le symbole **[ ▶ ]** associe un triangle « lecture » (la vidéo) et deux crochets de coupe (le montage), sur un dégradé
-violet → indigo, avec un triangle ambre.
+Le logo **FilCutPush** (« Capture, cut and push ») : un symbole fait de traits droits aux bouts arrondis et d'un
+point, en noir sur fond clair et en blanc sur fond sombre ; le nom est en police Inter (`fonts/Inter.ttf`).
 
 | Fichier (`assets/`) | Usage |
 |---|---|
 | `logo.svg`, `logo.png` | logo complet, fond clair |
 | `logo_dark.svg`, `logo_dark.png` | logo complet, fond sombre |
-| `logo_icon.svg`, `logo_icon.png` | icône carrée 512 px (avatar YouTube, réseaux) |
+| `logo_icon.svg`, `logo_icon.png` | icône carrée 512 px, symbole sur un carré blanc arrondi (avatar YouTube, réseaux) |
 | `favicon.png` | icône de l'onglet du navigateur |
 | `montage_studio.ico` | icône Windows (raccourci du Bureau), 16 à 256 px |
+| `../desktop/src-tauri/icons/` | icônes de l'application de bureau (mêmes fichiers que `tauri icon`) |
 
 Pour modifier les couleurs ou la forme : change les constantes en haut de `assets/make_logo.py`, puis lance
-`.venv\Scripts\python.exe assets/make_logo.py`. Tous les fichiers sont régénérés.
+`uv run --no-project --with fonttools --with pillow --with numpy python assets/make_logo.py`. Tous les fichiers
+sont régénérés (fontTools écrit le nom en tracés dans les SVG ; sans lui, le nom reste un texte en police Inter).
 
 ---
 
@@ -606,7 +608,7 @@ pandas>=2.0
 L'interface Gradio et le serveur web. Sections : utilitaires, conversion réglages ⇄ projet, actions des boutons (médiathèque, rendu, projets, série, outils), style (CSS + thème), construction de l'interface `_build_ui(lang)`, puis serveur multilingue `build_app()`.
 
 ````python
-"""Montage Studio : interface locale de montage vidéo (Gradio + FFmpeg).
+"""FilCutPush : interface locale de montage vidéo (Gradio + FFmpeg).
 
 Lancer :  python app.py      puis ouvrir http://127.0.0.1:7860
 Interface en 4 langues : /fr/, /en/, /it/, /es/ (la racine choisit d'après le navigateur ou le dernier choix).
@@ -1169,7 +1171,7 @@ def entete(lang: str) -> str:
 <div id="entete">
   <div class="marque">{LOGO_SVG}</div>
   <div class="titres">
-    <h1>Montage<span>Studio</span></h1>
+    <h1>FilCutPush</h1>
     <p>{_("Montage vidéo local pour Shorts et vidéos YouTube, propulsé par FFmpeg.")}</p>
   </div>
   <div class="droite">
@@ -1213,7 +1215,7 @@ def build_ui(lang: str = DEFAULT_LANG) -> gr.Blocks:
 def _build_ui(lang: str) -> gr.Blocks:
     FIELDS.clear()
     L = functools.partial(bind, lang=lang)
-    with gr.Blocks(title="Montage Studio") as demo:
+    with gr.Blocks(title="FilCutPush") as demo:
         gr.HTML(entete(lang))
         lib = gr.State([])
 
@@ -1466,7 +1468,7 @@ def _build_ui(lang: str) -> gr.Blocks:
             gr.Markdown(help_text())
             gr.Markdown(f"{_('FFmpeg utilisé')} : `{ff.ffmpeg_exe()}`  \nWhisper : "
                         f"{_('installé ✅') if subs.whisper_available() else _('non installé (optionnel)')}")
-        pied = _("Montage Studio · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet")
+        pied = _("FilCutPush · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet")
         gr.HTML(f"<div id='pied'>{pied}</div>")
 
         # ------------------------------------------------------------- événements
@@ -1545,14 +1547,14 @@ if __name__ == "__main__":
 
     import uvicorn
 
-    ap = argparse.ArgumentParser(description="Montage Studio")
+    ap = argparse.ArgumentParser(description="FilCutPush")
     ap.add_argument("--port", type=int, default=None, help="par défaut : premier port libre à partir de 7860")
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
     port = a.port or free_port()
     url = f"http://127.0.0.1:{port}/"
     app = build_app()
-    print(f"Montage Studio : {url}  (FR {url}fr/ · EN {url}en/ · IT {url}it/ · ES {url}es/)")
+    print(f"FilCutPush : {url}  (FR {url}fr/ · EN {url}en/ · IT {url}it/ · ES {url}es/)")
     if not a.no_browser:
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
@@ -1568,7 +1570,7 @@ if __name__ == "__main__":
 Ligne de commande : `rendu`, `serie`, `dossier`. Réutilise le même moteur que l'interface.
 
 ````python
-"""Montage Studio en ligne de commande (pratique pour automatiser).
+"""FilCutPush en ligne de commande (pratique pour automatiser).
 
 Exemples :
   python cli.py rendu projets/mon_projet.json -o sorties/final.mp4
@@ -1597,7 +1599,7 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    ap = argparse.ArgumentParser(description="Montage Studio (ligne de commande)")
+    ap = argparse.ArgumentParser(description="FilCutPush (ligne de commande)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("rendu", help="rendre un projet JSON")
@@ -3064,10 +3066,10 @@ _STRINGS: list[tuple[str, str, str, str]] = [
      "Edición de vídeo local para Shorts y vídeos de YouTube, con FFmpeg."),
     ("100 % local", "100% local", "100% locale", "100 % local"),
     ("Langue de l'interface", "Interface language", "Lingua dell'interfaccia", "Idioma de la interfaz"),
-    ("Montage Studio · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet",
-     "Montage Studio · everything is processed on your computer, nothing is sent to the Internet",
-     "Montage Studio · tutto viene elaborato sul tuo computer, niente viene inviato su Internet",
-     "Montage Studio · todo se procesa en tu ordenador, no se envía nada a Internet"),
+    ("FilCutPush · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet",
+     "FilCutPush · everything is processed on your computer, nothing is sent to the Internet",
+     "FilCutPush · tutto viene elaborato sul tuo computer, niente viene inviato su Internet",
+     "FilCutPush · todo se procesa en tu ordenador, no se envía nada a Internet"),
     ("Montage", "Editor", "Montaggio", "Edición"),
     ("Shorts en série", "Batch Shorts", "Shorts in serie", "Shorts en serie"),
     ("Outils rapides", "Quick tools", "Strumenti rapidi", "Herramientas rápidas"),
@@ -3552,7 +3554,7 @@ Fichier vide qui fait de `core/` un paquet Python.
 Génère le logo (SVG, PNG, ICO) à partir d'une seule géométrie.
 
 ````python
-"""Génère le logo de Montage Studio (SVG, PNG, ICO) à partir d'une seule géométrie.
+"""Génère le logo de FilCutPush (SVG, PNG, ICO) à partir d'une seule géométrie.
 
 Lancer :  python assets/make_logo.py
 Symbole : un triangle « lecture » encadré par deux crochets de coupe [ ▶ ] = montage vidéo.

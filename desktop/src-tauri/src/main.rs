@@ -1,10 +1,10 @@
 // Pas de fenêtre de console en version finale (l'application n'a que sa fenêtre)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! MSV Éditeur : l'éditeur de Montage Studio Video dans sa propre fenêtre, sans navigateur.
+//! FilCutPush Éditeur : l'éditeur de FilCutPush dans sa propre fenêtre, sans navigateur.
 //!
-//! Au lancement, l'application démarre MSV (son lanceur habituel, sans fenêtre noire ni navigateur), lit l'adresse
-//! qu'il annonce, attend qu'il réponde, puis affiche son éditeur (/editeur) dans la fenêtre. À la fermeture, MSV
-//! est arrêté avec tout ce qu'il a lancé. Si MSV Pro tourne déjà (port 7870), la fenêtre s'en sert directement.
+//! Au lancement, l'application démarre FilCutPush (son lanceur habituel, sans fenêtre noire ni navigateur), lit l'adresse
+//! qu'il annonce, attend qu'il réponde, puis affiche son éditeur (/editeur) dans la fenêtre. À la fermeture, FilCutPush
+//! est arrêté avec tout ce qu'il a lancé. Si FilCutPush Pro tourne déjà (port 7870), la fenêtre s'en sert directement.
 //!
 //! Lanceur cherché à partir du dossier du programme, puis dans les dossiers parents :
 //!   lancer_msv.bat          version installée (l'édition dépend du fichier app\EDITION)
@@ -31,7 +31,7 @@ const PRO_PORT: u16 = 7870;
 const START_TIMEOUT: Duration = Duration::from_secs(15 * 60); // 1re configuration : téléchargements
 const KEEP_LINES: usize = 40;
 
-/// MSV lancé par l'application (arrêté à la fermeture) ; None si on utilise un MSV déjà ouvert.
+/// FilCutPush lancé par l'application (arrêté à la fermeture) ; None si on utilise un FilCutPush déjà ouvert.
 #[derive(Default)]
 struct Server {
     child: Mutex<Option<Child>>,
@@ -49,7 +49,7 @@ fn status(win: &WebviewWindow, text: &str, error: bool, log: &str) {
     let _ = win.eval(&js);
 }
 
-/// Réponse d'une adresse locale de MSV si elle répond « 200 », sinon None.
+/// Réponse d'une adresse locale de FilCutPush si elle répond « 200 », sinon None.
 fn http_get(port: u16, path: &str) -> Option<String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(400)).ok()?;
@@ -92,7 +92,7 @@ fn log_path() -> PathBuf {
     dir.join("editeur-bureau.log")
 }
 
-/// Port de l'adresse « http://127.0.0.1:PORT/ » annoncée par MSV dans une ligne de sa sortie.
+/// Port de l'adresse « http://127.0.0.1:PORT/ » annoncée par FilCutPush dans une ligne de sa sortie.
 fn find_port(line: &str) -> Option<u16> {
     const START: &str = "http://127.0.0.1:";
     let i = line.find(START)? + START.len();
@@ -100,7 +100,7 @@ fn find_port(line: &str) -> Option<u16> {
     digits.parse().ok()
 }
 
-/// Lit une sortie de MSV ligne par ligne : journal, dernières lignes, et port annoncé.
+/// Lit une sortie de FilCutPush ligne par ligne : journal, dernières lignes, et port annoncé.
 fn pump<R: Read>(r: R, lines: Lines, log: Arc<Mutex<Option<File>>>, tx: Option<mpsc::Sender<u16>>) {
     let mut reader = BufReader::new(r);
     let mut buf = Vec::new();
@@ -139,10 +139,10 @@ fn start(app: AppHandle, win: WebviewWindow, libre: bool) {
     thread::sleep(Duration::from_millis(500)); // laisse l'écran de démarrage s'afficher
     let pro_open = http_get(PRO_PORT, "/api/editeur/config").is_some_and(|b| b.contains("\"edition\":\"pro\""));
     if !libre && pro_open {
-        return open_editor(&win, PRO_PORT); // MSV Pro est déjà ouvert : on s'en sert
+        return open_editor(&win, PRO_PORT); // FilCutPush Pro est déjà ouvert : on s'en sert
     }
     let Some(launcher) = find_launcher(libre) else {
-        let msg = "MSV est introuvable : place MSV-Editeur.exe dans le dossier de Montage Studio Video \
+        let msg = "FilCutPush est introuvable : place MSV-Editeur.exe dans le dossier de FilCutPush \
                    (à côté de lancer_msv.bat), ou indique ce dossier dans la variable MSV_APP_DIR.";
         return status(&win, msg, true, "");
     };
@@ -160,7 +160,7 @@ fn start(app: AppHandle, win: WebviewWindow, libre: bool) {
         .stderr(Stdio::piped());
     let mut child = match cmd.spawn() {
         Ok(c) => c,
-        Err(e) => return status(&win, &format!("Impossible de lancer MSV : {e}"), true, ""),
+        Err(e) => return status(&win, &format!("Impossible de lancer FilCutPush : {e}"), true, ""),
     };
     let lines: Lines = Arc::new(Mutex::new(Vec::new()));
     let (tx, rx) = mpsc::channel::<u16>();
@@ -190,7 +190,7 @@ fn start(app: AppHandle, win: WebviewWindow, libre: bool) {
         }
         if !setup_shown && lines.lock().unwrap().iter().any(|l| l.to_lowercase().contains("premi")) {
             setup_shown = true; // « Premiere configuration » / « Premiere installation »
-            status(&win, "Première configuration de MSV : quelques minutes, une seule fois. Laisse cette fenêtre ouverte.", false, "");
+            status(&win, "Première configuration de FilCutPush : quelques minutes, une seule fois. Laisse cette fenêtre ouverte.", false, "");
         }
         let exited = app
             .state::<Server>()
@@ -205,19 +205,19 @@ fn start(app: AppHandle, win: WebviewWindow, libre: bool) {
                 port = Some(p);
             }
             if let Some(p) = port.filter(|p| http_get(*p, "/msv-ping").is_some()) {
-                return open_editor(&win, p); // MSV était déjà ouvert : sa copie existante sert
+                return open_editor(&win, p); // FilCutPush était déjà ouvert : sa copie existante sert
             }
-            let msg = format!("MSV s'est arrêté avant d'être prêt. Journal complet : {}", log_file.display());
+            let msg = format!("FilCutPush s'est arrêté avant d'être prêt. Journal complet : {}", log_file.display());
             return status(&win, &msg, true, &tail(&lines));
         }
         if t0.elapsed() > START_TIMEOUT {
-            let msg = format!("MSV ne répond pas. Journal complet : {}", log_file.display());
+            let msg = format!("FilCutPush ne répond pas. Journal complet : {}", log_file.display());
             return status(&win, &msg, true, &tail(&lines));
         }
     }
 }
 
-/// Arrête MSV et tout ce qu'il a lancé (rendus FFmpeg, barre flottante…), seulement s'il a été lancé ici.
+/// Arrête FilCutPush et tout ce qu'il a lancé (rendus FFmpeg, barre flottante…), seulement s'il a été lancé ici.
 fn stop(app: &AppHandle) {
     let Some(mut child) = app.state::<Server>().child.lock().unwrap().take() else { return };
     if matches!(child.try_wait(), Ok(None)) {
@@ -241,7 +241,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("impossible de démarrer MSV Éditeur")
+        .expect("impossible de démarrer FilCutPush Éditeur")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 stop(app);

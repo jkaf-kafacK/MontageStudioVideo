@@ -1,4 +1,4 @@
-"""Webcam en direct : images de l'enregistreur (MJPEG), adresses locales, schéma de MSV, fenêtre de la barre."""
+"""Webcam en direct : images de l'enregistreur (MJPEG), adresses locales, schéma de FilCutPush, fenêtre de la barre."""
 from __future__ import annotations
 
 import gc
@@ -203,7 +203,7 @@ def test_fenetre_webcam_de_la_barre(tmp_path):
                 master.update()
                 time.sleep(0.02)
 
-        def etat(st: dict) -> None:                                          # MSV répond le même état à la barre
+        def etat(st: dict) -> None:                                          # FilCutPush répond le même état à la barre
             api.state = st
             bar.apply(st)
 

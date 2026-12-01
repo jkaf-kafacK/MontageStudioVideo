@@ -16,7 +16,7 @@ journal_erreurs*.log
 
 # Voix off : clé API ElevenLabs et voix Piper téléchargées (ne jamais publier)
 voix_config.json
-# Licence MSV Pro activée sur cet ordinateur (ne jamais publier)
+# Licence FilCutPush Pro activée sur cet ordinateur (ne jamais publier)
 licence_pro.txt
 modeles_voix/
 *.mp3
@@ -27,7 +27,7 @@ voix_clonees/
 # Modèles d'IA téléchargés au premier usage (YuNet, MODNet) : vérifiés par empreinte, jamais dans le dépôt
 modeles_vision/
 
-# Réglages personnels écrits par MSV sur cet ordinateur (core/paths.py : PRIVATE_DIR, DATA_DIR)
+# Réglages personnels écrits par FilCutPush sur cet ordinateur (core/paths.py : PRIVATE_DIR, DATA_DIR)
 barre.json
 screen_record_options.json
 charte_miniatures.json

@@ -4,7 +4,7 @@
 
 Le FFmpeg de développement est une build GPL : en édition pro, les tests le déclarent « non GPL » (is_gpl_build)
 pour pouvoir l'utiliser ; le garde-fou check_edition, lui, reste actif et refuse tout encodeur ou filtre GPL dans
-les commandes lancées par MSV.
+les commandes lancées par FilCutPush.
 
 Avec une vraie build LGPL, rien n'est simulé :
     set MONTAGE_FFMPEG=C:\\chemin\\ffmpeg-lgpl\\bin\\ffmpeg.exe
@@ -492,7 +492,7 @@ def test_lock_pro_sans_gpl():
                                                     (None, "requirements.lock", "venv")])
 def test_lanceur_choisit_l_edition(tmp_path, edition_txt, lock, venv):
     """Lanceur macOS / Linux exécuté pour de vrai, avec un faux uv qui note ce qu'on lui demande."""
-    ici = tmp_path / "Montage Studio"
+    ici = tmp_path / "FilCutPush"
     (ici / "app").mkdir(parents=True)
     (ici / "ffmpeg").mkdir()
     for f in ("requirements.lock", "requirements-pro.lock"):

@@ -1,4 +1,4 @@
-"""Barre flottante (programme tkinter) : calculs, appels à MSV, boutons selon l'état, rappel, messages, capture."""
+"""Barre flottante (programme tkinter) : calculs, appels à FilCutPush, boutons selon l'état, rappel, messages, capture."""
 from __future__ import annotations
 
 import gc
@@ -92,10 +92,10 @@ def test_appels_http_avec_la_cle(monkeypatch):
         th.join(5)
     with pytest.raises(fb.ApiError) as e:
         fb.Api(f"http://127.0.0.1:{port}", barapi.TOKEN, "it").call("GET", "etat", timeout=0.5)
-    assert e.value.status == 0                                                  # MSV fermé
+    assert e.value.status == 0                                                  # FilCutPush fermé
 
 
-# --------------------------------------------------------------------------- la barre, avec un faux MSV
+# --------------------------------------------------------------------------- la barre, avec un faux FilCutPush
 class FakeApi:
     base = "http://127.0.0.1:7860/"
 
@@ -280,7 +280,7 @@ def _slow_capture(api, copied):
 
     def call(method, path, body=None, timeout=3.0):
         if path == "capture":
-            time.sleep(0.3)                                          # MSV prend la photo (dans un autre fil)
+            time.sleep(0.3)                                          # FilCutPush prend la photo (dans un autre fil)
             api.calls.append((method, path, body))
             return {"path": "C:/x/capture_20261119_101500.png"}
         return real(method, path, body, timeout)

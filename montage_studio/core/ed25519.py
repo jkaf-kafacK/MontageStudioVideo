@@ -1,6 +1,6 @@
 """Signature Ed25519 (RFC 8032) en Python pur : aucune bibliothèque à installer.
 
-Sert aux clés de licence de MSV Pro (core/licence.py) : le vendeur signe avec sa clé privée (outils/licence_vendeur.py),
+Sert aux clés de licence de FilCutPush Pro (core/licence.py) : le vendeur signe avec sa clé privée (outils/licence_vendeur.py),
 l'application vérifie avec la clé publique. Lent pour de gros volumes (quelques millisecondes par opération), largement
 suffisant pour vérifier une licence.
 """

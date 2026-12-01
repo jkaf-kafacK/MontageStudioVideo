@@ -6,8 +6,8 @@ vidéos » de la page /miniature).
   2. les visages y sont cherchés : images « personne » (grand visage) et images « décor » (pas de visage) ;
   3. chaque modèle reçoit les images qui lui conviennent (ROLES), en variant les vidéos d'un modèle à l'autre ;
   4. l'exemple est dessiné avec les textes d'exemple du modèle et rangé dans sorties/miniatures/exemples/<modèle>.jpg,
-     avec ses réglages (<modèle>.json). La galerie de la page les montre à la place des illustrations de MSV.
-Sans licence MSV Pro, les exemples portent le filigrane de l'aperçu ; sans ONNX Runtime, ils sont faits sans détourage IA.
+     avec ses réglages (<modèle>.json). La galerie de la page les montre à la place des illustrations de FilCutPush.
+Sans licence FilCutPush Pro, les exemples portent le filigrane de l'aperçu ; sans ONNX Runtime, ils sont faits sans détourage IA.
 """
 from __future__ import annotations
 
@@ -152,6 +152,6 @@ def build(progress=None) -> dict:
         if progress:
             progress(0.6 + 0.4 * (i + 1) / len(keys), f"Exemple « {miniature.TEMPLATES[key]['name']} »")
     (dest / "LISEZMOI.txt").write_text(
-        "Exemples des modèles de miniature, créés par MSV avec tes vidéos le " + time.strftime("%d/%m/%Y à %H:%M")
+        "Exemples des modèles de miniature, créés par FilCutPush avec tes vidéos le " + time.strftime("%d/%m/%Y à %H:%M")
         + ".\nLe fichier .json de chaque exemple garde ses réglages (vidéo et moment utilisés).\n", encoding="utf-8")
     return {"dossier": str(dest), "exemples": made, "videos": sorted({x["video"] for x in people + scenes})}

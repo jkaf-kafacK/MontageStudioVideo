@@ -2,7 +2,7 @@
 
 Rien n'est envoyé sur Internet : un petit serveur séparé de l'application rend accessibles, aux appareils du même
 réseau (téléphone, autre ordinateur), uniquement les vidéos partagées explicitement. Chaque lien contient un jeton
-aléatoire impossible à deviner ; « Arrêter le partage » ferme le serveur. L'application MSV elle-même reste
+aléatoire impossible à deviner ; « Arrêter le partage » ferme le serveur. L'application FilCutPush elle-même reste
 accessible uniquement depuis cet ordinateur (garde LocalOnly).
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ border-radius:14px;background:#000}}h1{{font-size:1.1rem;margin:0 0 12px;font-we
 margin-top:14px;padding:10px 18px;border-radius:10px;background:#A85F05;color:#fff;text-decoration:none;
 font-weight:700}}small{{display:block;margin-top:14px;color:#B3AA9E}}</style></head><body><main>
 <h1>{title}</h1><video src="/{token}/video.mp4" controls playsinline preload="metadata"></video>
-<a href="/{token}/video.mp4?download=1">Download</a><small>Shared from Montage Studio Video · Screen Record</small>
+<a href="/{token}/video.mp4?download=1">Download</a><small>Shared from FilCutPush · Screen Record</small>
 </main></body></html>"""
 
 

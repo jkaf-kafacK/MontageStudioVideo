@@ -1,7 +1,7 @@
 """Barre flottante de Screen Record : lancement du programme (core/floatbar.py) et adresses qu'il appelle.
 
-La barre est un petit programme à part (tkinter), toujours au premier plan, qui commande l'enregistreur de MSV
-par des adresses locales /msv-barre/… protégées par une clé secrète tirée au lancement de MSV (en plus de la garde
+La barre est un petit programme à part (tkinter), toujours au premier plan, qui commande l'enregistreur de FilCutPush
+par des adresses locales /msv-barre/… protégées par une clé secrète tirée au lancement de FilCutPush (en plus de la garde
 LocalOnly d'app.py : un site web ne peut ni appeler ces adresses ni connaître la clé).
 """
 from __future__ import annotations
@@ -184,7 +184,7 @@ def cam_response() -> Response:
 
 
 def webcam_router() -> APIRouter:
-    """Aperçu de la webcam pour la page de MSV. En plus de la garde LocalOnly d'app.py : en-tête X-MSV-Apercu
+    """Aperçu de la webcam pour la page de FilCutPush. En plus de la garde LocalOnly d'app.py : en-tête X-MSV-Apercu
     obligatoire (une image <img> d'un autre site ne peut pas l'envoyer) et appel du même site seulement."""
     r = APIRouter(prefix="/msv-webcam", include_in_schema=False)
 

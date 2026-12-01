@@ -1,6 +1,6 @@
-<p align="center"><img src="montage_studio/assets/logo.svg" alt="Montage Studio Video" width="420"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="montage_studio/assets/logo_dark.svg"><img src="montage_studio/assets/logo.svg" alt="FilCutPush" width="420"></picture></p>
 
-# Montage Studio Video (MSV)
+# FilCutPush
 
 Logiciel de montage vidéo **local** (rien n'est envoyé sur Internet), pensé pour produire vite des **Shorts 9:16**
 et des **vidéos YouTube 16:9** : montage manuel à la main, ou production **en série** à partir d'un tableau.
@@ -13,7 +13,7 @@ Interface dans le navigateur (Gradio), moteur FFmpeg, texte rendu avec Pillow : 
 
 | Système | Étapes |
 |---|---|
-| **Windows (recommandé)** | Télécharger **`MontageStudioVideo-<version>-Setup.exe`** dans les [Releases](https://github.com/jkaf-kafacK/MontageStudioVideo/releases), double-cliquer, puis lancer *Montage Studio Video* depuis le menu Démarrer. Pas besoin d'installer Python. |
+| **Windows (recommandé)** | Télécharger **`MontageStudioVideo-<version>-Setup.exe`** dans les [Releases](https://github.com/jkaf-kafacK/MontageStudioVideo/releases), double-cliquer, puis lancer *FilCutPush* depuis le menu Démarrer. Pas besoin d'installer Python. |
 | **Windows (développeurs)** | 1. Installer [Python 3.11+](https://www.python.org/downloads/) en cochant **« Add python.exe to PATH »**. 2. Double-cliquer sur `lancer_windows.bat`. |
 | **macOS / Linux** | 1. Avoir Python 3.11+. 2. Dans un terminal : `./lancer_mac_linux.sh` |
 
@@ -234,7 +234,7 @@ plus être publiée (tag `v*`) si l'audit ou les tests échouent.
 
 ## 8. Licences
 
-Montage Studio est un logiciel libre distribué sous **GPL-3.0-or-later** (fichier `LICENSE`) : tu peux l'utiliser,
+FilCutPush est un logiciel libre distribué sous **GPL-3.0-or-later** (fichier `LICENSE`) : tu peux l'utiliser,
 le modifier, le redistribuer et même le vendre, à condition de garder la même licence et de fournir le code source.
 Cette licence est imposée par FFmpeg (compilé avec x264, sous GPL).
 

@@ -1,4 +1,4 @@
-"""Clé de licence de MSV Pro : vérifiée hors ligne (signature Ed25519, aucune connexion Internet).
+"""Clé de licence de FilCutPush Pro : vérifiée hors ligne (signature Ed25519, aucune connexion Internet).
 
 Une clé ressemble à « MSV-PRO-<contenu>.<signature> » (base64 url). Le contenu dit à qui elle a été vendue, quand,
 et jusqu'à quand (vide : licence permanente). Seul le vendeur, avec sa clé privée (outils/licence_vendeur.py), peut en
@@ -6,9 +6,9 @@ créer ; l'application ne contient que la clé publique.
 
 Les extras de la version pro (FEATURES : éditeur vidéo, export 4K, export en série, export vers Premiere Pro et
 DaVinci Resolve, miniatures Pro, Shorts automatiques)
-demandent l'édition pro ET une licence active. Le reste de MSV fonctionne sans licence.
+demandent l'édition pro ET une licence active. Le reste de FilCutPush fonctionne sans licence.
 
-Limite : MSV est écrit en Python, dont le code se lit et se modifie ; la clé décourage la copie sans l'empêcher
+Limite : FilCutPush est écrit en Python, dont le code se lit et se modifie ; la clé décourage la copie sans l'empêcher
 (une protection forte demanderait du code compilé ou une vérification par un serveur).
 """
 from __future__ import annotations
@@ -55,7 +55,7 @@ def decode(key: str) -> dict:
     coupée dans un e-mail) sont ignorés."""
     key = "".join(str(key or "").split())
     if not key.startswith(PREFIX) or "." not in key:
-        raise ValueError(_("Ce n'est pas une clé MSV Pro (elle commence par « MSV-PRO- »)."))
+        raise ValueError(_("Ce n'est pas une clé FilCutPush Pro (elle commence par « MSV-PRO- »)."))
     body_txt, _sep, sig_txt = key[len(PREFIX):].partition(".")
     try:
         body, sig = _b64d(body_txt), _b64d(sig_txt)
@@ -68,7 +68,7 @@ def decode(key: str) -> dict:
     except ValueError:
         raise ValueError(_("Clé non valide : recopie-la en entier, sans rien changer."))
     if info.get("p") != PRODUCT:
-        raise ValueError(_("Cette clé n'est pas une licence MSV Pro."))
+        raise ValueError(_("Cette clé n'est pas une licence FilCutPush Pro."))
     if info.get("exp") and date.fromisoformat(info["exp"]) < date.today():
         raise ValueError(_("Cette licence a expiré le {date}.", date=info["exp"]))
     return info
@@ -114,7 +114,7 @@ def require(feature: str) -> None:
         return
     what = _(FEATURES.get(feature, "Cette fonction"))
     if not edition.is_pro():
-        raise UserError(_("{what} fait partie de MSV Pro.", what=what),
-                        _("Bouton « ⭐ Passer à Pro » en haut de MSV."))
-    raise UserError(_("{what} demande une licence MSV Pro active.", what=what),
-                    _("Colle ta clé de licence dans la page « Licence » (bouton 🔑 en haut de MSV)."))
+        raise UserError(_("{what} fait partie de FilCutPush Pro.", what=what),
+                        _("Bouton « ⭐ Passer à Pro » en haut de FilCutPush."))
+    raise UserError(_("{what} demande une licence FilCutPush Pro active.", what=what),
+                    _("Colle ta clé de licence dans la page « Licence » (bouton 🔑 en haut de FilCutPush)."))
