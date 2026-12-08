@@ -19,7 +19,8 @@
      recouvre (en % de l'image : t/b/l/r = bord haut, bas, gauche, droit ; w/h = taille ; rond = cercle). */
   const DESTS = [
     { id: "youtube", app: "YouTube", nom: "Miniature de vidéo", court: "YouTube", fmt: "16:9", taille: [1920, 1080], zones: "duree" },
-    { id: "shorts", app: "YouTube", nom: "Miniature de Shorts", court: "Shorts", fmt: "9:16", taille: [1080, 1920] },
+    { id: "shorts", app: "YouTube", nom: "Miniature de Shorts", court: "Shorts", fmt: "9:16", taille: [1080, 1920], zones: [
+      { b: 0, h: 18, txt: "Titre et nombre de vues (étagère Shorts sur mobile)" }] },
     { id: "wa-statut", app: "WhatsApp", nom: "Statut WhatsApp", court: "Statut WhatsApp", fmt: "9:16", taille: [1080, 1920], zones: [
       { t: 0, h: 9, txt: "Nom et barre de progression" }, { b: 0, h: 11, txt: "Champ « Répondre »" }] },
     { id: "ig-carre", app: "Instagram", nom: "Publication carrée", court: "Insta carré", fmt: "1:1", taille: [1080, 1080], zones: [
@@ -29,6 +30,9 @@
     { id: "ig-34", app: "Instagram", nom: "Publication 3:4 (grille du profil)", court: "Insta grille", fmt: "3:4", taille: [1080, 1440] },
     { id: "ig-story", app: "Instagram", nom: "Story ou Reel Instagram", court: "Story / Reel", fmt: "9:16", taille: [1080, 1920], zones: [
       { t: 0, h: 13, txt: "Nom du compte" }, { b: 0, h: 18, txt: "Champ « Envoyer un message » et boutons" }] },
+    { id: "tiktok", app: "TikTok", nom: "Couverture de vidéo TikTok", court: "TikTok", fmt: "9:16", taille: [1080, 1920], zones: [
+      { t: 0, h: 12.5, txt: "Coupé dans la grille du profil (3:4)" }, { b: 0, h: 12.5, txt: "Coupé dans la grille du profil (3:4)" },
+      { l: 0, b: 12.5, w: 28, h: 5, txt: "Nombre de vues" }] },
     { id: "x-post", app: "X", nom: "Image de post X", court: "Post X", fmt: "16:9", taille: [1920, 1080] },
     { id: "x-carre", app: "X", nom: "Post X carré", court: "Post X carré", fmt: "1:1", taille: [1080, 1080] },
     { id: "x-banniere", app: "X", nom: "Bannière de profil X", court: "Bannière X", fmt: "3:1", taille: [1500, 500], zones: [
@@ -183,10 +187,19 @@
   const H = { stack: [], i: -1, mute: 0, timer: 0 };
 
   const canvas = new F.Canvas("toile", {
-    preserveObjectStacking: true, enableRetinaScaling: false, backgroundColor: "#1b1e25", stopContextMenu: true,
+    preserveObjectStacking: true, enableRetinaScaling: true, backgroundColor: "#1b1e25", stopContextMenu: true,
     controlsAboveOverlay: true, selectionColor: "rgba(249,115,22,.12)", selectionBorderColor: "#f97316", width: 1280, height: 720,
   });
   const W = () => canvas.getWidth(), Hh = () => canvas.getHeight();
+  /* Netteté à l'écran : la toile garde ses dimensions (1280 × 720…), mais elle est dessinée avec autant de pixels qu'elle
+     en occupe à l'écran (zoom × échelle de Windows), plafonnés à ~12 millions de pixels. Sans cela, l'image était
+     dessinée en 1280 × 720 puis étirée : floue dès 125 % d'échelle ou au zoom. L'export n'en dépend pas (toDataURL). */
+  S.ret = 1;
+  canvas.getRetinaScaling = () => S.ret;
+  // photos réduites dans la toile : lissage de haute qualité (le navigateur prend le plus rapide par défaut)
+  const imgRender = F.FabricImage.prototype._render;
+  F.FabricImage.prototype._render = function (ctx) { ctx.imageSmoothingQuality = "high"; return imgRender.call(this, ctx); };
+  canvas.on("before:render", () => { canvas.getContext().imageSmoothingQuality = "high"; });
   window.msvStudio = { canvas, state: S };              // pour le diagnostic depuis la console
   const U = () => Math.min(W(), Hh()) / 720;
 
@@ -224,10 +237,11 @@
   const ask = (o) => MSV.question(o);
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));   // laisse l'attente s'afficher
   /* Envoi d'un fichier à la médiathèque, avec la progression (fetch ne la donne pas). */
-  function upload(file, onProgress) {
+  function upload(file, onProgress, nom = "") {
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest(), fd = new FormData();
       fd.append("fichier", file);
+      fd.append("nom", nom);
       x.open("POST", "/api/editeur/importer");
       x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
       x.onload = () => {
@@ -314,6 +328,8 @@
     S.fit = Math.max(0.05, Math.min((sc.clientWidth - 56) / w, (sc.clientHeight - 100) / h));
     const k = S.fit * S.zoom;
     const cw = Math.round(w * k), ch = Math.round(h * k);
+    const ret = Math.max(1, Math.min(4, k * (window.devicePixelRatio || 1), Math.sqrt(12e6 / (w * h))));
+    if (Math.abs(ret - S.ret) > 0.02) { S.ret = ret; canvas.setDimensions({ width: w, height: h }, { backstoreOnly: true }); }
     canvas.setDimensions({ width: cw + "px", height: ch + "px" }, { cssOnly: true });
     Object.assign($("#feuille").style, { width: cw + "px", height: ch + "px" });
     $("#zoom-val").textContent = Math.round(k * 100) + " %";
@@ -330,7 +346,8 @@
       + `<optgroup label="${esc(T("Format libre"))}">${Object.keys(S.cfg.formats).filter((f) => BASE[f]).map((f) => opt(f, f, T(FMT_NAMES[f] || ""))).join("")}</optgroup>`;
     const res = S.cfg.formats[S.format];
     S.res = clamp(S.res, 0, res.length - 1);
-    $("#resolution").innerHTML = res.map(([w, h], i) => `<option value="${i}" ${i === S.res ? "selected" : ""}>${w} × ${h}${w >= 3840 || h >= 3840 ? " (4K)" : ""}</option>`).join("");
+    const conseil = resOf(S.format, S.dest);              // taille conseillée pour la destination (ou la plus légère)
+    $("#resolution").innerHTML = res.map(([w, h], i) => `<option value="${i}" ${i === S.res ? "selected" : ""}>${w} × ${h}${w >= 3840 || h >= 3840 ? " (4K)" : ""}${i === conseil ? " (conseillé)" : ""}</option>`).join("");
     renderZones();
   }
   /* Zones que l'application recouvre (case « Zones masquées » sous la toile) : durée d'une vidéo YouTube, nom et champ
@@ -363,6 +380,7 @@
     S.res = resOf(fmt, S.dest);
     fillFormats();
     commit();
+    if (!canvas.getActiveObject()) props();               // section Export : nouvelle destination, mêmes dimensions
   }
   function setFormat(fmt, keep = true) {
     if (!BASE[fmt]) return;
@@ -372,14 +390,38 @@
     const [w, h] = BASE[fmt];
     canvas.setDimensions({ width: w, height: h });
     if (keep) {
-      const kx = w / ow, ky = h / oh, k = Math.min(kx, ky);
+      /* Le contenu (textes, images libres, cadres sans case, formes…) change d'échelle d'un seul bloc : mêmes
+         écarts entre les éléments, rien ne se disperse. Le bloc remplit la nouvelle toile sans en sortir (échelle
+         gardant sa part de la toile), à la même place relative ; un aller-retour de format
+         redonne la mise en page de départ. Fond, filtres et cadres d'une mise en page suivent leurs propres règles. */
+      const kx = w / ow, ky = h / oh;
+      const free = canvas.getObjects().filter((o) => o.role !== "fond" && o.role !== "modele" && !isOverlay(o)
+        && !(isFrame(o) && o.cadre.slot) && o.visible !== false);
+      let k = Math.min(kx, ky), bcx = ow / 2, bcy = oh / 2, ncx = w / 2, ncy = h / 2;
+      if (free.length) {
+        const r = free.map((o) => { o.setCoords(); return o.getBoundingRect(); });
+        const x0 = Math.min(...r.map((b) => b.left)), y0 = Math.min(...r.map((b) => b.top));
+        const x1 = Math.max(...r.map((b) => b.left + b.width)), y1 = Math.max(...r.map((b) => b.top + b.height));
+        const bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
+        // même part de la toile qu'avant dans le sens qui limite (marges gardées) : un aller-retour redonne la taille
+        const f = Math.min(1, Math.max(bw / ow, bh / oh));
+        k = Math.min(f * w / bw, f * h / bh);
+        bcx = (x0 + x1) / 2; bcy = (y0 + y1) / 2;
+        const half = (size, total) => Math.min(size * k, total) / 2;
+        ncx = clamp(bcx / ow * w, half(bw, w), w - half(bw, w));
+        ncy = clamp(bcy / oh * h, half(bh, h), h - half(bh, h));
+      }
+      const map = (x, y) => [ncx + (x - bcx) * k, ncy + (y - bcy) * k];
       for (const o of canvas.getObjects()) {
         if (o.role === "fond" || o.role === "modele") cover(o);
         else if (isOverlay(o)) sizeOverlay(o);
         else if (isFrame(o)) {
           if (o.cadre.slot) relayoutFrame(o, slotRect(o.cadre.slot));
-          else { const [fw, fh] = frameSize(o); relayoutFrame(o, { cx: o.left * kx, cy: o.top * ky, fw: fw * k, fh: fh * k }); }
-        } else { o.set({ left: o.left * kx, top: o.top * ky, scaleX: o.scaleX * k, scaleY: o.scaleY * k }); }
+          else { const [fw, fh] = frameSize(o), [cx, cy] = map(o.left, o.top); relayoutFrame(o, { cx, cy, fw: fw * k, fh: fh * k }); }
+        } else {
+          const [x, y] = map(o.left, o.top);
+          o.set({ left: x, top: y, scaleX: o.scaleX * k, scaleY: o.scaleY * k });
+        }
         o.setCoords();
       }
     }
@@ -484,7 +526,7 @@
       cover(img);
       canvas.add(img);
       canvas.sendObjectToBack(img);
-      if (img.faces.length) frameFace(img, "moyen", img.faces[0][0] + img.faces[0][2] / 2 < 0.5 ? "g" : "d");
+      if (img.faces.length && !opt.whole) frameFace(img, "moyen", img.faces[0][0] + img.faces[0][2] / 2 < 0.5 ? "g" : "d");
     } else {
       const k = Math.min(W() * 0.5 / img.width, Hh() * 0.6 / img.height);
       img.set({ scaleX: k, scaleY: k, left: W() / 2, top: Hh() / 2 });
@@ -496,6 +538,25 @@
     canvas.requestRenderAll();
     commit();
     return img;
+  }
+  /* Capture d'écran (ou image d'une vidéo) à éditer : toile au format le plus proche de l'image, image en fond ;
+     on ajoute ensuite flèches, textes, flou, cadres… puis on exporte. */
+  async function openImage(path, t = 0) {
+    const name = path.split(/[\\/]/).pop();
+    const w = busy("Ouverture de l'image…", name, { now: true });
+    try {
+      const res = await api("/api/miniature/studio/image", { method: "POST", body: { path, t } });
+      const r = res.width / res.height;
+      const fmt = Object.keys(BASE).filter((f) => S.cfg.formats[f])
+        .reduce((b, f) => (Math.abs(BASE[f][0] / BASE[f][1] - r) < Math.abs(BASE[b][0] / BASE[b][1] - r) ? f : b), "16:9");
+      H.mute++; canvas.clear(); canvas.backgroundColor = "#1b1e25"; H.mute--;
+      if (fmt !== S.format) setFormat(fmt, false);
+      await addImage(res, { pose: "fond", srcPath: path, srcT: t, name, select: false, whole: true });   // image entière
+      $("#nom").value = name.replace(/\.[^.]+$/, "");
+      msg("Image ouverte : ajoute des flèches, des textes, floute une zone… puis Exporter.", false, 9000);
+    } catch (e) {
+      msg("Impossible d'ouvrir l'image : " + e.message, true, 9000);
+    } finally { w.done(); }
   }
   async function addMedia(m, opt = {}) {
     const frame = "frame" in opt ? opt.frame : (isFrame(active()) ? active() : null);   // cadre choisi : la photo le remplit
@@ -522,10 +583,11 @@
     // cadre visé (double-clic, bouton, dépôt) ou choisi : la 1re photo le remplit, les suivantes les cadres vides restants
     const first = S.fillTarget || (isFrame(active()) ? active() : null);
     S.fillTarget = null;
+    const noms = list.map((f) => f.name);                  // nom d'origine gardé : le nom se choisit à l'export
     for (const [i, f] of list.entries()) {
-      const w = busy(`Import de ${list.length > 1 ? `l'image ${i + 1} sur ${list.length}` : "l'image"}…`, f.name, { now: true });
+      const w = busy(`Import de ${list.length > 1 ? `l'image ${i + 1} sur ${list.length}` : "l'image"}…`, noms[i], { now: true });
       try {
-        const m = await upload(f, (fr) => { w.progress(fr); if (fr >= 1) w.step("Copie dans la médiathèque…", f.name); });
+        const m = await upload(f, (fr) => { w.progress(fr); if (fr >= 1) w.step("Copie dans la médiathèque…", noms[i]); });
         S.medias.unshift(m);
         renderMedias(); fillImageSelects();
         await addMedia(m, { pose: i === 0 ? pose : "calque", wait: w, frame: i === 0 ? first : (first ? nextEmptyFrame() : null) });
@@ -1377,6 +1439,7 @@
         <p class="aide" style="margin-top:8px">Ou glisse une photo (de l'ordinateur ou de la médiathèque) sur le cadre, ou double-clique dessus.</p>
         <p class="qualite">Taille à l'export : <b>${Math.round(fw * k)} × ${Math.round(fh * k)} px</b>. Une photo au moins aussi grande sera parfaitement nette.</p>
         <h3>Forme</h3>${shapes}
+        <div class="pile" style="margin-top:6px">${btn("dupliquer", "⧉ Dupliquer le cadre", "Une copie du cadre, à côté (Ctrl+D)")}</div>
       </div></details>`;
     }
     const panning = S.pan === o;
@@ -1388,7 +1451,7 @@
       ${slider("cadreY", "Position verticale", 0, 100, Math.round((c.fy ?? 0.5) * 100), 1, " %")}
       ${(o.faces || []).length ? `<div class="pile">${btn("cadreVisage", "🙂 Centrer sur le visage")}</div>` : ""}
       ${choose}
-      <div class="pile" style="margin-top:6px">${btn("cadreVider", "⌫ Vider le cadre", "Garder le cadre, enlever la photo")}</div>
+      <div class="grille-2" style="margin-top:6px">${btn("dupliquer", "⧉ Dupliquer", "Une copie du cadre avec sa photo, à côté (Ctrl+D)")}${btn("cadreVider", "⌫ Vider le cadre", "Garder le cadre, enlever la photo")}</div>
       <h3>Forme</h3>${shapes}
     </div></details>`;
   }
@@ -1419,7 +1482,13 @@
         ${isGrad ? `${color("toileA", "Début", bg.colorStops[0].color)}${color("toileB", "Fin", bg.colorStops[bg.colorStops.length - 1].color)}` : color("toile", "Couleur", bg)}
       </div></details>
       <details open><summary>Export</summary><div>
-        <p class="aide">Format ${S.format}, exporté en <b>${rw} × ${rh}</b>. JPG : 2 Mo au plus (limite de YouTube).</p>
+        <p class="aide">Format ${S.format}${DEST[S.dest] ? ` · ${DEST[S.dest].app} : ${DEST[S.dest].nom}` : " (format libre)"}, exporté en <b>${rw} × ${rh}</b>. JPG : 2 Mo au plus (limite de YouTube).</p>
+        ${S.format !== "16:9" ? `<p class="qualite moyen">⚠ Pas une miniature YouTube : YouTube attend du 16:9 (1280 × 720). Ce format y serait recadré ou affiché en très grand. Exporte une version YouTube avec le bouton ci-dessous.</p>` : ""}
+        <div class="pile">${btn("plateformes", "📐 Exporter pour les plateformes…", "Une image par plateforme, au bon format et à la bonne taille")}</div>
+      </div></details>
+      <details${S.format !== "16:9" ? " open" : ""}><summary>Formats conseillés</summary><div>
+        <table class="conseils">${DESTS.map((d) => `<tr class="${d.id === S.dest ? "actif" : ""}"><td>${esc(d.app)} · ${esc(d.nom)}</td><td>${d.fmt}</td><td>${d.id === "youtube" ? "1280 × 720 (ou 1920 × 1080)" : `${d.taille[0]} × ${d.taille[1]}`}</td></tr>`).join("")}</table>
+        <p class="aide" style="margin-top:6px">YouTube : JPG ou PNG, 2 Mo au plus, 640 px de large au minimum. Une miniature de Shorts reste conseillée en 9:16, mais la recherche YouTube montre aussi du 16:9.</p>
       </div></details>
       <details open><summary>Conseils de composition</summary><div>
         <ul class="aide" style="padding-left:16px;margin:0">
@@ -1533,6 +1602,7 @@
   const ACTIONS = {
     supprimer: () => removeSelection(),
     dupliquer: () => duplicate(),
+    plateformes: () => exportPlatforms(),
     verrouiller: (o) => { o.set({ locked: true, selectable: false, evented: false }); canvas.discardActiveObject(); msg("Calque verrouillé (onglet « Calques » pour le déverrouiller)."); },
     aligner: (o, v) => {
       const r = o.getBoundingRect();
@@ -1809,12 +1879,103 @@
     clearTimeout(prevTimer);
     prevTimer = setTimeout(() => {
       S.hideEmpty = true;
-      try { $("#apercu-img").src = canvas.toDataURL({ format: "jpeg", quality: 0.82, multiplier: 492 / W() }); } finally { S.hideEmpty = false; }
+      const px = 492 * Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * 1.5;   // aperçu net, même sur écran HiDPI
+      try { $("#apercu-img").src = canvas.toDataURL({ format: "jpeg", quality: 0.92, multiplier: px / W() }); } finally { S.hideEmpty = false; }
       $("#apercu-titre").textContent = $("#nom").value || "Titre de ta vidéo";
     }, 350);
   }
 
   // --------------------------------------------------------------------------- export, projets
+  /* Une image par plateforme : la toile prend le format de chaque destination (la mise en page s'adapte, voir
+     setFormat), l'image est exportée à la taille conseillée, puis la miniature revient exactement à son état. */
+  function pickPlatforms() {
+    const dlg = $("#dlg-plateformes");
+    $("#pf-liste").innerHTML = DESTS.filter((d) => S.cfg.formats[d.fmt]).map((d) => `<label><input type="checkbox" value="${d.id}"
+      ${d.id === "youtube" || d.id === S.dest ? "checked" : ""}> <b>${esc(d.app)}</b> · ${esc(d.nom)}<small>${d.fmt} · ${d.taille[0]} × ${d.taille[1]}</small></label>`).join("");
+    return new Promise((resolve) => {
+      let ids = [];
+      $("#pf-ok").onclick = () => { ids = [...$("#pf-liste").querySelectorAll("input:checked")].map((i) => i.value); dlg.close(); };
+      dlg.addEventListener("close", () => resolve(ids), { once: true });
+      dlg.showModal();
+    });
+  }
+  /* Rapport largeur/hauteur très différent (ex. une miniature verticale exportée pour YouTube) et pas d'image de
+     fond : la composition d'origine est posée entière et centrée, et les côtés reçoivent sa version agrandie et
+     floutée, comme le font les plateformes, au lieu de bandes de couleur unie. */
+  function blurFit(src, rw, rh) {
+    const out = document.createElement("canvas");
+    out.width = rw; out.height = rh;
+    const ctx = out.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    const s = Math.max(rw / src.width, rh / src.height) * 1.15;   // un peu plus grand : pas de bord flou visible
+    ctx.filter = `blur(${Math.round(Math.max(rw, rh) / 50)}px) brightness(.7)`;
+    ctx.drawImage(src, (rw - src.width * s) / 2, (rh - src.height * s) / 2, src.width * s, src.height * s);
+    ctx.filter = "none";
+    const k = Math.min(rw / src.width, rh / src.height), dw = Math.round(src.width * k), dh = Math.round(src.height * k);
+    const x = Math.round((rw - dw) / 2), y = Math.round((rh - dh) / 2);
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = Math.max(rw, rh) / 40;
+    ctx.fillStyle = "#000"; ctx.fillRect(x, y, dw, dh);
+    ctx.restore();
+    ctx.drawImage(src, x, y, dw, dh);
+    return out.toDataURL("image/png");
+  }
+  async function exportPlatforms() {
+    if (!S.cfg.allowed) { msg("L'export demande FilCutPush Pro avec l'extra « Miniatures ». L'aperçu reste disponible.", true, 8000); return; }
+    const ids = await pickPlatforms();
+    if (!ids.length) return;
+    const [nom] = await MSV.nommer([{ name: $("#nom").value || "miniature" }], { titre: "Nom des fichiers exportés",
+      texte: "Une image par plateforme : son nom est ajouté à la fin (ex. « _youtube »).", oui: "Exporter" }) || [];
+    if (!nom) return;
+    if (S.pan) togglePan(S.pan, false);
+    const keep = snapshot(), fmtFile = $("#export-format").value;
+    const w = busy("Export pour les plateformes…", `${ids.length} image(s)`, { now: true, tips: true });
+    const done = [];
+    H.mute++;
+    try {
+      canvas.discardActiveObject(); S.guides = { v: [], h: [] };
+      // composition d'origine, en grand, pour les formats où elle est posée sur un fond flou
+      const fmt0 = S.format, r0 = W() / Hh();
+      const hasFond = canvas.getObjects().some((o) => (o.role === "fond" || o.role === "modele") && o.visible !== false);
+      S.hideEmpty = true;
+      let src;
+      try { canvas.renderAll(); src = canvas.toCanvasElement(Math.min(2, 1920 / Math.max(W(), Hh()))); } finally { S.hideEmpty = false; }
+      for (const id of ids) {
+        const d = DEST[id];
+        S.res = resOf(d.fmt, id);
+        let [rw, rh] = S.cfg.formats[d.fmt][S.res];
+        if (id === "youtube") [rw, rh] = [1280, 720];       // taille conseillée par YouTube : nette et légère
+        const flou = !hasFond && Math.max(r0 / (rw / rh), (rw / rh) / r0) > 1.2;
+        const fmt = flou ? fmt0 : d.fmt;                    // fond flou : la composition reste telle quelle
+        if (fmt !== S.format) setFormat(fmt, true);
+        S.dest = id;
+        w.step(`${d.app} · ${d.nom}…`, `${rw} × ${rh}`);
+        canvas.renderAll(); await nextFrame();
+        const m = Math.min(rw / W(), rh / Hh());           // échelle de la composition dans l'image exportée
+        const soft = canvas.getObjects().filter((o) => isImage(o) && o.visible !== false && o.width / Math.max(1,
+          (isFrame(o) ? o.cadre.fw : o.width * Math.abs(o.scaleX)) * m) < 0.6).length;
+        S.hideEmpty = true;
+        let image;
+        try { image = flou ? blurFit(src, rw, rh) : canvas.toDataURL({ format: "png", multiplier: rw / W() }); }
+        finally { S.hideEmpty = false; }
+        const res = await api("/api/miniature/studio/exporter", { method: "POST",
+          body: { image, format: id === "youtube" ? "jpg" : fmtFile, nom: `${nom}_${id}`, nom_fichier: `${nom}_${id}` } });
+        done.push({ d, res, rw, rh, soft, flou });
+      }
+    } catch (e) { msg(e.message, true, 9000); }
+    finally {
+      await restore(keep);
+      H.mute--;
+      w.done();
+      fillFormats(); renderGrids(); fit(); props();
+    }
+    if (!done.length) return;
+    $("#export-res").innerHTML = `<div class="pf-res">${done.map((x) => `<figure><img src="${esc(x.res.url)}" alt="">
+      <figcaption><b>${esc(x.d.app)} · ${esc(x.d.nom)}</b><br>${x.rw} × ${x.rh} · ${Math.round(x.res.size / 1024)} Ko${x.flou ? " · côtés en fond flou" : ""}${x.soft ? " · ⚠ photo agrandie, un peu floue" : ""}</figcaption></figure>`).join("")}</div>
+      <div class="boutons"><button id="montrer" data-path="${esc(done[0].res.path)}">📁 Afficher dans le dossier</button></div>`;
+    $("#dlg-export").showModal();
+    msg(`${done.length} image(s) exportée(s), une par plateforme.`);
+  }
   async function exportImage() {
     if (!S.cfg.allowed) { msg("L'export demande FilCutPush Pro avec l'extra « Miniatures ». L'aperçu reste disponible.", true, 8000); return; }
     const [rw] = S.cfg.formats[S.format][S.res];
@@ -1826,6 +1987,9 @@
     const blurry = canvas.getObjects().filter((o) => isImage(o) && o.visible !== false && sharpness(o).r < 0.6);
     if (blurry.length && !(await ask({ titre: `${blurry.length} photo(s) un peu petite(s) pour ${rw} px`, ico: "🔍", oui: "Exporter quand même",
       texte: "Elles seront floues à cette résolution. Choisis une photo plus grande, dézoome dans le cadre, ou baisse la résolution." }))) return;
+    const [fichier] = await MSV.nommer([{ name: `${$("#nom").value || "miniature"}.${fmt}` }], { titre: "Nom du fichier exporté",
+      texte: "Tu peux le changer avant l'export. L'image sera rangée dans le dossier « sorties/miniatures ».", oui: "Exporter" }) || [];
+    if (!fichier) return;
     if (S.pan) togglePan(S.pan, false);
     const b = $("#exporter"); b.disabled = true;
     const w = busy("Export de la miniature…", `Rendu en ${rw} × ${rh}`, { now: true, tips: true });
@@ -1834,9 +1998,10 @@
       await nextFrame();
       S.hideEmpty = true;
       let image;
-      try { image = canvas.toDataURL({ format: fmt === "png" ? "png" : "jpeg", quality: 0.95, multiplier: rw / W() }); } finally { S.hideEmpty = false; canvas.requestRenderAll(); }
+      // envoi sans perte (PNG) : pour un JPG, le serveur ne compresse qu'une fois (avant : JPEG du navigateur recompressé)
+      try { image = canvas.toDataURL({ format: "png", multiplier: rw / W() }); } finally { S.hideEmpty = false; canvas.requestRenderAll(); }
       w.step("Enregistrement…", fmt === "jpg" ? "Compression JPG (2 Mo au plus pour YouTube)" : "Fichier PNG");
-      const res = await api("/api/miniature/studio/exporter", { method: "POST", body: { image, format: fmt, nom: $("#nom").value } });
+      const res = await api("/api/miniature/studio/exporter", { method: "POST", body: { image, format: fmt, nom: $("#nom").value, nom_fichier: fichier } });
       w.done();
       $("#export-res").innerHTML = `<img src="${esc(res.url)}" alt="Miniature exportée">
         <p><b>${esc(res.name)}</b> · ${Math.round(res.size / 1024)} Ko${fmt === "jpg" ? " · prête pour YouTube (2 Mo au plus)" : ""}</p>
@@ -1857,11 +2022,30 @@
     const w = busy("Enregistrement du projet…", nom);
     try {
       const apercu = canvas.toDataURL({ format: "jpeg", quality: 0.8, multiplier: 360 / W() });
-      const res = await api("/api/miniature/studio/projets", { method: "POST", body: { nom, studio: JSON.parse(snapshot()), apercu } });
+      // carte en pleine taille (Créer → Bande défilante) : seulement là où l'export est permis
+      let rendu = "";
+      if (S.cfg.allowed) {
+        const [rw] = S.cfg.formats[S.format][S.res], actif = canvas.getActiveObject();
+        canvas.discardActiveObject(); S.guides = { v: [], h: [] }; S.hideEmpty = true;
+        try { rendu = canvas.toDataURL({ format: "png", multiplier: rw / W() }); }
+        finally { S.hideEmpty = false; if (actif) canvas.setActiveObject(actif); canvas.requestRenderAll(); }
+      }
+      const res = await api("/api/miniature/studio/projets", { method: "POST", body: { nom, studio: JSON.parse(snapshot()), apercu, rendu } });
       $("#nom").value = res.nom;
-      msg(`Projet « ${res.nom} » enregistré.`);
+      msg(res.carte ? `Projet « ${res.nom} » enregistré, carte à jour pour la Bande défilante.` : `Projet « ${res.nom} » enregistré.`);
     } catch (e) { msg(e.message, true); }
     w.done();
+  }
+  async function openProject(nom) {
+    const w = busy("Ouverture du projet…", nom, { now: true });
+    try {
+      const p = await api("/api/miniature/studio/projet?nom=" + enc(nom));
+      w.step("Chargement des images et des polices…", p.nom);
+      await restore(JSON.stringify(p.studio));
+      $("#nom").value = p.nom;
+      resetHistory();
+      msg(`Projet « ${p.nom} » ouvert.`);
+    } finally { w.done(); }
   }
   async function listProjects() {
     const w = busy("Chargement des projets…");
@@ -1882,15 +2066,7 @@
     try {
       if (o) {
         $("#dlg-projets").close();
-        const w = busy("Ouverture du projet…", o.dataset.ouvrir, { now: true });
-        try {
-          const p = await api("/api/miniature/studio/projet?nom=" + enc(o.dataset.ouvrir));
-          w.step("Chargement des images et des polices…", p.nom);
-          await restore(JSON.stringify(p.studio));
-          $("#nom").value = p.nom;
-          resetHistory();
-          msg(`Projet « ${p.nom} » ouvert.`);
-        } finally { w.done(); }
+        await openProject(o.dataset.ouvrir);
       }
       if (d && await ask({ titre: "Supprimer ce projet ?", texte: `« ${d.dataset.suppr} » et son aperçu seront supprimés définitivement.`,
         oui: "Supprimer", ico: "🗑", danger: true })) {
@@ -2006,11 +2182,25 @@
     e.dataTransfer.effectAllowed = "copy";
   });
   $("#importer").onclick = () => { S.pendingNew = null; $("#fichier").click(); };
-  $("#fichier").addEventListener("cancel", () => { S.pendingNew = null; S.fillTarget = null; });
+  $("#fichier").addEventListener("cancel", () => { S.pendingNew = null; S.fillTarget = null; S.pendingThumb = false; });
+  $("#importer-miniature").onclick = () => { S.pendingThumb = true; $("#fichier").click(); };
   $("#fichier").onchange = async (e) => {
     const files = [...e.target.files];
     e.target.value = "";
     if (!files.length) return;
+    if (S.pendingThumb) {                                 // « Importer une miniature » : elle devient la toile
+      S.pendingThumb = false;
+      const dlg = $("#dlg-nouveau");
+      if (dlg.open) dlg.close();
+      const w = busy("Import de la miniature…", files[0].name, { now: true });
+      try {
+        const m = await upload(files[0], (f) => w.step("Import de la miniature…", `${Math.round(f * 100)} %`));
+        w.done();
+        await openImage(m.path, 0);
+        await loadMedias();
+      } catch (err) { w.done(); msg(err.message, true, 9000); }
+      return;
+    }
     let pose = S.pose;
     if (S.pendingNew) { startFresh(S.pendingNew); S.pendingNew = null; pose = "fond"; }     // « Nouvelle miniature » > Importer
     await importFiles(files, pose);
@@ -2101,6 +2291,7 @@
     if (!b) return;
     const fmt = S.nvFormat, dep = b.dataset.depart;
     $("#dlg-nouveau").close();
+    if (dep === "miniature") { S.pendingThumb = true; $("#fichier").click(); return; }   // format repris de l'image
     if (dep === "importer") { S.pendingNew = fmt; $("#fichier").click(); return; }   // la toile n'est vidée qu'une fois l'image choisie
     startFresh(fmt);
     if (dep === "medias") { setPose("fond"); tab("medias"); msg("Clique sur une image : elle devient le fond de la miniature.", false, 7000); }
@@ -2175,6 +2366,8 @@
     step("Lecture de la médiathèque…", "Tes images et tes vidéos");
     await loadMedias();
     let handoff = null, draft = null;
+    const q = new URLSearchParams(location.search), imgParam = q.get("image");   // image envoyée par l'éditeur vidéo
+    const projParam = q.get("projet");                  // ✏️ Modifier d'une carte de la Bande défilante
     try {
       if (new URLSearchParams(location.search).has("modele")) handoff = JSON.parse(localStorage.getItem("msv-studio-modele") || "null");
       draft = localStorage.getItem("msv-studio-brouillon");
@@ -2201,6 +2394,15 @@
       await applyTemplate(false);
       try { localStorage.removeItem("msv-studio-modele"); } catch (e) { /* rien */ }
       history.replaceState(null, "", location.pathname);
+    } else if (imgParam) {
+      await openImage(imgParam, parseFloat(q.get("t")) || 0);
+      history.replaceState(null, "", location.pathname);
+    } else if (projParam) {
+      try {
+        await openProject(projParam);
+        msg("Corrige la carte puis clique 💾 Enregistrer : la Bande défilante prendra la carte à jour.", false, 12000);
+      } catch (e) { msg(e.message, true, 9000); }
+      history.replaceState(null, "", location.pathname);
     } else if (draft) {
       step("Reprise de ton brouillon…", "Là où tu l'avais laissé");
       try { await restore(draft); msg("Brouillon repris là où tu l'avais laissé."); } catch (e) { clearCanvas(); }
@@ -2209,7 +2411,7 @@
     resetHistory();
     props();
     w0.done();
-    if (!handoff && !canvas.getObjects().length) openNew(true);
+    if (!handoff && !imgParam && !projParam && !canvas.getObjects().length) openNew(true);
   }
   start();
 })();

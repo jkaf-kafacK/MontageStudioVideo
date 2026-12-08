@@ -340,7 +340,8 @@ const ASTUCES = ["3 à 5 mots suffisent : le titre doit se lire en tout petit.",
   "Laisse libre le coin en bas à droite : YouTube y affiche la durée.",
   "« 3 variantes » prépare un test A/B pour « Tester et comparer » de YouTube.",
   "« 🎨 Modifier dans le studio » transforme chaque texte en calque libre."];
-/* Import d'un fichier dans la médiathèque, avec l'écran d'attente commun (editeur/attente.js). */
+/* Import d'un fichier dans la médiathèque, sous son nom d'origine (le nom se choisit à l'export), avec l'écran
+   d'attente commun (editeur/attente.js). */
 async function importFile(f) {
   const w = MSV.attente("Import de l'image…", f.name, { now: true });
   try {
@@ -540,7 +541,7 @@ function bindPerso() {
     const f = $("#calque-fichier").files[0]; if (!f) return;
     try {
       const m = await importFile(f);
-      S.medias.unshift(m); addLayer({ type: "image", contenu: m.path, taille: 35 });
+      if (m) { S.medias.unshift(m); addLayer({ type: "image", contenu: m.path, taille: 35 }); }
     } catch (err) { setMsg(err.message, true); }
     $("#calque-fichier").value = "";
   });
@@ -678,7 +679,7 @@ $("#fichier").addEventListener("change", async () => {
   const f = $("#fichier").files[0]; if (!f) return;
   try {
     const m = await importFile(f);
-    S.medias.unshift(m); setImage(importFor, { path: m.path, t: 0 }); renderSources(); refresh(0); setMsg("");
+    if (m) { S.medias.unshift(m); setImage(importFor, { path: m.path, t: 0 }); renderSources(); refresh(0); setMsg(""); }
   } catch (err) { setMsg(err.message, true); }
   $("#fichier").value = "";
 });
@@ -712,13 +713,17 @@ function refresh(delay = 300) {
 
 // ------------------------------------------------------------------ création
 async function create(n) {
+  const [nom] = await MSV.nommer([{ name: `miniature_${S.spec.modele || ""}`.replace(/_$/, "") + ".jpg" }], {
+    titre: n > 1 ? "Nom des fichiers exportés" : "Nom du fichier exporté", oui: "Créer",
+    texte: n > 1 ? "Les 3 variantes reçoivent ce nom suivi de _A, _B et _C." : "Tu peux le changer avant l'export. L'image sera rangée dans le dossier « sorties/miniatures »." }) || [];
+  if (!nom) return;
   const btns = [$("#creer"), $("#variantes")];
   btns.forEach((b) => { b.disabled = true; });
   setMsg("");
   const w = MSV.attente(n > 1 ? "Création des 3 variantes…" : "Création de la miniature…",
     n > 1 ? "Couleurs et côtés différents, pour un test A/B" : "Dessin en double résolution, JPG de 2 Mo au plus", { now: true, astuces: ASTUCES });
   try {
-    const r = await (await api("/api/miniature/creer", { method: "POST", body: { spec: payload(), variantes: n } })).json();
+    const r = await (await api("/api/miniature/creer", { method: "POST", body: { spec: payload(), variantes: n, nom } })).json();
     w.done();
     setMsg(n > 1 ? "3 variantes prêtes : envoie-les dans « Tester et comparer » de YouTube Studio." : "Miniature prête.");
     const t = Date.now();
@@ -761,7 +766,7 @@ function bindInputs() {
     const f = $("#logo-fichier").files[0]; if (!f) return;
     try {
       const m = await importFile(f);
-      S.medias.unshift(m); S.spec.logo = m.path; fillLogos(); refresh(0);
+      if (m) { S.medias.unshift(m); S.spec.logo = m.path; fillLogos(); refresh(0); }
     } catch (err) { $("#charte-note").textContent = err.message; }
     $("#logo-fichier").value = "";
   });

@@ -56,7 +56,7 @@ def test_chaque_carte_mene_a_un_vrai_outil(demo_fr):
     espaces = {k for k, _p, _i in app.MAIN_TABS}
     tab_ids, elem_ids = _cfg_ids(demo_fr, "id"), _cfg_ids(demo_fr, "elem_id")
     sous_titres = dict((i, lbl) for lbl, i in app.HOME_SUBTABS)
-    assert len(app.HOME_CARDS) == 8
+    assert len(app.HOME_CARDS) == 9
     for icon, titre, desc, espace, tab, focus in app.HOME_CARDS:
         assert espace in espaces, titre
         assert not tab or tab in tab_ids, (titre, tab)
@@ -74,7 +74,7 @@ def test_cartes_traduites(lang):
         if lang != "fr":
             assert all(_(c[1]) != c[1] for c in app.HOME_CARDS)
             assert all(_(c[2]) != c[2] for c in app.HOME_CARDS)
-        assert unescape(html).count('class="acc-carte"') == 8
+        assert unescape(html).count('class="acc-carte"') == 9
         for t in textes:
             assert t in unescape(html), t
         assert _("Que veux-tu faire ?") in html
@@ -137,66 +137,29 @@ def test_accueil_relie(demo_fr):
     assert all(home in f.outputs for f in maj)
 
 
-# --------------------------------------------------------------------------- mode Simple / Avancé
-
-def test_bouton_mode_dans_l_en_tete():
-    for lang in LANGS:
-        token = LANG.set(lang)
-        try:
-            h = app.entete(lang)
-            assert 'id="mode-btn"' in h and _("Simple") in h and _("Avancé") in h
-            assert _("Mode simple : les réglages experts sont cachés. Clique pour tout afficher.") in h
-        finally:
-            LANG.reset(token)
-    # juste après le bouton clair / sombre
-    h = app.entete("fr")
-    assert h.index('id="theme-btn"') < h.index('id="mode-btn"') < h.index('class="badges"')
-
-
-def test_script_et_styles_du_mode():
-    js = app.MODE_JS
-    assert "let mode = 'simple'" in js                            # mode simple par défaut
-    assert "localStorage" in js and "mode-simple" in js and "[data-mode-toggle]" in js
-    assert f"({app.MODE_JS})()" in app.PAGE_JS
-    css = app.CSS
-    assert ".mode-simple .avance {display: none !important;}" in css
-    assert "body:not(.mode-simple) .si-simple {display: none !important;}" in css
-    assert "data-mode-toggle" in app.home_html()
-
+# --------------------------------------------------------------------------- tous les réglages affichés
 
 def _classes(comp):
     c = getattr(comp, "elem_classes", None) or []
     return [c] if isinstance(c, str) else list(c)
 
 
-def test_reglages_experts_caches_les_essentiels_restent(demo_fr):
-    expert = [b for b in demo_fr.blocks.values() if "avance" in _classes(b)]
-    assert len(expert) >= 25
-    # réglages experts du Montage
+def test_plus_de_mode_simple_tous_les_reglages_affiches(demo_fr):
+    # plus de bouton Simple / Avancé, ni dans l'en-tête ni sur l'accueil
+    for lang in LANGS:
+        token = LANG.set(lang)
+        try:
+            assert 'id="mode-btn"' not in app.entete(lang)
+            h = app.home_html()
+            assert "data-mode-toggle" not in h and "acc-mode" not in h and "si-simple" not in h
+        finally:
+            LANG.reset(token)
+    # aucun style ne cache plus de réglage ; l'ancien choix « simple » du navigateur est oublié
+    assert ".mode-simple" not in app.CSS and ".si-simple" not in app.CSS
+    assert "removeItem('msv-mode')" in app.MODE_JS and "classList.remove('mode-simple')" in app.MODE_JS
+    assert "classList.toggle('mode-simple'" not in app.MODE_JS and "[data-fcp-rejouer]" in app.MODE_JS
+    assert f"({app.MODE_JS})()" in app.PAGE_JS
+    # plus aucun réglage marqué « avancé » (ils étaient cachés en mode simple)
+    assert not [b for b in demo_fr.blocks.values() if "avance" in _classes(b)]
     for key in ("fps", "encoder", "voiceover.offset", "normalize_audio"):
-        assert "avance" in _classes(app.FIELDS[key]), key
-    # l'essentiel reste visible en mode simple
-    for key in ("format", "fit", "quality", "voiceover.path", "music.path", "music.volume", "subtitles.source",
-                "subtitles.karaoke", "title.text", "denoise", "remove_silence.enabled"):
         assert "avance" not in _classes(app.FIELDS[key]), key
-    essentiels = {"rendu-final", "apercu-rapide", "sr-start", "fl-pick", "accueil", "mode-viral"}
-    for b in demo_fr.blocks.values():
-        if getattr(b, "elem_id", None) in essentiels:
-            assert "avance" not in _classes(b), b.elem_id
-    # groupes et volets entiers
-    titres = {getattr(b, "label", None) for b in expert if isinstance(b, gr.Accordion)}
-    assert {_("Logo / filigrane"), _("Intro et fin (scènes animées)"), _("Police, tailles et couleurs")} <= titres
-    sections = [b.value for b in expert if isinstance(b, gr.Markdown) and "section-titre" in _classes(b)]
-    assert any("Bus d'effets" in s for s in sections)
-
-
-def test_aucun_parent_d_essentiel_n_est_cache(demo_fr):
-    """Un élément essentiel ne doit pas se trouver dans un bloc caché en mode simple."""
-    essentiels = [b for b in demo_fr.blocks.values()
-                  if getattr(b, "elem_id", None) in {"rendu-final", "apercu-rapide", "sr-start", "fl-pick"}]
-    essentiels += [app.FIELDS[k] for k in ("format", "quality", "music.path", "subtitles.source")]
-    for b in essentiels:
-        p = b.parent
-        while p is not None:
-            assert "avance" not in _classes(p), (getattr(b, "elem_id", None) or getattr(b, "label", None), p)
-            p = p.parent

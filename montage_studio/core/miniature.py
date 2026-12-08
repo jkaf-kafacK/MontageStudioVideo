@@ -1824,16 +1824,17 @@ def variants(spec: dict, n: int = 3) -> list[dict]:
     return out
 
 
-def create(spec: dict, n: int = 1) -> list[Path]:
-    """Crée la miniature (ou n variantes) dans le dossier des sorties ; renvoie les fichiers."""
+def create(spec: dict, n: int = 1, name: str = "") -> list[Path]:
+    """Crée la miniature (ou n variantes) dans le dossier des sorties ; renvoie les fichiers. name : nom choisi au
+    moment de l'export (variantes : name_A, name_B…), sinon miniature_<modèle>_<date>."""
+    from .editor import export_path
     s = normalize(spec)
     stamp = time.strftime("%Y%m%d_%H%M%S")
     specs = variants(s, n) if n > 1 else [s]
-    files = []
-    for i, v in enumerate(specs):
-        tag = f"_{'ABCDEFGH'[i]}" if n > 1 else ""
-        files.append(save(render(v), paths.OUT_DIR / "miniatures" / f"miniature_{s['modele']}_{stamp}{tag}.jpg"))
-    return files
+    tags = tuple(f"_{'ABCDEFGH'[i]}" if n > 1 else "" for i in range(len(specs)))
+    outs = export_path(paths.OUT_DIR / "miniatures", name, ".jpg", tags) \
+        or [paths.OUT_DIR / "miniatures" / f"miniature_{s['modele']}_{stamp}{t}.jpg" for t in tags]
+    return [save(render(v), out) for v, out in zip(specs, outs)]
 
 
 # --------------------------------------------------------------------------- adresses
@@ -1977,7 +1978,7 @@ def router() -> APIRouter:
         s = _check_images(body.get("spec") or {})
         n = 3 if int(body.get("variantes") or 1) > 1 else 1
         try:
-            files = create(s, n)
+            files = create(s, n, str(body.get("nom") or ""))
         except RuntimeError as e:                              # ex. détourage : modèle à télécharger, ONNX Runtime
             raise HTTPException(400, str(e)[:400])
         except (OSError, ValueError) as e:

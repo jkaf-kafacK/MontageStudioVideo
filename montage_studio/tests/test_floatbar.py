@@ -153,6 +153,10 @@ def _visible(bar):
 
 def test_barre_boutons_selon_l_etat(barre):
     bar, api, root, tmp = barre
+
+    def etat(st: dict) -> None:   # le faux serveur répond le même état : la barre l'interroge seule
+        api.state = st             # (poll), et sinon remettrait « idle » au milieu du test
+        bar.apply(st)
     assert root.title().startswith(screenrec.APP_TITLE)              # jamais proposée comme source à filmer
     # macOS (Tk Aqua) relit -topmost à 0 sur une fenêtre sans bordure : à vérifier à la main sur un vrai Mac
     assert (root.attributes("-topmost") == 1 or sys.platform == "darwin") and root.overrideredirect()
@@ -160,14 +164,14 @@ def test_barre_boutons_selon_l_etat(barre):
     assert _visible(bar) == [bar.b_toggle, bar.b_shot, bar.b_rec, bar.b_source, bar.b_gear]
     assert bar.b_rec.icon == "record" and bar.b_gear.icon == "gear"
 
-    bar.apply({"state": "recording", "elapsed": 75})
+    etat({"state": "recording", "elapsed": 75})
     root.update()
     assert bar.b_rec.icon == "stop" and bar.time.cget("text") == "1:15"
     assert bar.b_pause.icon == "pause"
     if bar.excluded:                                                 # invisible dans la vidéo : reste ouverte
         assert _visible(bar) == [bar.b_toggle, bar.b_shot, bar.b_rec, bar.time, bar.b_pause, bar.b_source,
                                  bar.b_gear]
-    bar.apply({"state": "paused", "elapsed": 80})
+    etat({"state": "paused", "elapsed": 80})
     assert bar.b_pause.icon == "play"
     bar.collapsed = False
     bar.toggle()                                                     # repliée : la languette et la durée
@@ -175,7 +179,7 @@ def test_barre_boutons_selon_l_etat(barre):
     assert _visible(bar) == [bar.b_toggle, bar.time] and bar.b_toggle.icon == "expand"
     assert '"collapsed": true' in (tmp / "barre.json").read_text(encoding="utf-8")
     bar.toggle()
-    bar.apply({"state": "idle"})
+    etat({"state": "idle"})
     root.update()
     assert _visible(bar) == [bar.b_toggle, bar.b_shot, bar.b_rec, bar.b_source, bar.b_gear]
 

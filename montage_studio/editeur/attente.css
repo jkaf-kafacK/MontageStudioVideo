@@ -50,6 +50,16 @@
 .msv-q-pied .msv-q-oui { background: var(--accent, #f97316); border-color: var(--accent, #f97316); color: #111; font-weight: 700; }
 .msv-question.msv-risque .msv-q-oui { background: var(--danger, #ef4444); border-color: var(--danger, #ef4444); color: #fff; }
 
+/* nom des fichiers avant l'import */
+.msv-nommer { width: min(480px, calc(100% - 24px)); }
+.msv-n-liste { display: grid; gap: 8px; margin: 0 0 16px; max-height: 46vh; overflow-y: auto; text-align: left; }
+.msv-n-ligne { display: flex; align-items: center; border: 1px solid var(--ligne, #2a2f3a); border-radius: 8px;
+  background: var(--panneau-2, var(--fond, #1e222b)); }
+.msv-n-ligne:focus-within { border-color: var(--accent, #f97316); }
+.msv-n-ligne input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--texte, #e8eaef); font: inherit;
+  font-size: 14px; padding: 9px 10px; outline: none; }
+.msv-n-ext { color: var(--doux, #9aa1ae); padding: 0 10px 0 2px; font-size: 13px; }
+
 @media (prefers-reduced-motion: reduce) {
   .msv-attente, .msv-question[open], .msv-chargeur, .msv-chargeur span { animation: none !important; }
 }

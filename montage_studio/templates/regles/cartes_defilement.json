@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "nom": "Cartes en cascade puis défilement",
+  "description": "Les cartes apparaissent une à une (bandeau du milieu, dévoilement vers le haut, éléments du bas en cascade, année en dernier), restent un instant, puis la bande défile vers la gauche jusqu'au dernier panneau. Valeurs mesurées sur video111.",
+  "format": {
+    "largeur": 1920,
+    "hauteur": 1080,
+    "images_par_seconde": 30
+  },
+  "fond": {
+    "image": "",
+    "depuis_video": {
+      "fichier": "",
+      "temps": 1.0,
+      "garder_hauteur": 0.9
+    },
+    "couleur": "#0B0D1E",
+    "video_animee": false,
+    "boucle": true,
+    "changement": {
+      "image": "",
+      "a": 0.0,
+      "fondu": 0.6
+    },
+    "zoom_lent": 0.0,
+    "assombrir": 0.0,
+    "flou": 0
+  },
+  "bande": {
+    "image": "",
+    "cartes": [],
+    "projets": [],
+    "ordre": "numero",
+    "espace": 12,
+    "couleur_espace": "#0B0D1E",
+    "decoupe": "auto",
+    "premier_panneau_intro": true
+  },
+  "apparition": {
+    "debut": 4.47,
+    "intervalle": 1.27,
+    "duree": 1.05,
+    "bandeau_milieu": {
+      "zone": [
+        0.415,
+        0.535
+      ],
+      "duree": 0.15,
+      "glissement": 0.22,
+      "flou_px": 28,
+      "depuis": "gauche"
+    },
+    "devoilement_haut": {
+      "debut": 0.1,
+      "duree": 0.5,
+      "bord_adouci": 0.07
+    },
+    "cascade_bas": [
+      {
+        "zone": [
+          0.535,
+          0.645
+        ],
+        "debut": 0.2
+      },
+      {
+        "zone": [
+          0.645,
+          0.8
+        ],
+        "debut": 0.35
+      },
+      {
+        "zone": [
+          0.8,
+          0.86
+        ],
+        "debut": 0.5
+      }
+    ],
+    "fondu_cascade": 0.25,
+    "bas": {
+      "depuis": 0.86,
+      "debut": 0.77,
+      "duree": 0.15
+    },
+    "bandeau_haut": {
+      "hauteur": 0.115,
+      "debut": 0.88,
+      "duree": 0.17
+    },
+    "panneau_intro": {
+      "bandeau_haut": 0.135,
+      "bas_depuis": 0.8
+    },
+    "zoom_premiere": {
+      "actif": false,
+      "echelle": 1.6,
+      "duree": 0.8
+    },
+    "effet_cartes": {
+      "effet": "aucun",
+      "liste": [
+        "glissement",
+        "zoom",
+        "rebond",
+        "rotation",
+        "flash"
+      ],
+      "duree": 0.5,
+      "force": 1.0,
+      "graine": 7
+    }
+  },
+  "pause_avant_defilement": 2.17,
+  "defilement": {
+    "vitesse_px_s": 98.0,
+    "mise_en_route": 0.3,
+    "ralenti_fin": 1.5
+  },
+  "ouverture": {
+    "fondu_depuis_noir": 0.0
+  },
+  "fin": {
+    "pause": 2.5,
+    "fondu_au_noir": 0.8
+  },
+  "son": {
+    "effet": "whoosh",
+    "volume": 0.55,
+    "avance": 0.17,
+    "musique": {
+      "fichier": "",
+      "volume": 0.8,
+      "depart": 0.0,
+      "debut": 0.0,
+      "fondu_entree": 2.0,
+      "fondu_sortie": 1.5
+    }
+  }
+}

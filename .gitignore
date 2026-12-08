@@ -29,6 +29,10 @@ cache/
 # Voix off : clé API ElevenLabs et voix Piper téléchargées (ne jamais publier)
 voix_config.json
 licence_pro.txt
+# Publication YouTube : jeton de connexion (chiffré), client OAuth importé, historique des envois
+youtube_jeton.json
+youtube_publications.json
+montage_studio/youtube_client.json
 # Clé privée du vendeur de MSV Pro : jamais dans le dépôt (elle est rangée dans %APPDATA%\MSV-vendeur)
 cle_privee.txt
 modeles_voix/

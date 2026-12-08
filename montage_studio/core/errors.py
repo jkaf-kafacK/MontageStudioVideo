@@ -28,6 +28,26 @@ LOG_FILE = DATA_DIR / "journal_erreurs.log"
 LOG_MAX = 512 * 1024          # au-delà, l'ancien journal est remplacé
 
 
+class _HarmlessResetFilter:
+    """Filtre du journal « asyncio » : ôte le faux plantage que Python affiche sous Windows quand le navigateur coupe
+    une connexion (saut dans une vidéo, page rechargée, onglet fermé) — « Exception in callback
+    _ProactorBasePipeTransport._call_connection_lost » + ConnectionResetError [WinError 10054]. Défaut connu de Python
+    (shutdown() non protégé dans asyncio) : rien n'est perdu. Les autres erreurs restent affichées."""
+
+    def filter(self, record) -> bool:
+        exc = record.exc_info[1] if record.exc_info else None
+        return not (isinstance(exc, (ConnectionResetError, ConnectionAbortedError))
+                    and "_call_connection_lost" in record.getMessage())
+
+
+def quiet_connection_resets() -> None:
+    """À appeler avant de lancer le serveur web (une seule fois suffit, sans effet hors Windows)."""
+    import logging
+    log = logging.getLogger("asyncio")
+    if not any(isinstance(f, _HarmlessResetFilter) for f in log.filters):
+        log.addFilter(_HarmlessResetFilter())
+
+
 class UserError(Exception):
     """Erreur prévue : `problem` dit ce qui ne va pas, `fix` ce que l'utilisateur doit faire."""
 

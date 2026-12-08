@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import speedcurve  # noqa: E402  (courbes de vitesse des clips)
-from . import denoise, effects, ff, keyframes, layers, luts, reframe, rhythm, sfx, subanim, subs
+from . import clipops, colour, denoise, effects, ff, keyframes, layers, luts, reframe, rhythm, sfx, subanim, subs, voices
 from .i18n import _
 from .textimg import DEFAULT_STYLE, blank, render_text
 import numpy as np
@@ -112,8 +112,11 @@ DEFAULT_PROJECT = {
     "subtitles": {"source": "aucun", "script": "", "srt_path": "", "max_words": 3,
                   "karaoke": True, "animation": "aucune", "language": "fr", "whisper_model": "small",
                   "style": {}},
+    "captions": [],                    # sous-titres de la timeline (source "liste"), voir core/autocaptions.py
+    "voices": [],                      # voix enregistrées au micro {"path", "start", "end", "skip", "volume"}, voir core/voices.py
     "logo": {"path": "", "position": "haut droite", "size": 0.14, "opacity": 0.9},
     "lut": {"name": "aucun", "intensity": 1.0},   # filtre couleur LUT sur toute la vidéo (voir core/luts.py)
+    "adjust": {},                      # réglages couleur de toute la vidéo (voir core/colour.py) ; aussi par clip
     "overlays": [],                    # incrustations image/vidéo, voir core/layers.py
     "texts": [],                       # textes animés, voir core/layers.py
     "effects": [],                     # effets spéciaux sur un passage (secousse, zoom, flash…), voir core/effects.py
@@ -292,9 +295,12 @@ def _crop_fractions(crop) -> Optional[tuple[float, float, float, float]]:
 
 
 def fit_image(path: str, W: int, H: int, mode: str, cx: float = 0.5, cy: float = 0.5,
-              crop=None, frame=None, background: str = "#000000") -> Image.Image:
-    """Cadre une image fixe au format W×H (rogner, bandes, fond flou ou cadre), après recadrage éventuel."""
+              crop=None, frame=None, background: str = "#000000", orient: dict | None = None) -> Image.Image:
+    """Cadre une image fixe au format W×H (rogner, bandes, fond flou ou cadre), après rotation, miroirs
+    (orient, voir core/clipops.py) et recadrage éventuels."""
     img = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    if orient:
+        img = clipops.orient_image(img, orient)
     fr = _crop_fractions(crop)
     if fr:
         l, t, r, b = fr
@@ -340,7 +346,15 @@ def _expand_clips(p: dict, log: list) -> list[dict]:
         info = ff.probe(path)
         # cadrage propre au clip (sinon celui du projet) et rectangle du mode « cadre »
         own = {"fit": layers.norm_choice(c.get("fit"), FITS, ""), "frame": parse_frame(c.get("frame")),
-               "keyframes": keyframes.norm_text(c.get("keyframes"))}
+               "keyframes": keyframes.norm_text(c.get("keyframes")), **clipops.orientation(c),
+               "adjust": colour.norm(c.get("adjust"))}   # réglages couleur du clip
+        if info.kind == "video" and c.get("freeze"):    # arrêt sur image : l'image au temps « start », figée
+            segs.append({"type": "image", "path": str(clipops.freeze_frame(path, _f(c.get("start")))), **own,
+                         "freeze": True, "dur": max(0.1, _f(c.get("duration")) or 2.0),
+                         "zoom": layers.norm_choice(c.get("zoom"), MOTIONS, "aucun"), "kb": 0,
+                         "crop_x": _f(c.get("crop_x", 0.5)), "crop_y": _f(c.get("crop_y", 0.5)),
+                         "crop": parse_crop(c.get("crop"))})
+            continue
         if info.kind == "image":
             segs.append({"type": "image", "path": path, **own,
                          "dur": _f(c.get("duration")) or _f(p["image_duration"]) or 3.0,
@@ -359,10 +373,15 @@ def _expand_clips(p: dict, log: list) -> list[dict]:
                 continue
             speed = _f(c.get("speed")) or 1.0
             mute = bool(c.get("mute"))
+            src = path
+            if c.get("reverse"):                           # à l'envers : passage inversé, lu depuis son début
+                src = str(clipops.reversed_source(path, s, e, info.has_audio, log))
+                s, e = 0.0, e - s
+                log.append(_("⏪ {name} : lu à l'envers", name=Path(path).name))
             ranges = [(s, e)]
             curve = speedcurve.parse(c.get("speed_curve"))     # vitesse qui change au cours du clip
             if rs.get("enabled") and info.has_audio and not mute and not c.get("scene") and not curve:
-                ranges = detect_speech_ranges(path, s, e, rs["threshold_db"], rs["min_silence"], rs["padding"])
+                ranges = detect_speech_ranges(src, s, e, rs["threshold_db"], rs["min_silence"], rs["padding"])
                 gain = (e - s) - sum(b - a for a, b in ranges)
                 if gain > 0.05:
                     log.append(_("✂ {name} : {n} morceaux, {gain:.1f} s de silence retirés",
@@ -370,23 +389,28 @@ def _expand_clips(p: dict, log: list) -> list[dict]:
             for a, b in ranges:
                 pcs = speedcurve.pieces(a, b, speed, c.get("speed_curve")) if curve else None
                 d_out = sum((y - x) / v for x, y, v in pcs) if pcs else (b - a) / speed
-                segs.append({"type": "video", "path": path, "start": a, "end": b, **own,
+                segs.append({"type": "video", "path": src, "start": a, "end": b, **own,
                              "speed": (b - a) / d_out if pcs else speed, "curve": pcs,
                              "volume": _f(c.get("volume", 1.0)) if c.get("volume") is not None else 1.0,
                              "mute": mute, "has_audio": info.has_audio,
                              "crop_x": _f(c.get("crop_x", 0.5)), "crop_y": _f(c.get("crop_y", 0.5)),
                              "crop": parse_crop(c.get("crop")), "scene": c.get("scene"),
                              "dur": d_out,
-                             "kf_offset": (a - s) / speed})   # images clés : temps depuis le début du clip
+                             "kf_offset": (a - s) / speed,   # images clés : temps depuis le début du clip
+                             "reversed": bool(c.get("reverse"))})   # son à l'envers : pas de sous-titres auto
         else:
             log.append(_("⚠ Fichier ignoré dans la timeline (audio ou inconnu) : {name}", name=Path(path).name))
 
+    n_adj = sum(1 for c in p["clips"] if colour.norm(c.get("adjust")))
+    if n_adj:
+        log.append(_("🎛 Réglages couleur : {n} clip(s)", n=n_adj))
+
     # Images calées sur la durée de la voix off (storytelling)
     vo = p["voiceover"]
-    imgs = [s for s in segs if s["type"] == "image"]
+    imgs = [s for s in segs if s["type"] == "image" and not s.get("freeze")]
     if p.get("fit_images_to_voiceover") and vo.get("path") and imgs:
         vo_end = ff.probe(vo["path"]).duration + _f(vo.get("offset")) + 0.4
-        vid_total = sum(s["dur"] for s in segs if s["type"] == "video" and s.get("scene") != "outro")
+        vid_total = sum(s["dur"] for s in segs if (s["type"] == "video" or s.get("freeze")) and s.get("scene") != "outro")
         tr = TRANSITIONS.get(p["transition"]["type"])
         overlap = _f(p["transition"]["duration"]) * (len(segs) - 1) if tr else 0.0
         per = max(0.8, (vo_end - vid_total + overlap) / len(imgs))
@@ -427,6 +451,8 @@ def _face_filter(seg: dict, crop: str, fr, W: int, H: int, fps: int, out: Path, 
         return None
     info = ff.probe(seg["path"])
     sw, sh = info.width, info.height
+    if seg.get("rotate") in (90, 270):       # image tournée d'un quart de tour avant le recadrage
+        sw, sh = sh, sw
     if fr:                                   # recadrage manuel d'abord (mêmes arrondis que le filtre crop)
         l, t, r, b = fr
         sw, sh = int(sw * (1 - l - r) / 2) * 2, int(sh * (1 - t - b) / 2) * 2
@@ -469,6 +495,7 @@ def _render_segment(seg: dict, out: Path, W: int, H: int, fps: int, q: dict, fit
     common_out = ["-t", f"{dur:.3f}", "-r", str(fps), *ff.x264_args(q["inter"]), "-pix_fmt", "yuv420p",
                   "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out)]
     silent = ["-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+    adj = colour.chain(seg.get("adjust"))      # réglages couleur du clip (après le cadrage, avant les calques)
 
     if seg["type"] == "image":
         # L'image est cadrée une seule fois avec Pillow, puis animée : bien plus rapide
@@ -481,26 +508,26 @@ def _render_segment(seg: dict, out: Path, W: int, H: int, fps: int, q: dict, fit
         k = 2 if motion else 1   # image deux fois plus grande : mouvement plus fluide (moins de « tremblement »)
         still = out.with_suffix(".png")
         fit_image(seg["path"], W * k, H * k, fit, seg["crop_x"], seg["crop_y"], seg.get("crop"),
-                  seg.get("frame"), background).save(still)
+                  seg.get("frame"), background, orient=seg).save(still)
         args = ["-i", str(still), *silent]
         if motion:
             z, x, y = motion
             fc = (f"[0:v]zoompan=z='{z}':x='{x}':y='{y}':d={frames}:"
-                  f"s={W}x{H}:fps={fps},format=yuv420p,setsar=1[v]")
+                  f"s={W}x{H}:fps={fps},{adj}format=yuv420p,setsar=1[v]")
         else:
-            fc = f"[0:v]loop=loop={frames}:size=1:start=0,setpts=N/{fps}/TB,{kz}format=yuv420p,setsar=1[v]"
+            fc = f"[0:v]loop=loop={frames}:size=1:start=0,setpts=N/{fps}/TB,{kz}{adj}format=yuv420p,setsar=1[v]"
         fc += ";[1:a]anull[a]"
     else:
         src_dur = seg["end"] - seg["start"]
         args = ["-ss", f"{seg['start']:.3f}", "-t", f"{src_dur:.3f}", "-i", seg["path"]]
         sp = seg["speed"]
         fr = _crop_fractions(seg.get("crop"))
-        crop = ""
+        crop = clipops.orient_filter(seg)    # rotation et miroirs d'abord : le recadrage vaut pour l'image tournée
         if fr:
             l, t, r, b = fr
             # dimensions paires (exigées par H.264), positions arrondies au pixel
-            crop = (f",crop=trunc(iw*{1 - l - r:.4f}/2)*2:trunc(ih*{1 - t - b:.4f}/2)*2"
-                    f":trunc(iw*{l:.4f}):trunc(ih*{t:.4f})")
+            crop += (f",crop=trunc(iw*{1 - l - r:.4f}/2)*2:trunc(ih*{1 - t - b:.4f}/2)*2"
+                     f":trunc(iw*{l:.4f}):trunc(ih*{t:.4f})")
         pcs = seg.get("curve")
         if pcs and fit == FACE:              # le suivi du visage suppose une vitesse fixe : cadrage rogné à la place
             log.append(_("⚠ Courbe de vitesse : cadrage « rogner » au lieu de « suivre le visage » pour ce clip"))
@@ -516,11 +543,11 @@ def _render_segment(seg: dict, out: Path, W: int, H: int, fps: int, q: dict, fit
         else:
             vin = f"[0:v]setpts=(PTS-STARTPTS)/{sp:.4f},"
         if face:
-            fc = f"{vin}fps={fps}{crop},{face},{kz}format=yuv420p,setsar=1[v]"
+            fc = f"{vin}fps={fps}{crop},{face},{kz}{adj}format=yuv420p,setsar=1[v]"
         else:
             fc = (f"{vin}fps={fps}{crop}[pre];"
                   + _fit("pre", "fit", W, H, fit, seg["crop_x"], seg["crop_y"], seg.get("frame"), background)
-                  + f";[fit]{kz}format=yuv420p,setsar=1[v]")
+                  + f";[fit]{kz}{adj}format=yuv420p,setsar=1[v]")
         if seg["has_audio"] and not seg["mute"]:
             if pcs:
                 n = len(pcs)
@@ -647,6 +674,8 @@ def _build_cues(p: dict, assembled: Path, T: float, work: Path, log: list,
         else:
             start, end = _f(p.get("_intro")), T - _f(p.get("_outro"))
         return subs.from_script(st["script"], start + 0.05, end - 0.05, max_words=mw)
+    if src == "liste":                 # écrits ou générés dans la timeline de l'éditeur
+        return subs.shift(subs.from_list(p.get("captions")), _f(p.get("_intro")))
     if src == "srt" and st.get("srt_path"):
         return subs.shift(subs.parse_srt(st["srt_path"]), _f(p.get("_intro")))
     if src == "vidéo":
@@ -706,7 +735,6 @@ def _subtitle_track(cues: list[dict], p: dict, W: int, H: int, T: float, work: P
     blank(W, H, empty)
     lines = ["ffconcat version 1.0"]
     t = 0.0
-    last = empty
     for s, e, png in events:
         s, e = max(s, t), min(e, T)
         if e - s < 0.02:
@@ -715,7 +743,6 @@ def _subtitle_track(cues: list[dict], p: dict, W: int, H: int, T: float, work: P
             lines += [f"file {_concat_path(empty)}", f"duration {s - t:.3f}"]
         lines += [f"file {_concat_path(png)}", f"duration {e - s:.3f}"]
         t = e
-        last = png
     lines += [f"file {_concat_path(empty)}", f"duration {max(0.1, T - t + 0.5):.3f}",
               f"file {_concat_path(empty)}"]
     track = work / "subs.ffconcat"
@@ -736,7 +763,13 @@ def _finalize(p: dict, assembled: Path, T: float, W: int, H: int, fps: int, q: d
     vf, af = [], []
     cur_v, cur_a = "0:v", "0:a"
 
-    # Filtre couleur LUT : sur l'image seulement (calques, titre et sous-titres gardent leurs couleurs)
+    # Réglages couleur de toute la vidéo, puis filtre LUT : sur l'image seulement (calques, titre et sous-titres
+    # gardent leurs couleurs)
+    adj = colour.graph(p.get("adjust"), cur_v, "adj")
+    if adj:
+        vf.append(adj)
+        cur_v = "adj"
+        log.append(_("🎛 Réglages couleur de toute la vidéo"))
     grade = luts.filter_graph(p.get("lut"), cur_v, "lut")
     if grade:
         vf.append(grade)
@@ -810,6 +843,11 @@ def _finalize(p: dict, assembled: Path, T: float, W: int, H: int, fps: int, q: d
         af.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,volume={_f(vo.get('volume', 1)):.2f},"
                   f"adelay={delay}:all=1,apad[vo];[{cur_a}][vo]amix=inputs=2:duration=first:normalize=0[sp]")
         cur_a, idx = "sp", idx + 1
+
+    # Voix enregistrées au micro (avant la musique : elle baisse aussi pour elles)
+    v_args, v_af, cur_a, idx = voices.build(p.get("voices"), T, idx, cur_a, log)
+    args += v_args
+    af += v_af
 
     # Musique avec ducking (la musique baisse quand quelqu'un parle)
     mu = p["music"]

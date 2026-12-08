@@ -143,6 +143,8 @@ def test_api_creation_avec_licence(client, monkeypatch):
     three = client.post("/api/miniature/creer", json={"spec": spec, "variantes": 3}).json()
     names = [x["name"] for x in three["files"]]
     assert len(names) == 3 and names[0].endswith("_A.jpg") and names[2].endswith("_C.jpg")
+    named = client.post("/api/miniature/creer", json={"spec": spec, "variantes": 3, "nom": "Ma vignette"}).json()
+    assert [x["name"] for x in named["files"]] == ["Ma vignette_A.jpg", "Ma vignette_B.jpg", "Ma vignette_C.jpg"]
 
 
 # --------------------------------------------------------------------------- ma charte, logo, nouveaux modèles

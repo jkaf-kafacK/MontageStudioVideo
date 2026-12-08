@@ -140,6 +140,9 @@ def test_export_avec_licence(client, monkeypatch):
     assert bad.status_code == 400
     big = client.post("/api/miniature/studio/exporter", json={"image": _data_url((4200, 100))})
     assert big.status_code == 400                                       # plus de 4096 px
+    named = [client.post("/api/miniature/studio/exporter", json={"image": _data_url(), "nom": "Projet",
+                                                                 "nom_fichier": "Ma miniature"}).json()["name"] for _ in range(2)]
+    assert named == ["Ma miniature.jpg", "Ma miniature_1.jpg"]           # nom choisi à l'export, sans écraser
 
 
 def test_projets_enregistrer_lister_ouvrir_supprimer(client):
@@ -211,7 +214,7 @@ def test_formats_statut_whatsapp_instagram_x(client):
     import re
     js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
     dests = re.findall(r'\{ id: "([\w-]+)", app: "(\w+)",.*?fmt: "([\d:]+)", taille: \[(\d+), (\d+)\]', js)
-    assert {d[0] for d in dests} >= {"youtube", "shorts", "wa-statut", "ig-carre", "ig-portrait", "ig-34", "ig-story",
+    assert {d[0] for d in dests} >= {"youtube", "shorts", "wa-statut", "ig-carre", "ig-portrait", "ig-34", "ig-story", "tiktok",
                                      "x-post", "x-carre", "x-banniere"}
     formats = client.get("/api/miniature/studio/config").json()["formats"]
     line = js.split("const BASE = ", 1)[1].split("\n", 1)[0]
@@ -302,3 +305,26 @@ def test_messages_des_api_dans_la_langue_choisie():
     assert c.get("/api/essai").json()["lang"] == "fr"
     c.cookies.set("langue", "es")
     assert c.get("/api/essai").json() == {"lang": "es", "texte": "Idioma de la interfaz"}
+
+
+def test_projet_enregistre_avec_sa_carte_en_pleine_taille(client, monkeypatch):
+    """💾 Enregistrer garde aussi la carte en pleine taille (pour Créer → Bande défilante), seulement là où l'export
+    est permis ; ?projet=NOM ouvre directement le projet (lien ✏️ Modifier de la Bande défilante)."""
+    data = {"format": "9:16", "res": 0, "canvas": {"version": "6.9.1", "objects": []}}
+    body = {"nom": "Real1956 Shorts", "studio": data, "apercu": _data_url((202, 360), "JPEG"),
+            "rendu": _data_url((1080, 1920))}
+    r = client.post("/api/miniature/studio/projets", json=body).json()
+    assert r == {"nom": "Real1956 Shorts", "carte": False}                    # édition libre : pas de carte
+    assert not studio.card_path("Real1956 Shorts").exists()
+    monkeypatch.setattr(licence, "allowed", lambda feature: True)
+    assert client.post("/api/miniature/studio/projets", json=body).json()["carte"] is True
+    carte = studio.card_path("Real1956 Shorts")
+    assert carte.parent == studio.WORK_DIR and Image.open(carte).size == (1080, 1920)
+    assert client.get("/api/miniature/studio/projets").json()[0]["carte"] is True
+    trop = dict(body, nom="x", rendu=_data_url((4200, 100)))
+    assert client.post("/api/miniature/studio/projets", json=trop).json()["carte"] is False
+    client.delete("/api/miniature/studio/projet", params={"nom": "Real1956 Shorts"})
+    assert not carte.exists()                                                  # supprimée avec le projet
+    js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
+    assert 'q.get("projet")' in js and "openProject(projParam)" in js
+    assert "rendu = canvas.toDataURL" in js and "if (S.cfg.allowed)" in js

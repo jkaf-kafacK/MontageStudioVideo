@@ -54,6 +54,24 @@ def classement(a: argparse.Namespace) -> None:
     print(f"\n✅ {res['video']} ({res['duration']:.1f} s, en {res['seconds']:.0f} s)\n{res['log']}")
 
 
+def regles(a) -> None:
+    """Commande « regles » : vidéo à partir d'un fichier de règles, ou fichier d'exemple à compléter."""
+    from core import regles_montage as rm
+    if a.exemple:
+        print(f"✅ règles écrites : {rm.save(rm.DEFAUT, a.exemple)}  (complète « bande.image » et « fond »)")
+        return
+    if not a.fichier:
+        raise SystemExit("indique un fichier de règles, ou --exemple FICHIER pour en écrire un")
+    r = rm.load(a.fichier)
+    if a.bande:
+        r["bande"]["image"] = a.bande
+    if a.fond:
+        r["fond"]["image"] = a.fond
+    out = a.sortie or f"sorties/{Path(a.fichier).stem}.mp4"
+    res = rm.render(r, out, progress=bar)
+    print(f"\n✅ {res['video']}\n   {res['log']}")
+
+
 def main() -> None:
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -107,7 +125,17 @@ def main() -> None:
                    help="aperçu (rapide, demi-résolution), standard ou haute (défaut : haute)")
     c.add_argument("--melanger", action="store_true", help="passer les clips dans un ordre au hasard")
 
+    g = sub.add_parser("regles", help="montage décrit par un fichier de règles JSON (cartes en cascade, défilement)")
+    g.add_argument("fichier", nargs="?", default=None, help="fichier de règles (voir templates/regles/)")
+    g.add_argument("-o", "--sortie", default=None, help="vidéo MP4 à créer (défaut : sorties/<nom du fichier>.mp4)")
+    g.add_argument("--bande", default=None, help="remplace « bande.image » (la longue image des cartes)")
+    g.add_argument("--fond", default=None, help="remplace « fond.image »")
+    g.add_argument("--exemple", default=None, metavar="FICHIER", help="écrire un fichier de règles à compléter")
+
     a = ap.parse_args()
+    if a.cmd == "regles":
+        regles(a)
+        return
     if a.cmd == "classement":
         classement(a)
         return

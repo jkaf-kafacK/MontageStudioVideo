@@ -18,8 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "editeur"
-HTML_FILES = ["studio.html", "index.html", "miniature.html"]
-JS_FILES = ["studio.js", "editeur.js", "attente.js", "langue.js"]
+HTML_FILES = ["studio.html", "index.html", "miniature.html", "publier.html"]
+JS_FILES = ["studio.js", "editeur.js", "attente.js", "langue.js", "publier.js"]
 PY_FILES = ["core/miniature_studio.py", "core/miniature.py", "core/editor.py"]
 ATTRS = ("title", "placeholder", "aria-label", "alt")
 PREFIX = re.compile(r"^[^\w«\"'(¿¡{]+", re.UNICODE)        # emoji, flèches, puces devant le texte

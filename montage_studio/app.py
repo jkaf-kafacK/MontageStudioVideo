@@ -5,7 +5,6 @@ Interface en 4 langues : /fr/, /en/, /it/, /es/ (la racine choisit d'après le n
 """
 from __future__ import annotations
 
-import copy
 import functools
 import json
 import math
@@ -37,15 +36,18 @@ from PIL import Image, ImageDraw
 from core import pro as pro_page  # noqa: E402  (page /pro : passage à l'édition pro)
 from core import miniature as miniature_page  # noqa: E402  (page /miniature : miniatures Pro)
 from core import miniature_studio  # noqa: E402  (page /miniature/studio : éditeur de miniatures)
+from core import youtube  # noqa: E402  (page /publier : publication directe sur YouTube)
 from core import i18n_editeurs  # noqa: E402  (langue des éditeurs du navigateur)
+from core import a_propos  # noqa: E402  (page /a-propos : liens du pied de page)
 from core import autoshorts, licence  # noqa: E402  (Long → Shorts automatique, extras Pro)
 from core import logo_anime  # noqa: E402  (logo FilCutPush animé : accueil, logo des vidéos)
+from core import regles_montage  # noqa: E402  (Créer → Bande défilante : règles de montage JSON)
 from core import (audiostudio, barapi, batch, beats, denoise, djdeck, editor, effects, errors, ff, keyframes, keying,
                   layers, luts, paths, ranking, rhythm, scenecut, scenes, screenrec, separation, sfx, share, splitscreen,
                   stabilize, stickers, subanim, subs, timeline, tools, voice)
 from core.errors import UserError
 from core.i18n import DEFAULT_LANG, LANG, LANGS, _, help_sections, opts, pick_lang
-from core.render import (DEFAULT_PROJECT, ENCODERS, FACE, FORMATS, MAX_CROP, MOTIONS, QUALITY, TRANSITIONS,
+from core.render import (ENCODERS, FACE, FORMATS, MAX_CROP, MOTIONS, QUALITY, TRANSITIONS,
                          crop_text, fit_image, merge_defaults, parse_crop, render_project)
 from core.music import MOODS
 from core.textimg import DEFAULT_STYLE, list_fonts, render_text
@@ -1605,6 +1607,323 @@ def clone_preset(name):
     return (gr.update() if exag is None else exag), (gr.update() if cfg is None else cfg)
 
 
+# --------------------------------------------------------------------------- Créer → Bande défilante
+# Réglages affichés -> chemin dans le fichier de règles (core/regles_montage.py), dans l'ordre des composants de
+# sb_ui. Valeur par défaut : celle des règles par défaut (None pour un fichier).
+SB_KEYS = [
+    "apparition.debut", "apparition.intervalle", "apparition.duree", "pause_avant_defilement",
+    "defilement.vitesse_px_s", "defilement.mise_en_route", "defilement.ralenti_fin", "fin.pause", "fin.fondu_au_noir",
+    "son.volume", "apparition.bandeau_milieu.glissement", "apparition.bandeau_milieu.flou_px",
+    "bande.premier_panneau_intro",
+    # ajoutés ensuite : tous les autres réglages des règles
+    "format.images_par_seconde", "bande.decoupe",
+    "bande.cartes", "bande.projets", "bande.ordre", "bande.espace", "bande.couleur_espace",
+    "fond.couleur", "fond.video_animee", "fond.boucle", "fond.zoom_lent", "fond.assombrir", "fond.flou",
+    "fond.changement.image", "fond.changement.a", "fond.changement.fondu",
+    "apparition.bandeau_milieu.duree", "apparition.bandeau_milieu.depuis",
+    "apparition.devoilement_haut.debut", "apparition.devoilement_haut.duree", "apparition.devoilement_haut.bord_adouci",
+    *[f"apparition.cascade_bas.{i}.{k}" for i in range(3) for k in ("zone.0", "zone.1", "debut")],
+    "apparition.fondu_cascade", "apparition.bas.depuis", "apparition.bas.debut", "apparition.bas.duree",
+    "apparition.bandeau_haut.hauteur", "apparition.bandeau_haut.debut", "apparition.bandeau_haut.duree",
+    "apparition.panneau_intro.bandeau_haut", "apparition.panneau_intro.bas_depuis",
+    "apparition.zoom_premiere.actif", "apparition.zoom_premiere.echelle", "apparition.zoom_premiere.duree",
+    "apparition.effet_cartes.effet", "apparition.effet_cartes.liste", "apparition.effet_cartes.duree",
+    "apparition.effet_cartes.force", "apparition.effet_cartes.graine",
+    "ouverture.fondu_depuis_noir", "son.avance",
+    "son.musique.fichier", "son.musique.volume", "son.musique.depart", "son.musique.debut",
+    "son.musique.fondu_entree", "son.musique.fondu_sortie",
+]
+SB_FILES = {"fond.changement.image", "son.musique.fichier"}          # fichiers : None sur la page, "" dans les règles
+SB_FILE_LISTS = {"bande.cartes"}                                     # plusieurs fichiers : None ou liste / []
+SB_FORMATS = {"16:9 (1920 × 1080)": (1920, 1080), "9:16 (1080 × 1920)": (1080, 1920), "1:1 (1080 × 1080)": (1080, 1080)}
+
+
+def _rget(r, key: str, default=None):
+    """Valeur d'une clé « a.b.0.c » des règles (les nombres sont des positions dans une liste)."""
+    try:
+        for k in key.split("."):
+            r = r[int(k)] if isinstance(r, list) else r[k]
+        return r
+    except (KeyError, IndexError, TypeError, ValueError):
+        return default
+
+
+def _rset(r, key: str, value) -> None:
+    *head, last = key.split(".")
+    for k in head:
+        r = r[int(k)] if isinstance(r, list) else r.setdefault(k, {})
+    if isinstance(r, list):
+        r[int(last)] = value
+    else:
+        r[last] = value
+
+
+SB_FIELDS = [(k, None if k in SB_FILES | SB_FILE_LISTS else _rget(regles_montage.DEFAUT, k)) for k in SB_KEYS]
+
+
+def strip_rules_files() -> list[tuple[str, str]]:
+    """Fichiers de règles : ceux de l'utilisateur, ceux fournis, et les règles enregistrées dans projets/."""
+    seen, out = set(), []
+    for d, pattern in ((regles_montage.DIR, "*.json"), (paths.SHIPPED_TEMPLATES / "regles", "*.json"),
+                       (paths.PROJ_DIR, "*regles*.json")):
+        for f in sorted(d.glob(pattern)) if d.is_dir() else []:
+            if f.resolve() not in seen:
+                seen.add(f.resolve())
+                out.append((f.stem.replace("_", " "), str(f)))
+    return out
+
+
+def strip_project_choices() -> list[tuple[str, str]]:
+    """Projets de l'éditeur de miniatures : ✓ carte en pleine taille prête, ⚠ à enregistrer dans l'éditeur."""
+    ready = {p["nom"]: p["carte"] for p in miniature_studio.projects()}
+    return [(("✓ " if ready[n] else "⚠ ") + n, n) for n in regles_montage.card_order(list(ready))]
+
+
+def strip_projects_html(names) -> str:
+    """Cartes choisies dans l'éditeur de miniatures : aperçu, état et lien ✏️ Modifier (ouvre le projet)."""
+    import html as _html
+    names = [n for n in (names or []) if n]
+    if not names:
+        return ""
+    lang, pro = LANG.get(), licence.allowed("miniature")
+    cards = []
+    for n in regles_montage.card_order(names):
+        png = miniature_studio.card_path(n)
+        ok = png.is_file()
+        pic = png if ok else png.with_suffix(".jpg")
+        src = f"{miniature_studio._url(pic)}&v={int(pic.stat().st_mtime)}" if pic.is_file() else ""
+        if ok:
+            etat = _("carte du {date}", date=time.strftime("%d/%m %H:%M", time.localtime(png.stat().st_mtime)))
+        else:
+            etat = "⚠ " + (_("clique 💾 Enregistrer dans l'éditeur") if pro else
+                           _("carte en pleine taille : FilCutPush Pro"))
+        cards.append(
+            f"<figure style='margin:0;width:120px;text-align:center;font-size:12px'>"
+            f"<img src='{src}' alt='' style='width:120px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;"
+            f"background:#222;{'' if ok else 'opacity:.55;'}'>"
+            f"<figcaption><b>{_html.escape(n)}</b><br><small>{_html.escape(etat)}</small><br>"
+            f"<a href='/miniature/studio?projet={quote(n)}&lang={lang}' target='_blank' rel='noopener'>"
+            f"✏️ {_html.escape(_('Modifier'))}</a></figcaption></figure>")
+    return ("<div style='display:flex;flex-wrap:wrap;gap:10px'>" + "".join(cards) + "</div>"
+            "<p style='font-size:12px;opacity:.8'>" + _html.escape(_(
+                "Après une correction dans l'éditeur (💾 Enregistrer), clique ↻ puis recrée la vidéo : "
+                "elle prend toujours la dernière version des cartes.")) + "</p>")
+
+
+def strip_projects_refresh(names):
+    choices = strip_project_choices()
+    keep = [n for n in (names or []) if n in {v for _l, v in choices}]
+    return gr.update(choices=choices, value=keep), strip_projects_html(keep)
+
+
+def strip_cards_summary(bande, cartes, projets) -> str:
+    """① Cartes : ce que la vidéo utilisera vraiment (les cartes séparées passent avant la longue image)."""
+    cartes, projets = list(cartes or []), list(projets or [])
+    ready = sum(miniature_studio.card_path(n).is_file() for n in projets)
+    if not cartes and not projets:
+        return ("✅ " + _("La vidéo utilisera la longue image.")) if bande else \
+            ("👉 " + _("Choisis les cartes : A, B ou C."))
+    parts = []
+    if projets:
+        parts.append(_("{n} projet(s) de l'éditeur, {ok} prêt(s)", n=len(projets), ok=ready))
+    if cartes:
+        parts.append(_("{n} image(s) séparée(s)", n=len(cartes)))
+    txt = ("⚠ " if ready < len(projets) else "✅ ") + _("La vidéo utilisera {n} cartes : {detail}.",
+                                                         n=len(cartes) + len(projets), detail=" + ".join(parts))
+    if ready < len(projets):
+        txt += " " + _("Enregistre les projets marqués ⚠ dans l'éditeur (✏️ Modifier, puis 💾).")
+    if bande:
+        txt += " " + _("La longue image (C) n'est pas utilisée quand des cartes sont choisies.")
+    return txt
+
+
+SB_ZONE_COLORS = {"milieu": (240, 196, 0), "photo": (60, 120, 230), "c0": (40, 180, 90), "c1": (20, 150, 140),
+                  "c2": (120, 190, 60), "bas": (160, 160, 175), "haut": (225, 70, 70)}
+
+
+def _strip_layout(r: dict):
+    """1re carte (image), largeur de la bande et coupures, à la hauteur de la vidéo, sans tout assembler."""
+    b, H = r["bande"], int(r["format"]["hauteur"])
+    files = list(b.get("cartes") or []) + [str(miniature_studio.card_path(n)) for n in b.get("projets") or []
+                                           if miniature_studio.card_path(n).is_file()]
+    if files:
+        files = regles_montage.card_order(files, b.get("ordre", "numero"))
+        gap = max(0, round(float(b.get("espace", 12)) * H / 1080))
+        x, cuts = 0, [0]
+        for f in files:
+            with Image.open(regles_montage.media(f)) as im:
+                x += round(im.width * H / im.height) + gap
+            cuts.append(x)
+        return Image.open(regles_montage.media(files[0])).convert("RGB"), x, cuts
+    if b.get("image"):
+        Image.MAX_IMAGE_PIXELS = None
+        src = Image.open(regles_montage.media(b["image"])).convert("RGB")
+        raw = regles_montage.detect_cuts(src) if b.get("decoupe", "auto") == "auto" else \
+            sorted({0, src.width, *map(int, b["decoupe"])})
+        k = H / src.height
+        return src.crop((raw[0], 0, raw[1], src.height)), round(src.width * k), [round(c * k) for c in raw]
+    return None, 0, []
+
+
+def strip_zones(*ui):
+    """③ Apparition : les zones sur la 1re carte, numérotées dans l'ordre où elles apparaissent, et le minutage."""
+    from PIL import ImageFont
+    r = strip_rules(*ui)
+    card, strip_w, cuts = _strip_layout(r)
+    empty = card is None
+    if empty:                                           # carte type : les zones se comprennent avant d'en choisir
+        card = Image.new("RGB", (405, 720), (38, 42, 52))
+    H = 720
+    card = card.resize((max(1, round(card.width * H / card.height)), H), Image.LANCZOS)
+    a, intro = r["apparition"], bool(r["bande"]["premier_panneau_intro"])
+    head = a["panneau_intro"]["bandeau_haut"] if intro else a["bandeau_haut"]["hauteur"]
+    foot = a["panneau_intro"]["bas_depuis"] if intro else a["bas"]["depuis"]
+    z = a["bandeau_milieu"]["zone"]
+    zones = [("milieu", _("Bandeau du milieu"), z[0], z[1], 0.0),
+             ("photo", _("Haut, dévoilé vers le haut"), head, z[0], a["devoilement_haut"]["debut"]),
+             *[(f"c{i}", _("Élément du bas {n}", n=i + 1), c["zone"][0], c["zone"][1], c["debut"])
+               for i, c in enumerate(a["cascade_bas"]) if not intro or c["zone"][1] <= foot + 1e-6],
+             ("bas", _("Bas de la carte"), foot, 1.0, a["bas"]["debut"]),
+             ("haut", _("Bandeau du haut (année)"), 0.0, head, a["bandeau_haut"]["debut"])]
+    over = Image.new("RGBA", card.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    try:                                                # police fournie (accents compris)
+        font = ImageFont.truetype(str(BASE / "fonts" / "Inter.ttf"), 16)
+        font.set_variation_by_axes([650])
+    except (OSError, ValueError, AttributeError):
+        font = ImageFont.load_default(size=16)
+    for k, (key, label, y0, y1, t) in enumerate(sorted(zones, key=lambda z: z[4]), 1):
+        Y0, Y1 = round(y0 * H), round(y1 * H)
+        if Y1 <= Y0:
+            continue
+        col = SB_ZONE_COLORS[key]
+        d.rectangle([0, Y0, card.width - 1, Y1 - 1], fill=col + (60,), outline=col + (255,), width=3)
+        txt = f"{k}. {label} · {t:.2f} s"
+        d.rectangle([4, Y0 + 3, 12 + d.textlength(txt, font=font), Y0 + 24], fill=(0, 0, 0, 200))
+        d.text((8, Y0 + 5), txt, font=font, fill=col + (255,))
+    img = Image.alpha_composite(card.convert("RGBA"), over).convert("RGB")
+    if empty:
+        return img, "👉 " + _("Ajoute des cartes (onglet ① Cartes) pour voir leurs zones et le minutage.")
+    pl = regles_montage.plan(r, strip_w, cuts)
+    fin_app = pl["starts"][-1] + a["duree"]
+    md = "⏱ " + _("{n} cartes · fond seul jusqu'à {t0} s · {k} cartes apparaissent de {t0} à {t1} s · défilement "
+                  "de {t2} à {t3} s · fin de la vidéo à {t4} s", n=len(cuts) - 1, k=len(pl["first"]),
+                  t0=f"{pl['starts'][0]:.1f}", t1=f"{fin_app:.1f}", t2=f"{pl['t_scroll']:.1f}",
+                  t3=f"{pl['t_end']:.1f}", t4=f"{pl['total']:.1f}")
+    if intro:
+        md += "  \n" + _("La 1re carte est un panneau d'introduction : ses zones du haut et du bas sont celles du "
+                         "« Panneau d'introduction ».")
+    return img, md
+
+
+def _sb_cuts(text) -> str | list[int]:
+    """« auto » ou les x des coupures entre les cartes (px), séparés par des virgules."""
+    if isinstance(text, list):
+        return [int(x) for x in text]
+    t = str(text or "").strip().lower()
+    if t in ("", "auto"):
+        return "auto"
+    try:
+        return sorted({int(float(x)) for x in re.split(r"[,;\s]+", t) if x})
+    except ValueError:
+        raise gr.Error(_("Découpe des cartes : « auto » ou des nombres séparés par des virgules."))
+
+
+def strip_rules(bande, fond, fond_t, fond_h, fmt, son, zone0, zone1, *vals) -> dict:
+    """Règles complètes à partir des réglages de la page."""
+    r = regles_montage.merge(regles_montage.DEFAUT, {})
+    w, h = SB_FORMATS.get(fmt, (1920, 1080))
+    r["format"].update(largeur=w, hauteur=h)
+    r["bande"]["image"] = str(bande or "")
+    is_video = bool(fond) and ff.media_kind(str(fond)) == "video"
+    r["fond"]["image"] = "" if is_video or not fond else str(fond)
+    r["fond"]["depuis_video"] = {"fichier": str(fond) if is_video else "", "temps": float(fond_t),
+                                 "garder_hauteur": float(fond_h)}
+    r["son"]["effet"] = "whoosh" if son is True else (str(son) if son else "")
+    r["apparition"]["bandeau_milieu"]["zone"] = [float(min(zone0, zone1 - 0.02)), float(zone1)]
+    for (key, _d), v in zip(SB_FIELDS, vals):
+        if key in SB_FILES:
+            v = str(v or "")
+        elif key in SB_FILE_LISTS:
+            v = [str(x) for x in (v or [])]
+        elif key == "bande.decoupe":
+            v = _sb_cuts(v)
+        elif key in ("apparition.effet_cartes.liste", "bande.projets"):
+            v = list(v or [])
+        elif key in ("format.images_par_seconde", "apparition.effet_cartes.graine"):
+            v = int(v)
+        _rset(r, key, v)
+    return r
+
+
+def strip_load(path):
+    """Règles choisies -> valeurs des réglages (images comprises si elles existent)."""
+    if not path:
+        raise gr.Error(_("Choisis un fichier de règles."))
+    try:
+        r = regles_montage.load(path)
+    except (OSError, ValueError) as e:
+        raise gr.Error(str(e))
+    media = lambda p: str(regles_montage.media(p)) if p and regles_montage.media(p).is_file() else None   # noqa: E731
+    fond = media(r["fond"]["image"]) or media(r["fond"]["depuis_video"].get("fichier"))
+    fmt = next((k for k, v in SB_FORMATS.items() if v == (r["format"]["largeur"], r["format"]["hauteur"])),
+               next(iter(SB_FORMATS)))
+    z = r["apparition"]["bandeau_milieu"]["zone"]
+    vals = []
+    for key, d in SB_FIELDS:
+        v = _rget(r, key, d)
+        if key in SB_FILES:
+            v = media(v)
+        elif key in SB_FILE_LISTS:
+            v = [m for m in map(media, v or []) if m] or None
+        elif key == "bande.projets":                       # projets enregistrés depuis : liste à jour
+            v = gr.update(choices=strip_project_choices(), value=list(v or []))
+        elif key == "bande.decoupe":
+            v = v if isinstance(v, str) else ", ".join(map(str, v))
+        vals.append(v)
+    gr.Info(_("Règles chargées : {name}", name=r.get("nom") or Path(path).stem))
+    return (media(r["bande"]["image"]), fond, r["fond"]["depuis_video"].get("temps", 1.0),
+            r["fond"]["depuis_video"].get("garder_hauteur", 0.9), fmt, r["son"].get("effet") or "", z[0], z[1],
+            *vals, Path(path).stem)
+
+
+def strip_save(name, *ui):
+    """Enregistre les réglages dans un fichier de règles (modeles/regles/<nom>.json), réutilisable plus tard."""
+    r = strip_rules(*ui)
+    r["nom"] = (name or "").strip() or _("Mes règles")
+    out = regles_montage.save(r, regles_montage.DIR / f"{slug(name or 'mes_regles')}.json")
+    gr.Info(_("Règles enregistrées : {file}", file=out.name))
+    return gr.Dropdown(choices=strip_rules_files(), value=str(out)), str(out)
+
+
+def _strip_make(name, ui, progress, preview: bool):
+    r = strip_rules(*ui)
+    if not r["bande"]["image"] and not r["bande"]["cartes"] and not r["bande"]["projets"]:
+        raise gr.Error(_("Ajoute la bande (une longue image faite de cartes côte à côte) ou les cartes séparées."))
+    if preview:
+        r = regles_montage.apercu(r)
+    stem = slug(name or Path(r["bande"]["image"] or "bande_defilante").stem) + ("_apercu" if preview else "")
+    out = OUT_DIR / "bande_defilante" / f"{stem}_{time.strftime('%H%M%S')}.mp4"
+    desc = _("Aperçu rapide") if preview else _("Création de la vidéo")
+    progress(0.02, desc=desc)
+    try:
+        res = regles_montage.render(r, out, progress=lambda f, _m: progress(f, desc=desc))
+    except gr.Error:
+        raise
+    except Exception as e:
+        raise fail(e)
+    return res["video"], ("👁 " if preview else "✅ ") + res["video"] + "\n" + res["log"]
+
+
+def strip_render(name, *ui, progress=gr.Progress()):
+    return _strip_make(name, ui, progress, preview=False)
+
+
+def strip_preview(name, *ui, progress=gr.Progress()):
+    """Même montage en petit (360 p, 15 images/s) : quelques secondes au lieu d'une minute et plus."""
+    return _strip_make(name, ui, progress, preview=True)
+
+
 def apply_tone(name):
     """Ton choisi → vitesse, réglages ElevenLabs, hauteur (voix locales), style de Ma voix, musique et son volume."""
     t = voice.TONES.get(name)
@@ -1990,7 +2309,8 @@ def sep_to_voiceover(text):
 # --------------------------------------------------------------------------- interface
 
 ASSETS = BASE / "assets"
-LOGO_SVG = (ASSETS / "logo_icon.svg").read_text(encoding="utf-8") if (ASSETS / "logo_icon.svg").exists() else ""
+# en-tête : le symbole seul, à la couleur du texte (noir en thème clair, blanc en thème sombre)
+LOGO_SVG = (ASSETS / "logo_symbole.svg").read_text(encoding="utf-8") if (ASSETS / "logo_symbole.svg").exists() else ""
 
 CSS = """
 .gradio-container {max-width: 1480px !important; margin: 0 auto !important;}
@@ -2019,8 +2339,9 @@ div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .prog
          border-radius: 18px; border: 1px solid var(--border-color-primary);
          background: #FFFFFF;}                         /* blanc ; noir en thème sombre (comme le logo) */
 .dark #entete {background: #0A0A0A; border-color: #27272A;}
-#entete .marque {width: 52px; height: 52px; flex: none; filter: drop-shadow(0 4px 10px rgba(24,24,27,.22));}
-#entete .marque svg {width: 100%; height: 100%; display: block;}
+#entete .marque {width: 56px; flex: none; color: #0A0A0A; display: flex; align-items: center;}
+.dark #entete .marque {color: #FAFAFA;}
+#entete .marque svg {width: 100%; height: auto; display: block;}
 #entete .titres {flex: 1; min-width: 0;}
 /* nom de l'application : police Inter demi-grasse, comme le logo (editeur/inter.woff2, sous-ensemble latin) */
 @font-face {font-family: "Inter FilCutPush"; src: url("/editeur/inter.woff2") format("woff2");
@@ -2032,22 +2353,34 @@ div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .prog
 .dark #entete p {color: #A1A1AA;}
 #entete .droite {display: flex; flex-direction: column; align-items: flex-end; gap: 10px;}
 #entete .badges {display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;}
-#entete .langues {display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px;
-                  background: var(--background-fill-primary); border: 1px solid var(--border-color-primary);}
-#entete .langues a {font-size: 0.74rem; font-weight: 700; letter-spacing: 0.04em; padding: 4px 9px; border-radius: 7px;
-                    text-decoration: none; color: var(--body-text-color-subdued);}
-#entete .langues a:hover {color: var(--body-text-color); background: var(--background-fill-secondary);}
-#entete .langues a.actif {color: #fff; background: linear-gradient(135deg, #C47A12, #A85F05);}
+#entete .langues {position: relative;}
+#entete .langues summary {display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 10px;
+                          cursor: pointer; list-style: none; font-size: 0.82rem; font-weight: 600;
+                          background: var(--background-fill-primary); border: 1px solid var(--border-color-primary);}
+#entete .langues summary::-webkit-details-marker {display: none;}
+#entete .langues summary:hover {background: var(--background-fill-secondary);}
+#entete .langues summary:focus-visible, #entete .liste-langues a:focus-visible {outline: 2px solid #A85F05; outline-offset: 2px;}
+#entete .langues .chevron {opacity: 0.6; transition: transform .15s;}
+#entete .langues[open] .chevron {transform: rotate(180deg);}
+#entete .liste-langues {position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 170px; margin: 0;
+                        padding: 5px; list-style: none; border-radius: 12px; background: var(--background-fill-primary);
+                        border: 1px solid var(--border-color-primary); box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .25);}
+#entete .liste-langues a {display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px;
+                          text-decoration: none; color: var(--body-text-color); font-size: 0.88rem;}
+#entete .liste-langues a:hover {background: var(--background-fill-secondary);}
+#entete .liste-langues a.actif {font-weight: 700; color: #A85F05;}
+.dark #entete .liste-langues a.actif {color: #E8B46A;}
+#entete .liste-langues .coche {margin-left: auto;}
+#entete .langues .drapeau {display: block; flex: none; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .18);}
+@media (prefers-reduced-motion: reduce) {#entete .langues .chevron {transition: none;}}
 #entete .reglages-haut {display: flex; align-items: center; gap: 8px;}
 #entete .editeur-lien {font-size: 0.8rem; font-weight: 700; padding: 5px 11px; border-radius: 9px; text-decoration: none;
                        color: #fff; background: linear-gradient(135deg, #C47A12, #A85F05);}
 #entete .editeur-lien:hover {filter: brightness(1.1);}
 #entete .editeur-lien.verrouille {color: #A85F05; background: #FFF4DF; border: 1.5px dashed #E7B566; padding: 4px 10px;}
 .dark #entete .editeur-lien.verrouille {color: #F5C67A; background: #2A2116; border-color: #7A5420;}
-#entete .pro-lien {font-size: 0.8rem; font-weight: 700; padding: 4px 11px; border-radius: 9px; text-decoration: none;
-                   color: #A85F05; background: #FFF4DF; border: 1.5px solid #E7B566;}
-.dark #entete .pro-lien {color: #F5C67A; background: #2A2116; border-color: #7A5420;}
-#entete .pro-lien:hover {filter: brightness(1.06);}
+#entete .publier-lien {color: #6B3B03; background: #FBF3E8; border: 1.5px solid #EBD7BC; padding: 4px 10px;}
+.dark #entete .publier-lien {color: #F5DDB8; background: #2A241B; border-color: #42372A;}
 .mini-pro {display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 14px; border-radius: 12px;
            background: #FFF4DF; border: 1.5px solid #E7B566;}
 .mini-pro a {font-weight: 800; color: #fff; background: linear-gradient(135deg, #C47A12, #A85F05); padding: 7px 14px;
@@ -2070,13 +2403,6 @@ div:has(> svg[viewBox="-1200 -1200 3000 3000"])::before, .gradio-container .prog
 .dark #entete .theme-btn .ic-lune {display: none;}
 .dark #entete .theme-btn .t-sombre {display: none;}
 @media (prefers-reduced-motion: reduce) {#entete .theme-btn {transition: none;}}
-/* ---- mode Simple / Avancé : en mode simple (classe sur <body>), les réglages experts (.avance) sont cachés.
-   Les textes .si-simple / .si-avance ne s'affichent que dans leur mode. Une règle par sélecteur. */
-.mode-simple .avance {display: none !important;}
-.mode-simple .si-avance {display: none !important;}
-body:not(.mode-simple) .si-simple {display: none !important;}
-#entete .mode-btn[aria-pressed="true"] {color: #8A4B03; border-color: #E8B46A; background: #FDF6EC;}
-.dark #entete .mode-btn[aria-pressed="true"] {color: #F5DDB8; border-color: #6B3B03; background: #2A241B;}
 
 /* ---- Accueil : logo animé FilCutPush (maquette « logo verticale », core/logo_anime.py) : joué une fois (6 s),
    puis affiché ; un clic le rejoue. Minutage de la maquette (7 s en boucle) ramené à une lecture : t' = t / 0,86. */
@@ -2098,7 +2424,7 @@ body:not(.mode-simple) .si-simple {display: none !important;}
              font-weight: 500; font-size: 1.15rem; letter-spacing: .02em;}
 .fcp-w {display: inline-block; opacity: 0; animation: 6s cubic-bezier(.2,.7,.2,1) forwards;}
 .fcp-w0 {animation-name: fcp-w0;} .fcp-w1 {animation-name: fcp-w1;} .fcp-w2 {animation-name: fcp-w2;}
-@keyframes fcp-pt {0% {opacity: 0} 9.3%, 100% {opacity: 1}}
+@keyframes fcp-pt {0% {opacity: 0} 9.3%, 70% {opacity: 1} 80%, 100% {opacity: 0}}   /* grille : repère du dessin, puis effacée */
 @keyframes fcp-l0 {0%, 7% {stroke-dashoffset: 1} 27.9%, 100% {stroke-dashoffset: 0}}
 @keyframes fcp-l1 {0%, 16.3% {stroke-dashoffset: 1} 34.9%, 100% {stroke-dashoffset: 0}}
 @keyframes fcp-l2 {0%, 27.9% {stroke-dashoffset: 1} 48.8%, 100% {stroke-dashoffset: 0}}
@@ -2113,6 +2439,7 @@ body:not(.mode-simple) .si-simple {display: none !important;}
 @keyframes fcp-w2 {0%, 81.4% {opacity: 0; transform: translateY(12px)} 88.4%, 100% {opacity: 1; transform: none}}
 @media (prefers-reduced-motion: reduce) {
   .fcp-pt, .fcp-ln, .fcp-rec, .fcp-nom, .fcp-w {animation: none; opacity: 1; stroke-dashoffset: 0; transform: none;}
+  .fcp-pt {opacity: 0;}
 }
 @media (max-width: 640px) {.fcp-anim svg {width: 170px;} .fcp-nom {font-size: 2.5rem;} .fcp-slogan {font-size: 1rem;}}
 /* ---- Accueil : « Que veux-tu faire ? » */
@@ -2143,12 +2470,10 @@ body:not(.mode-simple) .si-simple {display: none !important;}
 .acc-recent:focus-visible {outline: 2px solid #C47A12; outline-offset: 1px;}
 .acc-recent .nom {font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;}
 .acc-recent .info {margin-left: auto; flex: none; color: var(--body-text-color-subdued); font-size: 0.78rem;}
-.acc-lien, .acc-mode-btn {cursor: pointer; font: inherit; font-size: 0.85rem; font-weight: 600; padding: 8px 12px;
-                          border-radius: 10px; color: #6B3B03; background: #FBF3E8; border: 1px solid #EBD7BC;}
+.acc-lien {cursor: pointer; font: inherit; font-size: 0.85rem; font-weight: 600; padding: 8px 12px;
+           border-radius: 10px; color: #6B3B03; background: #FBF3E8; border: 1px solid #EBD7BC;}
 .dark .acc-lien {color: #F5DDB8; background: #2A241B; border-color: #42372A;}
-.dark .acc-mode-btn {color: #F5DDB8; background: #2A241B; border-color: #42372A;}
-.acc-lien:focus-visible, .acc-mode-btn:focus-visible {outline: 2px solid #C47A12; outline-offset: 2px;}
-.acc-mode p {margin: 0 0 12px; font-size: 0.9rem;}
+.acc-lien:focus-visible {outline: 2px solid #C47A12; outline-offset: 2px;}
 @media (prefers-reduced-motion: reduce) {.acc-carte {transition: none;} .acc-carte:hover {transform: none;}}
 
 /* ---- Montage en 4 étapes : la colonne de droite (format, aperçu, « Exporter ») reste à l'écran sur ordinateur */
@@ -2169,10 +2494,10 @@ body:not(.mode-simple) .si-simple {display: none !important;}
 .tl-btn:focus-visible {outline: 2px solid #C47A12; outline-offset: 1px;}
 .tl-btn:disabled {opacity: 0.35; cursor: default;}
 .tl-temps {font-variant-numeric: tabular-nums; font-size: 0.82rem; color: #A1A1AA; margin: 0 6px; min-width: 110px;}
-.tl-zone {overflow-x: auto; overflow-y: hidden; position: relative; scrollbar-width: thin; border-radius: 10px;
-          background: #0E0E13;}
+.tl-zone {overflow-x: auto; overflow-y: auto; position: relative; scrollbar-width: thin; border-radius: 10px;
+          background: #0E0E13; min-height: 320px; max-height: 70vh;}           /* grande zone, même vide */
 .tl-contenu {position: relative; padding-bottom: 4px; min-width: 100%;}
-.tl-ligne {display: flex; height: 46px; margin-top: 4px;}
+.tl-ligne {display: flex; height: 56px; margin-top: 5px;}
 .tl-ligne.tl-regle {height: 22px; margin-top: 0;}
 .tl-nom {position: sticky; left: 0; z-index: 5; flex: none; width: 64px; margin-right: 6px; display: flex;
          align-items: center; justify-content: center; font-size: 1.05rem; background: #0E0E13;
@@ -2208,7 +2533,8 @@ body:not(.mode-simple) .si-simple {display: none !important;}
 .tl-tete::before {content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent;
                   border-top-color: #F5B83D;}
 .tl-occupe {opacity: 0.6; pointer-events: none;}
-.tl-vide {padding: 22px 16px; text-align: center; color: #8B8B98; font-size: 0.9rem;}
+.tl-vide {display: flex; align-items: center; justify-content: center; min-height: 320px; box-sizing: border-box;
+          padding: 22px 16px; text-align: center; color: #8B8B98; font-size: 0.95rem; line-height: 1.6;}
 .tl-aide {font-size: 0.74rem; color: #8B8B98; margin-top: 6px;}
 @media (prefers-reduced-motion: reduce) {.tl-bloc {transition: none;}}
 
@@ -2287,6 +2613,10 @@ button[role="tab"] {font-weight: 600 !important; font-size: 0.95rem !important;}
                      font-size: 0.78rem; font-weight: 800; color: #fff; flex: none;
                      background: linear-gradient(135deg, #C47A12, #8A4B03);}
 .section-titre em {font-style: normal; font-weight: 500; font-size: 0.85rem; color: #71717A;}
+/* ---- Créer → Bande défilante : sous-titres des groupes de réglages, onglets de la page */
+.sb-sous-titre {padding: 12px 4px 0 !important; margin: 0 !important; border-top: 1px solid rgba(127,127,127,.2);}
+.sb-sous-titre p {margin: 0 !important; font-size: 0.92rem;}
+#sb-onglets > .tab-wrapper button[role="tab"] {font-weight: 700; padding-left: 10px; padding-right: 10px;}
 .dark .section-titre em {color: #A1A1AA;}
 
 /* ---- boutons d'action */
@@ -2498,7 +2828,31 @@ button[role="tab"] {font-weight: 600 !important; font-size: 0.95rem !important;}
 @media (prefers-reduced-motion: reduce) {#sa-entete .eq span {animation: none; transform: scaleY(.6);}}
 
 /* ---- pied de page */
-#pied {text-align: center; font-size: 0.8rem; color: var(--body-text-color-subdued); padding: 10px 0 4px;}
+#pied {margin-top: 18px; padding: 26px 26px 16px; border-radius: 18px; border: 1px solid var(--border-color-primary);
+       background: #FFFFFF; color: #3F3F46; font-size: 0.88rem;}       /* comme l'en-tête : blanc, noir en sombre */
+.dark #pied {background: #0A0A0A; border-color: #27272A; color: #D4D4D8;}
+#pied .pied-haut {display: grid; grid-template-columns: minmax(220px, 1.6fr) repeat(3, minmax(140px, 1fr)); gap: 24px 32px;}
+#pied .pied-logo {display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #0A0A0A;
+                  font-family: "Inter FilCutPush", Inter, "Segoe UI", system-ui, sans-serif; font-weight: 700;
+                  font-size: 1.1rem; letter-spacing: -0.02em;}
+.dark #pied .pied-logo {color: #FAFAFA;}
+#pied .pied-logo svg {width: 34px; height: auto; display: block;}
+#pied .pied-marque p {margin: 10px 0 0; max-width: 34ch; line-height: 1.5;}
+#pied .pied-local b {color: #16A34A; font-size: 0.7rem; vertical-align: 1px;}
+#pied h2 {margin: 4px 0 10px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+          color: #71717A;}
+.dark #pied h2 {color: #A1A1AA;}
+#pied ul {list-style: none; margin: 0; padding: 0; display: grid; gap: 7px;}
+#pied ul li {margin: 0; padding: 0;}
+#pied ul a {color: inherit; text-decoration: none;}
+#pied ul a:hover {color: #A85F05; text-decoration: underline;}
+.dark #pied ul a:hover {color: #D9943A;}
+#pied a:focus-visible {outline: 2px solid #A85F05; outline-offset: 2px; border-radius: 4px;}
+#pied .pied-bas {display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-top: 22px;
+                 padding-top: 14px; border-top: 1px solid var(--border-color-primary); font-size: 0.8rem; color: #71717A;}
+.dark #pied .pied-bas {border-color: #27272A; color: #A1A1AA;}
+@media (max-width: 860px) {#pied .pied-haut {grid-template-columns: repeat(3, 1fr);} #pied .pied-marque {grid-column: 1 / -1;}}
+@media (max-width: 520px) {#pied .pied-haut {grid-template-columns: 1fr 1fr;}}
 
 /* ---- vidéo d'arrière-plan (assets/fond.mp4 ou assets/fond.webm, ajoutée par FOND_JS) */
 #fond-video {position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0;
@@ -2711,32 +3065,15 @@ THEME_JS = """() => {
   const wait = (n = 0) => { if (btn()) sync(); else if (n < 60) setTimeout(() => wait(n + 1), 250); };
   wait();
 }"""
-# Mode Simple / Avancé (bouton de l'en-tête, ou bouton [data-mode-toggle] de l'accueil) : classe « mode-simple »
-# sur <body>, choix gardé dans le navigateur. Mode simple par défaut : les réglages experts (.avance) sont cachés,
-# leurs valeurs restent appliquées.
+# Tous les réglages sont toujours affichés (plus de mode Simple / Avancé). Ce script oublie l'ancien choix gardé
+# dans le navigateur et rejoue le logo animé de l'accueil quand on clique dessus.
 MODE_JS = """() => {
-  const KEY = 'msv-mode', body = document.body;
-  let mode = 'simple';
-  try { const s = localStorage.getItem(KEY); if (s === 'simple' || s === 'avance') mode = s; } catch (e) {}
-  const apply = m => {
-    mode = m;
-    body.classList.toggle('mode-simple', m === 'simple');
-    const b = document.getElementById('mode-btn'); if (!b) return;
-    b.setAttribute('aria-pressed', String(m === 'simple'));
-    b.title = m === 'simple' ? b.dataset.tSimple : b.dataset.tAvance;
-    b.setAttribute('aria-label', b.title);
-  };
-  apply(mode);
+  try { localStorage.removeItem('msv-mode'); } catch (e) {}
+  document.body.classList.remove('mode-simple');
   document.addEventListener('click', e => {
     const logo = e.target.closest('[data-fcp-rejouer]');
-    if (logo) { const a = logo.firstElementChild; if (a) a.replaceWith(a.cloneNode(true)); return; }
-    if (!e.target.closest('#mode-btn, [data-mode-toggle]')) return;
-    const m = mode === 'simple' ? 'avance' : 'simple';
-    try { localStorage.setItem(KEY, m); } catch (e) {}
-    apply(m);
+    if (logo) { const a = logo.firstElementChild; if (a) a.replaceWith(a.cloneNode(true)); }
   });
-  const wait = (n = 0) => { if (document.getElementById('mode-btn')) apply(mode); else if (n < 60) setTimeout(() => wait(n + 1), 250); };
-  wait();
 }"""
 # Bouton « Éditeur » : réservé à FilCutPush Pro avec licence ; remis à jour à chaque chargement (voir editor_link)
 EDITOR_JS = """() => {
@@ -2750,7 +3087,16 @@ EDITOR_JS = """() => {
     a.title = st.ok ? a.dataset.tipOpen : st.message;
   }).catch(() => {});
 }"""
-PAGE_JS = (f"() => {{ ({THEME_JS})(); ({MODE_JS})(); ({TAB_JS})(); ({EDITOR_JS})(); "
+# Liste des langues de l'en-tête : fermée par un clic ailleurs ou par Échap (le focus revient sur le bouton)
+LANG_JS = """() => {
+  const opened = () => document.querySelectorAll('#entete details.langues[open]');
+  document.addEventListener('click', (e) => { for (const d of opened()) if (!d.contains(e.target)) d.open = false; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    for (const d of opened()) { d.open = false; d.querySelector('summary').focus(); }
+  });
+}"""
+PAGE_JS = (f"() => {{ ({THEME_JS})(); ({MODE_JS})(); ({TAB_JS})(); ({EDITOR_JS})(); ({LANG_JS})(); "
            f"{f'({FOND_JS})();' if FOND_JS else ''} }}")
 
 SYSTEM_FONT = ["Segoe UI Variable Text", "Segoe UI", "ui-sans-serif", "system-ui", "-apple-system", "Roboto",
@@ -2799,17 +3145,9 @@ def quality_choices() -> list[tuple[str, str]]:
     return [(_(q) + (" ⭐ Pro" if q == "4K" and not ff.is_pro() else ""), q) for q in QUALITY]
 
 
-def pro_link(lang: str) -> str:
-    """Bouton « ⭐ Passer à Pro » de l'édition libre, « 🔑 Licence Pro » de l'édition pro (page /pro)."""
-    if ff.is_pro():                                   # édition pro : page de la licence
-        return (f'<a class="pro-lien" href="/pro?lang={lang}" title="{_("État de la licence, activation d’une clé")}">'
-                f'🔑 {_("Licence Pro")}</a>')
-    tip = _("Découvrir FilCutPush Pro, l'édition professionnelle")
-    return f'<a class="pro-lien" href="/pro?lang={lang}" title="{tip}">⭐ {_("Passer à Pro")}</a>'
-
-
 def editor_link(lang: str) -> str:
-    """Bouton « 🎬 Éditeur » ; sans FilCutPush Pro ou sans licence active : « 🔒 Éditeur · Pro », vers la page Pro.
+    """Bouton « 🎬 Éditeur » ; sans FilCutPush Pro ou sans licence active : « 🔒 Éditeur · Pro », vers la page Pro
+    (découverte de FilCutPush Pro dans l'édition libre, activation d'une clé dans l'édition pro).
     L'en-tête est construit au démarrage : EDITOR_JS remet le bouton à jour à chaque chargement de la page
     (licence activée ou retirée entre-temps)."""
     from core import licence
@@ -2828,9 +3166,32 @@ def editor_link(lang: str) -> str:
             f'data-tip-open="{html_escape(open_tip)}">{html_escape(lock_txt if locked else open_txt)}</a>')
 
 
+# Drapeaux des langues en SVG : Windows n'affiche pas les emoji de drapeaux (il montre « FR », « EN »…).
+FLAGS = {
+    "fr": '<rect width="3" height="2" fill="#ED2939"/><rect width="2" height="2" fill="#fff"/>'
+          '<rect width="1" height="2" fill="#002395"/>',
+    "it": '<rect width="3" height="2" fill="#CE2B37"/><rect width="2" height="2" fill="#fff"/>'
+          '<rect width="1" height="2" fill="#009246"/>',
+    "es": '<rect width="3" height="2" fill="#AA151B"/><rect y="0.5" width="3" height="1" fill="#F1BF00"/>',
+    "en": '<rect width="3" height="2" fill="#B22234"/><path d="M0 .2308H3M0 .5385H3M0 .8462H3M0 1.1538H3M0 1.4615H3M0 1.7692H3" stroke="#fff" stroke-width=".1538"/>'
+          '<rect width="1.2" height="1.0769" fill="#3C3B6E"/><path d="M.1 .108H1.15M.2 .323H1.05M.1 .538H1.15M.2 .754H1.05M.1 .969H1.15" stroke="#fff" stroke-width=".07" stroke-linecap="round" stroke-dasharray="0 .2"/>',  # drapeau des États-Unis
+}
+
+
+def flag_svg(code: str) -> str:
+    return (f'<svg class="drapeau" width="21" height="14" viewBox="0 0 3 2" preserveAspectRatio="none" '
+            f'aria-hidden="true">{FLAGS[code]}</svg>')
+
+
 def entete(lang: str) -> str:
-    langues = "".join('<a href="/langue/{0}" class="{1}" title="{2}">{3}</a>'.format(
-        code, "actif" if code == lang else "", nom, code.upper()) for code, nom in LANGS.items())
+    # Langues : liste déroulante (drapeau et nom) ; la langue active est cochée. Fermée par un clic ailleurs ou
+    # Échap (LANG_JS).
+    langues = "".join(
+        '<li><a href="/langue/{0}" lang="{0}" class="{1}"{3}>{2}<span>{4}</span>{5}</a></li>'.format(
+            code, "actif" if code == lang else "", flag_svg(code), ' aria-current="true"' if code == lang else "",
+            nom, '<span class="coche" aria-hidden="true">✓</span>' if code == lang else "")
+        for code, nom in LANGS.items())
+    choix_langue = _("Langue de l'interface")
     return f"""
 <div id="entete">
   <div class="marque">{LOGO_SVG}</div>
@@ -2841,8 +3202,15 @@ def entete(lang: str) -> str:
   <div class="droite">
     <div class="reglages-haut">
       {editor_link(lang)}
-      {pro_link(lang)}
-      <nav class="langues" aria-label="{_("Langue de l'interface")}">{langues}</nav>
+      <a class="editeur-lien publier-lien" href="/publier" target="_blank" rel="noopener"
+         title="{html_escape(_("Envoyer une vidéo exportée sur ta chaîne YouTube"))}">▶ {_("Publier")}</a>
+      <details class="langues">
+        <summary title="{choix_langue}" aria-label="{choix_langue} : {LANGS[lang]}">{flag_svg(lang)}<span>{LANGS[lang]}</span>
+          <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <ul class="liste-langues" aria-label="{choix_langue}">{langues}</ul>
+      </details>
       <button type="button" id="theme-btn" class="theme-btn" aria-pressed="false"
               data-t-dark="{_("Passer au thème sombre")}" data-t-light="{_("Passer au thème clair")}"
               title="{_("Passer au thème sombre")}" aria-label="{_("Passer au thème sombre")}">
@@ -2854,17 +3222,10 @@ def entete(lang: str) -> str:
           <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         <span class="t-sombre">{_("Sombre")}</span><span class="t-clair">{_("Clair")}</span>
       </button>
-      <button type="button" id="mode-btn" class="theme-btn mode-btn" aria-pressed="true"
-              data-t-simple="{_("Mode simple : les réglages experts sont cachés. Clique pour tout afficher.")}"
-              data-t-avance="{_("Mode avancé : tous les réglages sont affichés. Clique pour passer en mode simple.")}"
-              title="{_("Mode simple : les réglages experts sont cachés. Clique pour tout afficher.")}">
-        <span class="si-simple">🌱 {_("Simple")}</span><span class="si-avance">🧩 {_("Avancé")}</span>
-      </button>
     </div>
     <div class="badges">
       <span class="badge"><b>●</b> {_("100 % local")}</span>
       <span class="badge">9:16 · 16:9 · 1:1 · 4:5</span>
-      <span class="badge">GPU NVIDIA / Apple / Intel</span>
     </div>
   </div>
 </div>
@@ -2957,14 +3318,64 @@ init();
 """
 
 
-DROP_H = 150        # hauteur des zones où l'on glisse un fichier (vidéo, image, son)
+# --------------------------------------------------------------------------- pied de page (structure de site)
+
+def pied_html(lang: str) -> str:
+    """Pied de page : marque et promesse « 100 % local », trois colonnes de liens (outils, aide, informations),
+    puis copyright, version et édition. Remplace le pied de page de Gradio (footer_links=[] dans create_app)."""
+    from core import edition
+    e = html_escape
+    new = ' target="_blank" rel="noopener"'
+    ap = f"/a-propos?lang={lang}"
+
+    def col(titre: str, liens: list[tuple[str, str, str]]) -> str:
+        items = "".join(f'<li><a href="{e(href)}"{attrs}>{e(_(txt))}</a></li>' for txt, href, attrs in liens)
+        return f'<nav aria-label="{e(_(titre))}"><h2>{e(_(titre))}</h2><ul>{items}</ul></nav>'
+
+    outils = col("Outils", [("Éditeur vidéo", f"/editeur?lang={lang}", new),
+                            ("Miniatures YouTube", f"/miniature?lang={lang}", new),
+                            ("Publier sur YouTube", f"/publier?lang={lang}", new),
+                            ("FilCutPush Pro", f"/pro?lang={lang}", new)])
+    aide = col("Aide", [("Guide d'utilisation", "#aide", ' data-onglet="Aide"'),
+                        ("Signaler un problème", a_propos.ISSUES_URL, new),
+                        ("Nouveautés et téléchargements", a_propos.RELEASES_URL, new)])
+    infos = col("Informations", [("À propos", ap, new), ("Confidentialité", ap + "#confidentialite", new),
+                                 ("Licence", ap + "#licence", new), ("Composants tiers", ap + "#tiers", new)])
+    nom_edition = _("Édition Pro") if edition.is_pro() else _("Édition libre")
+    return f"""
+<footer id="pied">
+  <div class="pied-haut">
+    <div class="pied-marque">
+      <a class="pied-logo" href="/{lang}/" aria-label="FilCutPush">{LOGO_SVG}<span>FilCutPush</span></a>
+      <p>{e(_("Montage vidéo local pour Shorts et vidéos YouTube, propulsé par FFmpeg."))}</p>
+      <p class="pied-local"><b aria-hidden="true">●</b> {e(_("Tout est traité sur ton ordinateur, rien n'est envoyé sur Internet."))}</p>
+    </div>
+    {outils}{aide}{infos}
+  </div>
+  <div class="pied-bas">
+    <span>© {time.strftime("%Y")} FilCutPush</span>
+    <span>{e(nom_edition)} · <span translate="no">v{e(__version__)}</span></span>
+  </div>
+</footer>"""
 
 
-def section(num: str, titre: str, note: str = "", avance: bool = False) -> gr.Markdown:
-    """Titre de section avec pastille numérotée (textes traduits). avance=True : caché en mode simple."""
+# Lien « Guide d'utilisation » : ouvre l'onglet Aide par le menu principal (qui remonte en haut des onglets).
+PIED_JS = r"""
+element.addEventListener('click', e => {
+  const a = e.target.closest('[data-onglet]'); if (!a) return;
+  const it = document.querySelector('.menu-onglets .menu-item[data-key="' + a.dataset.onglet + '"]');
+  if (it) { e.preventDefault(); it.click(); it.focus({preventScroll: true}); }
+});
+"""
+
+
+DROP_H = 150       # hauteur des zones où l'on glisse un fichier (vidéo, image, son)
+
+
+def section(num: str, titre: str, note: str = "") -> gr.Markdown:
+    """Titre de section avec pastille numérotée (textes traduits)."""
     extra = f" <em>{_(note)}</em>" if note else ""
-    return gr.Markdown(f"<span class='num'>{num}</span>{_(titre)}{extra}",
-                       elem_classes=["section-titre", "avance"] if avance else "section-titre")
+    return gr.Markdown(f"<span class='num'>{num}</span>{_(titre)}{extra}", elem_classes="section-titre")
 
 
 # Étapes de l'onglet Montage (sous-onglets) : id Gradio -> (symbole, titre)
@@ -4198,7 +4609,7 @@ def tl_html(model: dict | None = None) -> str:
 
 
 TL_JS = r"""
-const OFF = 70, LANE = 46;
+const OFF = 70, LANE = 56;
 let root = null, M = null, W = null, pps = 0, auto = true, sel = null, pending = null, play = 0, busy = false;
 let drag = null, busyTimer = null, seekTimer = null, lastModel = '';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -4604,24 +5015,23 @@ def build_studio_audio(L, lib, sa_tabs: gr.Tabs) -> None:
                 dj_vol = gr.Slider(0, 2, value=1, step=0.05, label=_("Volume des instruments"))
                 dj_tex_vol = gr.Slider(0, 2, value=1, step=0.05, label=_("Volume des textures"),
                                        info=_("vinyle, vent, pluie, bruit montant"))
-                section("5", "Bus d'effets", "Send/Return ou Master", avance=True)
+                section("5", "Bus d'effets", "Send/Return ou Master")
                 route_names = {"auto": "🪄 " + _("auto"), "send/return": "↪ Send/Return", "master": "🎚 Master"}
                 dj_route = gr.Radio([(route_names[r], r) for r in djdeck.ROUTES], value="auto",
                                     label=_("Routage des effets"),
-                                    elem_classes=["sa-pads", "avance"],
+                                    elem_classes="sa-pads",
                                     info=_("Send/Return : le son d'origine reste intact, l'effet s'ajoute et sa "
                                            "queue continue de résonner (idéal : écho, espace, shimmer, dub). "
                                            "Master : l'effet traite tout le mix et s'arrête au relâchement "
                                            "(idéal : filtres, hachoir, crush). Auto : chaque effet sur son bus."))
                 dj_send = gr.Slider(0, 1, value=0.8, step=0.05, label="Send",
-                                    info=_("quantité envoyée dans l'effet"), elem_classes="avance")
+                                    info=_("quantité envoyée dans l'effet"))
                 dj_return = gr.Slider(0, 1.5, value=1.0, step=0.05, label="Return",
-                                      info=_("niveau de l'effet rendu au mix"), elem_classes="avance")
+                                      info=_("niveau de l'effet rendu au mix"))
                 dj_wet = gr.Slider(0, 1, value=1.0, step=0.05, label="Dry/Wet (Master)",
-                                   info=_("0 = son d'origine, 1 = tout traité"), elem_classes="avance")
+                                   info=_("0 = son d'origine, 1 = tout traité"))
                 dj_fade = gr.Slider(0.01, 2, value=0.08, step=0.01, label=_("Fondu des effets (s)"),
-                                    info=_("intégration fluide : chaque effet entre et sort en douceur"),
-                                    elem_classes="avance")
+                                    info=_("intégration fluide : chaque effet entre et sort en douceur"))
                 with gr.Row():
                     dj_norm = gr.Checkbox(value=True, label=_("Volume normalisé (-14 LUFS)"))
                     dj_fmt = gr.Radio(list(audiostudio.FORMATS), value="mp3", label=_("Format"))
@@ -4971,6 +5381,8 @@ HOME_CARDS = [
      "Créer", "cr-scenes", ""),
     ("🏆", "Faire un classement", "Un Short « Top N » : la liste se remplit clip après clip.",
      "Créer", "cr-classement", ""),
+    ("🎞", "Faire défiler une bande de cartes", "Les cartes apparaissent l'une après l'autre, puis la bande défile.",
+     "Créer", "cr-bande", ""),
 ]
 HOME_RECENT = 6                     # dernières créations affichées sur l'accueil
 
@@ -4998,7 +5410,7 @@ element.addEventListener('click', e => {
 
 
 def home_html(root: Path | None = None) -> str:
-    """Accueil : cartes d'activités, dernières créations, choix du mode simple ou avancé."""
+    """Accueil : cartes d'activités et dernières créations."""
     root = Path(root or OUT_DIR)
     esc = html_escape
     cards = []
@@ -5019,29 +5431,19 @@ def home_html(root: Path | None = None) -> str:
         recents = f"<ul>{items}</ul>"
     else:
         recents = f'<p class="acc-note">{esc(_("Aucun fichier pour l’instant : tes créations apparaîtront ici."))}</p>'
-    # textes hors des f-strings : une expression sur plusieurs lignes dans {…} n'est acceptée qu'à partir de Python 3.12
-    simple = esc(_("Mode simple : seuls les réglages essentiels sont affichés. Les valeurs "
-                   "par défaut sont déjà bonnes."))
-    advanced = esc(_("Mode avancé : tous les réglages sont affichés (effets, rythme, bus "
-                     "d’effets, encodeur…)."))
-    mode = (f'<p class="si-simple">{simple}</p>'
-            f'<p class="si-avance">{advanced}</p>'
-            f'<button type="button" class="acc-mode-btn" data-mode-toggle>'
-            f'<span class="si-simple">🧩 {esc(_("Afficher tous les réglages"))}</span>'
-            f'<span class="si-avance">🌱 {esc(_("Passer en mode simple"))}</span></button>')
     return (f'<div class="accueil"><div class="acc-logo" data-fcp-rejouer>{logo_anime.home_html()}</div>'
             f'<div class="acc-tete"><h2>{esc(_("Que veux-tu faire ?"))}</h2>'
             f'<p>{esc(_("Choisis une activité : FilCutPush ouvre le bon outil."))}</p></div>'
             f'<div class="acc-cartes">{"".join(cards)}</div>'
             f'<div class="acc-bas"><section class="acc-bloc acc-recents"><h3>{esc(_("Dernières créations"))}</h3>'
             f'{recents}<button type="button" class="acc-lien" data-space="Mes fichiers">'
-            f'📁 {esc(_("Tout voir dans « Mes fichiers »"))}</button></section>'
-            f'<section class="acc-bloc acc-mode"><h3>{esc(_("Mode simple ou avancé"))}</h3>{mode}</section></div></div>')
+            f'📁 {esc(_("Tout voir dans « Mes fichiers »"))}</button></section></div></div>')
 
 
 # Titres des sous-onglets visés par les cartes (affichés « Audio → Voix off » sous chaque carte)
 HOME_SUBTABS = [("Voix off", "au-voix"), ("Enregistrer l'écran", "vi-ecran"), ("Enchaîner", "sa-concat"),
-                ("Doublage", "au-remplacer"), ("Scènes animées", "cr-scenes"), ("Classement", "cr-classement")]
+                ("Doublage", "au-remplacer"), ("Scènes animées", "cr-scenes"), ("Classement", "cr-classement"),
+                ("Bande défilante", "cr-bande")]
 
 
 def home_open_file(path: str):
@@ -5127,7 +5529,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                     with gr.Row():
                                         crop_t = gr.Slider(0, MAX_CROP * 100, value=0, step=0.5, label=_("Haut (%)"))
                                         crop_b = gr.Slider(0, MAX_CROP * 100, value=0, step=0.5, label=_("Bas (%)"))
-                                with gr.Accordion("⏱ " + _("Convertisseur de temps"), open=False, elem_classes="avance"):
+                                with gr.Accordion("⏱ " + _("Convertisseur de temps"), open=False):
                                     with gr.Row():
                                         tc_in = gr.Textbox(label=_("Durée à convertir"), scale=3,
                                                            placeholder="1:30 · 90 · 1h 2m 3s · 2,5 min")
@@ -5267,7 +5669,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                         with gr.Row():
                                             tx_drop = gr.Button(_("Retirer la dernière ligne"), size="sm")
                                             tx_clear = gr.Button(_("Vider"), size="sm", variant="stop")
-                            with gr.Group(elem_classes="avance"):      # mode avancé seulement
+                            with gr.Group():
                                 section("2", "Effets spéciaux", "secousse, zoom, flash, filtres")
                                 gr.Markdown(_("Sur un passage de la vidéo finale, sous les calques : stickers, textes et "
                                               "sous-titres restent nets par-dessus. « Fin » vide ou 0 = jusqu'à la fin."))
@@ -5297,7 +5699,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                                 info=_("Ajoute tes fichiers .cube dans le dossier "
                                                                        "« luts » de ton dossier de travail")))
                                     reg("lut.intensity", gr.Slider(0, 1, value=1.0, step=0.05, label=_("Intensité")))
-                            with gr.Accordion(_("Intro et fin (scènes animées)"), open=False, elem_classes="avance"):
+                            with gr.Accordion(_("Intro et fin (scènes animées)"), open=False):
                                 io_md = gr.Markdown(intro_outro_status(DEF["intro"], DEF["outro"]))
                                 gr.Markdown(_("Choisis-les dans l'onglet « Scènes animées » (boutons « Utiliser comme "
                                               "intro / fin du projet ») : elles sont ajoutées à chaque rendu, au format "
@@ -5305,7 +5707,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 with gr.Row():
                                     io_no_intro = gr.Button(_("Retirer l'intro"), size="sm")
                                     io_no_outro = gr.Button(_("Retirer la fin"), size="sm")
-                            with gr.Accordion(_("Logo / filigrane"), open=False, elem_classes="avance"):
+                            with gr.Accordion(_("Logo / filigrane"), open=False):
                                 reg("logo.path", gr.File(label=_("Logo (PNG transparent conseillé)"), type="filepath", height=DROP_H,
                                                          file_types=sorted(ff.IMAGE_EXT)))
                                 with gr.Row():
@@ -5351,7 +5753,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                                     label=_("Animation des sous-titres"),
                                                                     info=_("pop : le mot prononcé grossit · mot par "
                                                                            "mot : un seul mot à l'écran, en grand")))
-                                with gr.Row(elem_classes="avance"):
+                                with gr.Row():
                                     reg("subtitles.language", gr.Dropdown(["fr", "en", "it", "es", "de", ""], value=lang,
                                                                           label=_("Langue (Whisper, piste de la vidéo)")))
                                     reg("subtitles.whisper_model", gr.Dropdown(["tiny", "base", "small", "medium", "large-v3"],
@@ -5359,18 +5761,18 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 with gr.Row():
                                     reg("subtitles.style.font", gr.Dropdown(FONTS, value=SUB_STYLE["font"], label=_("Police")))
                                     reg("subtitles.style.size", gr.Slider(30, 160, value=SUB_STYLE["size"], step=2, label=_("Taille")))
-                                with gr.Row(elem_classes="avance"):
+                                with gr.Row():
                                     reg("subtitles.style.color", gr.ColorPicker(value=SUB_STYLE["color"], label=_("Texte")))
                                     reg("subtitles.style.stroke_color", gr.ColorPicker(value=SUB_STYLE["stroke_color"],
                                                                                        label=_("Contour")))
                                     reg("subtitles.style.highlight_color", gr.ColorPicker(value=SUB_STYLE["highlight_color"],
                                                                                           label=_("Surlignage")))
-                                with gr.Row(elem_classes="avance"):
+                                with gr.Row():
                                     reg("subtitles.style.stroke_width", gr.Slider(0, 20, value=SUB_STYLE["stroke_width"],
                                                                                   step=1, label=_("Épaisseur contour")))
                                     reg("subtitles.style.position", gr.Slider(0, 1, value=SUB_STYLE["position"], step=0.01,
                                                                               label=_("Position verticale")))
-                                with gr.Row(elem_classes="avance"):
+                                with gr.Row():
                                     reg("subtitles.style.highlight_mode", gr.Radio(opts(["couleur", "fond"]),
                                         value=SUB_STYLE["highlight_mode"], label=_("Style du surlignage")))
                                     reg("subtitles.style.box", gr.Checkbox(value=SUB_STYLE["box"], label=_("Bandeau")))
@@ -5384,8 +5786,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                               file_types=sorted(ff.AUDIO_EXT)))
                                 with gr.Row():
                                     reg("voiceover.volume", gr.Slider(0, 2, value=1.0, step=0.05, label=_("Volume voix")))
-                                    reg("voiceover.offset", gr.Slider(0, 10, value=0, step=0.1, label=_("Décalage voix (s)"),
-                                                                      elem_classes="avance"))
+                                    reg("voiceover.offset", gr.Slider(0, 10, value=0, step=0.1, label=_("Décalage voix (s)")))
                                 reg("music.path", gr.File(label=_("Musique de fond (bouclée)"), type="filepath", height=DROP_H,
                                                           file_types=sorted(ff.AUDIO_EXT)))
                                 with gr.Row():
@@ -5404,15 +5805,14 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                            label="🔇 " + _("Réduction du bruit (son des clips)"),
                                                            info=_("légère : souffle constant ; forte : garde la voix et retire "
                                                                   "ventilateur, clavier, climatisation")))
-                                reg("normalize_audio", gr.Checkbox(value=True, label=_("Normaliser le volume (-14 LUFS, cible YouTube)"),
-                                                                   elem_classes="avance"))
+                                reg("normalize_audio", gr.Checkbox(value=True, label=_("Normaliser le volume (-14 LUFS, cible YouTube)")))
                                 reg("remove_silence.enabled", gr.Checkbox(value=False, label=_("Couper les silences automatiquement")))
-                                with gr.Row(elem_classes="avance"):
+                                with gr.Row():
                                     reg("remove_silence.threshold_db", gr.Slider(-60, -20, value=-35, step=1,
                                                                                  label=_("Seuil de silence (dB)")))
                                     reg("remove_silence.min_silence", gr.Slider(0.2, 2, value=0.45, step=0.05,
                                                                                 label=_("Silence minimum (s)")))
-                            with gr.Group(elem_classes="avance"):
+                            with gr.Group():
                                 section("2", "Rythme et effets sonores", "le montage suit la musique")
                                 with gr.Row(equal_height=True):
                                     bt_analyze = gr.Button("🥁 " + _("Analyser le rythme de la musique"), size="sm", scale=1)
@@ -5483,17 +5883,16 @@ def _build_ui(lang: str) -> gr.Blocks:
                         reg("fit", gr.Radio(opts(["flou", "rogner", "bandes", FACE]), value=DEF["fit"], label=_("Cadrage"),
                                             info=_("flou = fond flouté, rogner = plein écran, bandes = barres noires")))
                         with gr.Row():
-                            reg("fps", gr.Dropdown([24, 25, 30, 60], value=DEF["fps"], label=_("Images/s"), elem_classes="avance"))
+                            reg("fps", gr.Dropdown([24, 25, 30, 60], value=DEF["fps"], label=_("Images/s")))
                             reg("quality", gr.Dropdown(quality_choices(), value=DEF["quality"], label=_("Qualité export")))
                             reg("encoder", gr.Dropdown(list(ENCODERS), value=DEF["encoder"], label=_("Encodeur"),
-                                                       elem_classes="avance",
                                                        visible=not ff.is_pro()))   # pro : choix automatique
                         with gr.Row():
                             reg("transition.type", gr.Dropdown(opts(TRANSITIONS), value=DEF["transition"]["type"],
                                                                label=_("Transition")))
                             reg("transition.duration", gr.Slider(0.1, 1.5, value=DEF["transition"]["duration"],
                                                                  step=0.05, label=_("Durée transition (s)")))
-                        with gr.Row(elem_classes="avance"):
+                        with gr.Row():
                             reg("fade_in", gr.Slider(0, 3, value=DEF["fade_in"], step=0.1, label=_("Ouverture au noir (s)")))
                             reg("fade_out", gr.Slider(0, 3, value=DEF["fade_out"], step=0.1, label=_("Fermeture au noir (s)")))
                     with gr.Row(equal_height=True):
@@ -5631,7 +6030,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                             rk_order = gr.Radio(opts(ranking.ORDRES), value=ranking.ORDRES[0], label=_("Ordre de passage"),
                                                 info=_("décroissant : compte à rebours, le n° 1 passe en dernier"))
                             rk_max = gr.Slider(1, 30, value=8, step=0.5, label=_("Durée max par clip (s)"))
-                            with gr.Accordion(_("Police, tailles et couleurs"), open=False, elem_classes="avance"):
+                            with gr.Accordion(_("Police, tailles et couleurs"), open=False):
                                 rk_font = gr.Dropdown(FONTS, value=neon["font"] if neon["font"] in FONTS else FONTS[0],
                                                       label=_("Police"))
                                 with gr.Row():
@@ -5787,6 +6186,261 @@ def _build_ui(lang: str) -> gr.Blocks:
                             series_files = gr.File(label=_("Vidéos produites"), file_count="multiple")
                             series_log = gr.Textbox(label=_("Rapport"), lines=18, elem_classes="mono")
 
+                with gr.Tab("🎞 " + _("Bande défilante"), id="cr-bande") as sb_tab_bande:
+                    gr.Markdown(_("Des cartes (palmarès, classement, chronologie) apparaissent une à une sur un fond, "
+                                  "puis défilent jusqu'à la dernière. **① Choisis les cartes**, règle le reste si "
+                                  "besoin (les valeurs par défaut sont celles d'une vidéo de stats sportives), puis "
+                                  "**👁 Aperçu** et **🎬 Créer la vidéo** à droite."))
+                    sbc: dict = {}                       # clé des règles -> réglage (voir SB_KEYS)
+                    sbd = dict(SB_FIELDS)
+
+                    def sbs(key, lo, hi, step, label, info=None, **kw):
+                        sbc[key] = gr.Slider(lo, hi, value=sbd[key], step=step, label=label, info=info, **kw)
+                        return sbc[key]
+
+                    def sbx(key, label, info=None):
+                        sbc[key] = gr.Checkbox(value=sbd[key], label=label, info=info)
+                        return sbc[key]
+
+                    def sous_titre(texte):
+                        gr.Markdown(f"**{texte}**", elem_classes="sb-sous-titre")
+
+                    with gr.Row(equal_height=False):
+                        with gr.Column(scale=5):
+                            with gr.Tabs(elem_id="sb-onglets"):
+                                # ------------------------------------------------------------ ① cartes
+                                with gr.Tab("① " + _("Cartes"), id="sb-cartes"):
+                                    sb_cards_md = gr.Markdown("👉 " + _("Choisis les cartes : A, B ou C."))
+                                    sous_titre("A · " + _("Cartes de l'éditeur de miniatures (modifiables)"))
+                                    with gr.Row(equal_height=False):
+                                        sbc["bande.projets"] = gr.CheckboxGroup(
+                                            strip_project_choices(), value=[], scale=5, show_label=False,
+                                            info=_("✓ carte prête · ⚠ à enregistrer une fois dans l'éditeur"))
+                                        sb_proj_refresh = gr.Button("↻", size="sm", scale=0, min_width=48)
+                                    sb_proj_html = gr.HTML("")
+                                    sous_titre("B · " + _("Images séparées (une image par carte)"))
+                                    sbc["bande.cartes"] = gr.File(show_label=False, type="filepath",
+                                                                  file_count="multiple", height=DROP_H,
+                                                                  file_types=sorted(ff.IMAGE_EXT))
+                                    sous_titre("C · " + _("Une longue image déjà assemblée (cartes côte à côte)"))
+                                    with gr.Row():
+                                        sb_bande = gr.File(show_label=False, type="filepath",
+                                                           file_types=sorted(ff.IMAGE_EXT), height=DROP_H)
+                                        sbc["bande.decoupe"] = gr.Textbox(
+                                            value=sbd["bande.decoupe"], label=_("Découpe des cartes"),
+                                            info=_("auto, ou les x des coupures en px : 560, 1080, 1597"))
+                                    sous_titre(_("Assemblage (A et B)"))
+                                    with gr.Row():
+                                        sbc["bande.ordre"] = gr.Dropdown(
+                                            [(_("par numéro dans le nom (l'année)"), "numero"), (_("par nom"), "nom"),
+                                             (_("dans l'ordre choisi"), "tel_quel")],
+                                            value=sbd["bande.ordre"], label=_("Ordre des cartes"))
+                                        sbs("bande.espace", 0, 80, 1, _("Espace entre les cartes (px)"))
+                                        sbc["bande.couleur_espace"] = gr.ColorPicker(
+                                            value=sbd["bande.couleur_espace"], label=_("Couleur de l'espace"))
+                                    sbx("bande.premier_panneau_intro", _("1re carte = panneau d'introduction"),
+                                        _("une carte de titre, découpée autrement (onglet ③)"))
+
+                                # ------------------------------------------------------------ ② fond
+                                with gr.Tab("② " + _("Fond"), id="sb-fond"):
+                                    with gr.Row(equal_height=False):
+                                        sb_fond = gr.File(label=_("Fond (image ou vidéo)"), type="filepath",
+                                                          file_types=sorted(ff.IMAGE_EXT | ff.VIDEO_EXT), height=DROP_H)
+                                        with gr.Column():
+                                            sbc["fond.couleur"] = gr.ColorPicker(
+                                                value=sbd["fond.couleur"], label=_("Couleur du fond"),
+                                                info=_("sans image ni vidéo de fond"))
+                                            sbs("fond.assombrir", 0, 0.9, 0.05, _("Assombrir le fond"))
+                                    with gr.Row():
+                                        sbs("fond.zoom_lent", 0, 0.5, 0.01, _("Zoom lent du fond"), _("0,08 : grossit de 8 %"))
+                                        sbs("fond.flou", 0, 40, 1, _("Flou du fond (px)"))
+                                    sous_titre(_("Si le fond est une vidéo"))
+                                    with gr.Row():
+                                        sbx("fond.video_animee", _("La vidéo de fond joue"),
+                                            _("sinon : une seule image de la vidéo"))
+                                        sbx("fond.boucle", _("Vidéo de fond en boucle"))
+                                    with gr.Row():
+                                        sb_fond_t = gr.Slider(0, 600, value=1.0, step=0.1,
+                                                              label=_("Fond vidéo : moment pris (s)"),
+                                                              info=_("ou départ de la vidéo qui joue"))
+                                        sb_fond_h = gr.Slider(0.5, 1, value=0.9, step=0.01,
+                                                              label=_("Fond vidéo : part du haut gardée"),
+                                                              info=_("0,9 : coupe une barre de lecteur en bas"))
+                                    sous_titre(_("Changer de fond pendant la vidéo"))
+                                    with gr.Row(equal_height=False):
+                                        sbc["fond.changement.image"] = gr.File(
+                                            label=_("Second fond (image ou vidéo)"), type="filepath", height=DROP_H,
+                                            file_types=sorted(ff.IMAGE_EXT | ff.VIDEO_EXT))
+                                        with gr.Column():
+                                            sbs("fond.changement.a", 0, 120, 0.05, _("Second fond à partir de (s)"))
+                                            sbs("fond.changement.fondu", 0, 5, 0.05, _("Fondu entre les fonds (s)"))
+
+                                # ------------------------------------------------------------ ③ apparition
+                                with gr.Tab("③ " + _("Apparition"), id="sb-apparition") as sb_tab_app:
+                                    with gr.Row():
+                                        sbs("apparition.debut", 0, 15, 0.01, _("1re carte à (s)"), _("avant : le fond seul"))
+                                        sbs("apparition.intervalle", 0.2, 4, 0.01, _("Une carte toutes les (s)"))
+                                        sbs("apparition.duree", 0.3, 3, 0.01, _("Durée d'une apparition (s)"))
+                                    gr.Markdown(_("Le schéma « Zones sur la 1re carte » (à droite) montre chaque zone et "
+                                                  "l'ordre où elle apparaît ; il se met à jour quand tu relâches un "
+                                                  "curseur. Les hauteurs vont de 0 (haut de la carte) à 1 (bas)."),
+                                                elem_classes="note")
+                                    sous_titre("🟨 " + _("Bandeau du milieu : il arrive en premier"))
+                                    with gr.Row():
+                                        sb_zone0 = gr.Slider(0, 0.95, value=0.415, step=0.005,
+                                                             label=_("Bandeau du milieu : haut"))
+                                        sb_zone1 = gr.Slider(0.05, 1, value=0.535, step=0.005,
+                                                             label=_("Bandeau du milieu : bas"))
+                                    with gr.Row():
+                                        sbs("apparition.bandeau_milieu.duree", 0.02, 2, 0.01,
+                                            _("Bandeau du milieu : durée (s)"))
+                                        sbc["apparition.bandeau_milieu.depuis"] = gr.Dropdown(
+                                            [(_("la gauche"), "gauche"), (_("la droite"), "droite")],
+                                            value=sbd["apparition.bandeau_milieu.depuis"],
+                                            label=_("Le bandeau arrive par"))
+                                    with gr.Row():
+                                        sbs("apparition.bandeau_milieu.glissement", 0, 1, 0.01,
+                                            _("Glissement du bandeau"), _("part de la largeur de la carte"))
+                                        sbs("apparition.bandeau_milieu.flou_px", 0, 120, 1,
+                                            _("Flou de mouvement (px)"))
+                                    sous_titre("🟦 " + _("Haut : dévoilé vers le haut depuis le bandeau"))
+                                    with gr.Row():
+                                        sbs("apparition.devoilement_haut.debut", 0, 2, 0.01,
+                                            _("Dévoilement du haut : départ (s)"))
+                                        sbs("apparition.devoilement_haut.duree", 0.02, 3, 0.01,
+                                            _("Dévoilement du haut : durée (s)"))
+                                        sbs("apparition.devoilement_haut.bord_adouci", 0, 0.3, 0.005,
+                                            _("Bord adouci"))
+                                    sous_titre("🟩 " + _("Bas : éléments en cascade, l'un après l'autre"))
+                                    for i in range(3):
+                                        with gr.Row():
+                                            sbs(f"apparition.cascade_bas.{i}.zone.0", 0, 1, 0.005,
+                                                _("Élément du bas {n} : haut", n=i + 1))
+                                            sbs(f"apparition.cascade_bas.{i}.zone.1", 0, 1, 0.005,
+                                                _("Élément du bas {n} : bas", n=i + 1))
+                                            sbs(f"apparition.cascade_bas.{i}.debut", 0, 3, 0.01,
+                                                _("Élément du bas {n} : départ (s)", n=i + 1))
+                                    sbs("apparition.fondu_cascade", 0.02, 2, 0.01, _("Fondu de la cascade (s)"))
+                                    sous_titre("⬜ " + _("Bas de la carte"))
+                                    with gr.Row():
+                                        sbs("apparition.bas.depuis", 0, 1, 0.005, _("Bas de la carte : à partir de"))
+                                        sbs("apparition.bas.debut", 0, 3, 0.01, _("Bas de la carte : départ (s)"))
+                                        sbs("apparition.bas.duree", 0.02, 2, 0.01, _("Bas de la carte : durée (s)"))
+                                    sous_titre("🟥 " + _("Bandeau du haut (année) : il descend en dernier"))
+                                    with gr.Row():
+                                        sbs("apparition.bandeau_haut.hauteur", 0, 0.5, 0.005,
+                                            _("Bandeau du haut (année) : hauteur"))
+                                        sbs("apparition.bandeau_haut.debut", 0, 3, 0.01,
+                                            _("Bandeau du haut : départ (s)"))
+                                        sbs("apparition.bandeau_haut.duree", 0.02, 2, 0.01,
+                                            _("Bandeau du haut : durée (s)"))
+                                    sous_titre(_("Panneau d'introduction (si la 1re carte en est un)"))
+                                    with gr.Row():
+                                        sbs("apparition.panneau_intro.bandeau_haut", 0, 0.5, 0.005,
+                                            _("Panneau d'introduction : bandeau du haut"))
+                                        sbs("apparition.panneau_intro.bas_depuis", 0, 1, 0.005,
+                                            _("Panneau d'introduction : bas à partir de"))
+
+                                # ------------------------------------------------------------ ④ effets
+                                with gr.Tab("④ " + _("Effets"), id="sb-effets"):
+                                    sous_titre(_("Entrée de la 1re carte"))
+                                    with gr.Row():
+                                        sbx("apparition.zoom_premiere.actif", _("1re carte : entrée en zoom"),
+                                            _("arrive en grand puis se pose à sa place"))
+                                        sbs("apparition.zoom_premiere.echelle", 1, 4, 0.05, _("Taille au départ"))
+                                        sbs("apparition.zoom_premiere.duree", 0.1, 3, 0.05, _("Durée du zoom (s)"))
+                                    sous_titre(_("Mouvement des cartes en plus de la cascade"))
+                                    with gr.Row():
+                                        sbc["apparition.effet_cartes.effet"] = gr.Dropdown(
+                                            [(_(e.capitalize()), e) for e in regles_montage.CHOIX_EFFET],
+                                            value=sbd["apparition.effet_cartes.effet"], label=_("Effet des cartes"),
+                                            info=_("Aléatoire : tiré parmi les effets cochés"))
+                                        sbc["apparition.effet_cartes.liste"] = gr.CheckboxGroup(
+                                            [(_(e.capitalize()), e) for e in regles_montage.EFFETS],
+                                            value=sbd["apparition.effet_cartes.liste"], label=_("Effets tirés au hasard"))
+                                    with gr.Row():
+                                        sbs("apparition.effet_cartes.duree", 0.1, 3, 0.05, _("Durée de l'effet (s)"))
+                                        sbs("apparition.effet_cartes.force", 0.1, 3, 0.05, _("Force de l'effet"))
+                                        sbc["apparition.effet_cartes.graine"] = gr.Number(
+                                            value=sbd["apparition.effet_cartes.graine"], precision=0,
+                                            label=_("Tirage n°"),
+                                            info=_("change le hasard ; le même numéro redonne les mêmes effets"))
+
+                                # ------------------------------------------------------------ ⑤ défilement et fin
+                                with gr.Tab("⑤ " + _("Défilement"), id="sb-defilement"):
+                                    sous_titre(_("Début"))
+                                    with gr.Row():
+                                        sbs("ouverture.fondu_depuis_noir", 0, 5, 0.1, _("Fondu depuis le noir au début (s)"))
+                                        sbs("pause_avant_defilement", 0, 10, 0.01, _("Pause avant le défilement (s)"),
+                                            _("après la dernière carte apparue"))
+                                    sous_titre(_("Défilement"))
+                                    with gr.Row():
+                                        sbs("defilement.vitesse_px_s", 10, 600, 1, _("Vitesse (px/s)"),
+                                            _("98 : lisible ; 200 : rapide"))
+                                        sbs("defilement.mise_en_route", 0, 3, 0.05, _("Mise en route (s)"))
+                                        sbs("defilement.ralenti_fin", 0, 4, 0.05, _("Ralenti à la fin (s)"))
+                                    sous_titre(_("Fin"))
+                                    with gr.Row():
+                                        sbs("fin.pause", 0, 10, 0.1, _("Arrêt sur la dernière carte (s)"))
+                                        sbs("fin.fondu_au_noir", 0, 3, 0.1, _("Fondu au noir (s)"))
+
+                                # ------------------------------------------------------------ ⑥ son et format
+                                with gr.Tab("⑥ " + _("Son"), id="sb-son"):
+                                    sous_titre(_("Son à chaque carte"))
+                                    with gr.Row():
+                                        sb_son = gr.Dropdown([(_("Aucun"), "")] + [(_(n), n) for n in sfx.SOUNDS],
+                                                             value=regles_montage.DEFAUT["son"]["effet"],
+                                                             label=_("Son à chaque carte"))
+                                        sbs("son.volume", 0, 1, 0.05, _("Volume du son"))
+                                        sbs("son.avance", 0, 1, 0.01, _("Avance du son (s)"),
+                                            _("il part un peu avant la carte"))
+                                    sous_titre(_("Musique de fond"))
+                                    with gr.Row(equal_height=False):
+                                        sbc["son.musique.fichier"] = gr.File(
+                                            label=_("Musique de fond"), type="filepath", height=DROP_H,
+                                            file_types=sorted(ff.AUDIO_EXT | ff.VIDEO_EXT))
+                                        with gr.Column():
+                                            sbs("son.musique.volume", 0, 1.5, 0.05, _("Volume de la musique"))
+                                            sbs("son.musique.depart", 0, 600, 0.5, _("Départ dans la musique (s)"))
+                                    with gr.Row():
+                                        sbs("son.musique.debut", 0, 60, 0.1, _("La musique commence à (s)"))
+                                        sbs("son.musique.fondu_entree", 0, 15, 0.1, _("Montée de la musique (s)"))
+                                        sbs("son.musique.fondu_sortie", 0, 15, 0.1, _("Fondu de sortie de la musique (s)"))
+                                    sous_titre(_("Format de la vidéo"))
+                                    with gr.Row():
+                                        sb_format = gr.Dropdown(list(SB_FORMATS), value=next(iter(SB_FORMATS)),
+                                                                label=_("Format"))
+                                        sbs("format.images_par_seconde", 12, 60, 1, _("Images par seconde"))
+
+                        # ------------------------------------------------------------ colonne de droite : la vidéo
+                        with gr.Column(scale=3, min_width=320):
+                            section("▶", "Vidéo")
+                            sb_name = gr.Textbox(label=_("Nom"), placeholder=_("ligue_des_champions"))
+                            with gr.Row():
+                                sb_preview = gr.Button("👁 " + _("Aperçu rapide"), size="lg")
+                                sb_run = gr.Button("🎬 " + _("Créer la vidéo"), variant="primary", size="lg")
+                            gr.Markdown(_("Aperçu : petite taille, 15 images/s, pour vérifier les réglages vite."),
+                                        elem_classes="note")
+                            sb_timeline = gr.Markdown("")
+                            sb_zones_img = gr.Image(label=_("Zones sur la 1re carte"), type="pil", interactive=False,
+                                                    height=420)
+                            sb_zones_btn = gr.Button("🔍 " + _("Actualiser les zones"), size="sm")
+                            gr.Markdown(_("Chaque zone apparaît à son tour (1, 2, 3…) ; le temps est compté depuis le "
+                                          "début de la carte."), elem_classes="note")
+                            sb_video = gr.Video(label=_("Résultat"))
+                            sb_log = gr.Textbox(label=_("Journal"), lines=3, elem_classes="mono")
+                            section("💾", "Règles", "à garder pour plus tard")
+                            with gr.Row(equal_height=False):
+                                sb_files = gr.Dropdown(strip_rules_files(), label=_("Fichier de règles"),
+                                                       allow_custom_value=False, scale=3)
+                                sb_load = gr.Button(_("Charger ces règles"), size="sm", scale=1)
+                            sb_save = gr.Button("💾 " + _("Enregistrer les règles"), size="sm")
+                            gr.Markdown(_("Enregistre tes règles sous le nom ci-dessus pour refaire le même montage "
+                                          "avec d'autres cartes."), elem_classes="note")
+                            sb_file = gr.File(label=_("Fichier de règles (JSON)"), interactive=False)
+                    assert set(sbc) == set(SB_KEYS), set(SB_KEYS) ^ set(sbc)
+
+
         # ============================================================= 🎚️ Audio (fond noir : CSS #studio-audio)
         with gr.Tab(tab_label("Audio"), elem_id="studio-audio"):
             gr.HTML(studio_header())
@@ -5845,7 +6499,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                       label=_("Voix"))
                                 v_lic = gr.Markdown(piper_licence(voice.DEFAULT_PIPER))
                                 v_pitch = gr.Slider(-6, 6, value=T0["pitch"], step=0.5,
-                                                    label=_("Hauteur (demi-tons, négatif = plus grave)"), elem_classes="avance")
+                                                    label=_("Hauteur (demi-tons, négatif = plus grave)"))
                             with gr.Group(visible=False) as g_el:
                                 gr.Markdown(_("**ElevenLabs** : voix très naturelles et voix clonées. Payant, consomme tes "
                                               "crédits. Clé : elevenlabs.io → Profile → API Keys."))
@@ -5857,12 +6511,11 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 v_model = gr.Dropdown(list(voice.ELEVEN_MODELS), value=list(voice.ELEVEN_MODELS)[0],
                                                       label=_("Modèle"))
                                 v_stab = gr.Slider(0, 1, value=T0["eleven"][0], step=0.05,
-                                                   label=_("Stabilité (bas = plus expressif)"),
-                                                   elem_classes="avance")
+                                                   label=_("Stabilité (bas = plus expressif)"))
                                 v_sim = gr.Slider(0, 1, value=T0["eleven"][1], step=0.05,
-                                                  label=_("Fidélité à la voix"), elem_classes="avance")
+                                                  label=_("Fidélité à la voix"))
                                 v_style = gr.Slider(0, 1, value=T0["eleven"][2], step=0.05,
-                                                    label=_("Style / exagération"), elem_classes="avance")
+                                                    label=_("Style / exagération"))
                             with gr.Group(visible=has_clone) as g_clone:
                                 gr.Markdown(_("**Ma voix** : ta propre voix, recréée sur ton PC à partir d'un enregistrement "
                                               "de 10 à 60 s. Rien n'est envoyé sur Internet. Ne clone que ta voix, ou celle "
@@ -5877,14 +6530,13 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 v_takes = gr.Slider(1, 3, value=2, step=1, label=_("Prises par phrase"),
                                                     info=_("2 ou 3 : chaque phrase est vérifiée (transcription) et refaite "
                                                            "si un mot manque ; le premier usage télécharge le vérificateur "
-                                                           "(≈ 1 Go)"), elem_classes="avance")
+                                                           "(≈ 1 Go)"))
                                 v_exag = gr.Slider(0.25, 1.2, value=voice.CLONE_PRESETS[T0["clone"]][0], step=0.05,
                                                    label=_("Expressivité"),
                                                    info=_("0,5 = naturel ; plus haut = plus d'émotion (et plus rapide)"))
                                 v_cfg = gr.Slider(0, 1, value=voice.CLONE_PRESETS[T0["clone"]][1], step=0.05,
                                                   label=_("Rythme"),
-                                                  info=_("plus bas = plus posé, conseillé si la voix parle trop vite"),
-                                                  elem_classes="avance")
+                                                  info=_("plus bas = plus posé, conseillé si la voix parle trop vite"))
                                 with gr.Accordion(_("Créer une nouvelle voix"), open=not voice.clone_voices()):
                                     cl_rec = gr.File(label=_("Enregistrement de la voix (WAV ou MP3, 10 à 60 s)"),
                                                      type="filepath", height=DROP_H, file_types=sorted(ff.AUDIO_EXT))
@@ -5962,7 +6614,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                             rv_voice = gr.File(label=_("Nouvelle voix (vide = dernière voix générée)"),
                                                type="filepath", height=DROP_H)
                             rv_ref = gr.File(label=_("Clip de référence pour le volume (optionnel)"),
-                                             type="filepath", height=DROP_H, elem_classes="avance")
+                                             type="filepath", height=DROP_H)
                             rv_use_bg = gr.Checkbox(value=False, label=_("Garder le fond sans la voix d'origine"),
                                                     info=_("après l'étape 1 ; décoché : le son d'origine est gardé "
                                                            "au volume choisi"))
@@ -6038,14 +6690,14 @@ def _build_ui(lang: str) -> gr.Blocks:
                             with gr.Group():
                                 section("3", "Montage automatique")
                                 sr_zoom = gr.Checkbox(value=True, label=_("Zoom automatique sur les clics"))
-                                sr_level = gr.Slider(1.2, 2.5, value=1.8, step=0.1, label=_("Force du zoom"), elem_classes="avance")
+                                sr_level = gr.Slider(1.2, 2.5, value=1.8, step=0.1, label=_("Force du zoom"))
                                 sr_trim = gr.Checkbox(value=True, label=_("Coupe automatique (début, fin, longues pauses)"))
                                 sr_vert = gr.Checkbox(value=False, label=_("Créer aussi la version 9:16 (Shorts, Reels, TikTok)"))
                                 sr_layout = gr.Radio(opts(screenrec.VERTICAL_LAYOUTS), value=screenrec.VERTICAL_LAYOUTS[0],
                                                      label=_("Mise en page 9:16"),
                                                      info=_("sans webcam, « écran en haut + webcam en bas » devient "
                                                             "« écran entier + fond flou »"))
-                                sr_fps = gr.Radio([15, 30, 60], value=30, label=_("Images par seconde"), elem_classes="avance")
+                                sr_fps = gr.Radio([15, 30, 60], value=30, label=_("Images par seconde"))
                             sr_start_btn = gr.Button("● " + _("Démarrer l'enregistrement"), variant="primary",
                                                      elem_id="sr-start")
                             with gr.Row():
@@ -6160,8 +6812,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                       visible=False)
                             kd_sim = gr.Slider(0.01, 0.6, value=0.15, step=0.01, label=_("Tolérance de couleur"),
                                                info=_("plus haut = retire aussi les teintes proches (ombres, reflets)"))
-                            kd_blend = gr.Slider(0, 0.5, value=0.08, step=0.01, label=_("Adoucir les bords"),
-                                                 elem_classes="avance")
+                            kd_blend = gr.Slider(0, 0.5, value=0.08, step=0.01, label=_("Adoucir les bords"))
                             kd_despill = gr.Checkbox(value=True, label=_("Retirer le reflet vert sur les bords"))
                             kd_ai_md = gr.Markdown(kd_ai_status(), visible=False, elem_classes="sr-note")
                             kd_install = gr.Button(_("Installer le détourage IA (une seule fois)"), size="sm",
@@ -6201,8 +6852,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                  info=_("forte : mouvement très lissé, comme sur un pied ; légère : "
                                                         "garde le mouvement voulu de la caméra"))
                             stb_edges = gr.Radio(opts(stabilize.EDGES), value=stabilize.EDGES[0], label=_("Bords"),
-                                                 info=_("zoom : léger agrandissement, jamais de bord noir"),
-                                                 elem_classes="avance")
+                                                 info=_("zoom : léger agrandissement, jamais de bord noir"))
                             stb_compare = gr.Checkbox(value=True, label=_("Créer aussi une vidéo avant / après"))
                             stb_go = gr.Button("🎯 " + _("Stabiliser la vidéo"), variant="primary")
                         with gr.Column():
@@ -6275,7 +6925,7 @@ def _build_ui(lang: str) -> gr.Blocks:
                             with gr.Row():
                                 tr_lang = gr.Dropdown(["fr", "en", "it", "es", "de", ""], value=lang, label=_("Langue"))
                                 tr_model = gr.Dropdown(["tiny", "base", "small", "medium", "large-v3"], value="small",
-                                                       label=_("Modèle Whisper"), elem_classes="avance")
+                                                       label=_("Modèle Whisper"))
                                 tr_words = gr.Slider(1, 12, value=6, step=1, label=_("Mots par ligne"))
                             tr_btn = gr.Button(_("Transcrire"))
                         with gr.Column():
@@ -6349,8 +6999,7 @@ def _build_ui(lang: str) -> gr.Blocks:
             gr.HTML(help_html(
                 f"{_('FFmpeg utilisé')} : `{ff.ffmpeg_exe()}`  \nWhisper : "
                 f"{_('installé ✅') if subs.whisper_available() else _('non installé (optionnel)')}"))
-        pied = _("FilCutPush · tout est traité sur ton ordinateur, rien n'est envoyé sur Internet")
-        gr.HTML(f"<div id='pied'>{pied} · v{__version__}</div>")
+        gr.HTML(pied_html(lang), js_on_load=PIED_JS, elem_id="pied-site")
 
         # ------------------------------------------------------------- événements
         lib_choices = lambda lb: gr.Dropdown(choices=[(media_label(p), p) for p in lb or []])   # noqa: E731
@@ -6443,6 +7092,31 @@ def _build_ui(lang: str) -> gr.Blocks:
                                    v_lexicon, v_tone, v_music, v_music_db],
                     [v_audio, v_files, v_log, voice_res])
         v_tone.change(L(apply_tone), v_tone, [v_speed, v_stab, v_sim, v_style, v_pitch, v_preset, v_music, v_music_db])
+        sb_ui = [sb_bande, sb_fond, sb_fond_t, sb_fond_h, sb_format, sb_son, sb_zone0, sb_zone1,
+                 *[sbc[k] for k in SB_KEYS]]
+        sb_load.click(L(strip_load), sb_files, [*sb_ui, sb_name]).then(
+            L(strip_zones), sb_ui, [sb_zones_img, sb_timeline]).then(
+            L(strip_cards_summary), [sb_bande, sbc["bande.cartes"], sbc["bande.projets"]], sb_cards_md)
+        sb_zones_btn.click(L(strip_zones), sb_ui, [sb_zones_img, sb_timeline])
+        zone_keys = [k for k in SB_KEYS if k.startswith(("apparition.bandeau_milieu.duree", "apparition.devoilement_haut",
+                                                          "apparition.cascade_bas", "apparition.bas.",
+                                                          "apparition.bandeau_haut", "apparition.panneau_intro",
+                                                          "apparition.debut", "apparition.intervalle",
+                                                          "apparition.duree"))]
+        for comp in (sb_zone0, sb_zone1, *[sbc[k] for k in zone_keys]):
+            comp.release(L(strip_zones), sb_ui, [sb_zones_img, sb_timeline])
+        for comp in (sbc["bande.premier_panneau_intro"], sbc["bande.ordre"], sbc["bande.projets"], sbc["bande.cartes"],
+                     sb_bande):
+            comp.change(L(strip_zones), sb_ui, [sb_zones_img, sb_timeline])
+        for tab in (sb_tab_bande, sb_tab_app):          # schéma visible dès l'ouverture de la page
+            tab.select(L(strip_zones), sb_ui, [sb_zones_img, sb_timeline])
+        for comp in (sb_bande, sbc["bande.cartes"], sbc["bande.projets"]):
+            comp.change(L(strip_cards_summary), [sb_bande, sbc["bande.cartes"], sbc["bande.projets"]], sb_cards_md)
+        sb_save.click(L(strip_save), [sb_name, *sb_ui], [sb_files, sb_file])
+        sb_preview.click(L(strip_preview), [sb_name, *sb_ui], [sb_video, sb_log])
+        sbc["bande.projets"].change(L(strip_projects_html), sbc["bande.projets"], sb_proj_html)
+        sb_proj_refresh.click(L(strip_projects_refresh), sbc["bande.projets"], [sbc["bande.projets"], sb_proj_html])
+        sb_run.click(L(strip_render), [sb_name, *sb_ui], [sb_video, sb_log])
         logo_anim_btn.click(L(use_animated_logo), logo_anim_kind, [FIELDS["logo.path"], FIELDS["logo.size"]])
         v_preset.change(L(clone_preset), v_preset, [v_exag, v_cfg])
         for sl in (v_exag, v_cfg):   # réglage à la main → style « Personnalisé »
@@ -6676,7 +7350,9 @@ def build_app():
     app.include_router(pro_page.router())       # /pro : présentation de l'édition pro, ouverture si installée
     app.include_router(miniature_page.router())  # /miniature : miniatures YouTube de tendance (extra Pro)
     app.include_router(miniature_studio.router())  # /miniature/studio : éditeur libre façon Canva (extra Pro)
+    app.include_router(youtube.router())        # /publier : publication directe sur YouTube (les deux éditions)
     app.include_router(i18n_editeurs.router())  # /api/langue : langue des éditeurs (menu FR EN IT ES)
+    app.include_router(a_propos.router())       # /a-propos : confidentialité, licence, composants tiers, contact
 
     if FOND_VIDEO:
         @app.get("/fond-video", include_in_schema=False)
@@ -6691,8 +7367,9 @@ def build_app():
     if paths.PRIVATE_DIR != BASE:          # clé API, voix téléchargées, cache : jamais téléchargeables
         blocked.append(str(paths.PRIVATE_DIR))
     for code in LANGS:
+        # footer_links=[] : pas de pied de page Gradio (« Use via API · Built with Gradio · Settings ») ; pied_html le remplace
         gr.mount_gradio_app(app, build_ui(code).queue(), path=f"/{code}", theme=THEME, css=CSS, js=PAGE_JS,
-                            allowed_paths=allowed, blocked_paths=blocked)
+                            allowed_paths=allowed, blocked_paths=blocked, footer_links=[])
     return app
 
 
@@ -6733,4 +7410,6 @@ if __name__ == "__main__":
     print(f"FilCutPush : {url}  (FR {url}fr/ · EN {url}en/ · IT {url}it/ · ES {url}es/)")
     if not a.no_browser:
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
+    from core.errors import quiet_connection_resets
+    quiet_connection_resets()                  # pas de faux plantage « WinError 10054 » quand le navigateur coupe
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

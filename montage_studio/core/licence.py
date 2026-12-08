@@ -115,6 +115,6 @@ def require(feature: str) -> None:
     what = _(FEATURES.get(feature, "Cette fonction"))
     if not edition.is_pro():
         raise UserError(_("{what} fait partie de FilCutPush Pro.", what=what),
-                        _("Bouton « ⭐ Passer à Pro » en haut de FilCutPush."))
+                        _("Bouton « 🔒 Éditeur · Pro » en haut de FilCutPush."))
     raise UserError(_("{what} demande une licence FilCutPush Pro active.", what=what),
-                    _("Colle ta clé de licence dans la page « Licence » (bouton 🔑 en haut de FilCutPush)."))
+                    _("Colle ta clé de licence dans la page Pro (bouton « 🔒 Éditeur · Pro » en haut de FilCutPush)."))

@@ -32,11 +32,16 @@
 
 <main class="espace-travail">
   <section class="medias" aria-label="Médiathèque">
-    <div class="titre-panneau">Médias
-      <label class="bouton petit">Importer<input id="importer" type="file" multiple hidden
+    <div class="titre-panneau onglets-medias" role="tablist" aria-label="Médias et bibliothèque">
+      <button id="onglet-medias" class="onglet" role="tab" aria-selected="true" aria-controls="liste-medias">Médias</button>
+      <button id="onglet-biblio" class="onglet" role="tab" aria-selected="false" aria-controls="bibliotheque"
+        title="Musiques, effets sonores et styles de texte libres de droits">Bibliothèque</button>
+      <span class="espace"></span>
+      <label id="bouton-importer" class="bouton petit">Importer<input id="importer" type="file" multiple hidden
         accept="video/*,image/*,audio/*,.mkv,.mov,.m4a,.flac"></label>
     </div>
-    <div id="liste-medias" class="liste-medias"><p class="vide">Chargement…</p></div>
+    <div id="liste-medias" class="liste-medias" role="tabpanel" aria-labelledby="onglet-medias"><p class="vide">Chargement…</p></div>
+    <div id="bibliotheque" class="liste-medias bibliotheque" role="tabpanel" aria-labelledby="onglet-biblio" hidden></div>
     <div class="bord-panneau" data-panneau="medias" role="separator" aria-orientation="vertical" tabindex="0"
       aria-label="Largeur du panneau Médias" title="Glisse pour élargir ou réduire les médias (double-clic : taille d'origine)"></div>
   </section>
@@ -56,6 +61,8 @@
       <span id="temps" class="temps">0:00.00 / 0:00.00</span>
       <span class="espace"></span>
       <button id="grand" aria-pressed="false" title="Grand aperçu : masque les panneaux, timeline réduite (F)">⛶</button>
+      <button id="micro" aria-pressed="false" title="Enregistre ta voix au micro pendant la lecture, à partir du curseur (mets un casque pour ne pas enregistrer le son de la vidéo)">🎙 Voix</button>
+      <button id="soustitres-auto" title="Whisper écoute le montage et écrit les sous-titres dans la timeline : tu peux ensuite corriger chaque phrase">💬 Sous-titres auto</button>
       <button id="ajouter" aria-haspopup="menu" title="Ajouter un texte, un emoji ou un sticker au curseur">＋ Ajouter</button>
     </div>
   </section>
@@ -82,6 +89,9 @@
       <div class="piste" data-piste="clips"><span class="etiquette">Vidéo</span><div class="couloir" id="p-clips"></div></div>
       <div class="piste" data-piste="overlays"><span class="etiquette">Calques</span><div class="couloir" id="p-overlays"></div></div>
       <div class="piste" data-piste="texts"><span class="etiquette">Textes</span><div class="couloir" id="p-texts"></div></div>
+      <div class="piste" data-piste="captions"><span class="etiquette">Sous-titres</span><div class="couloir" id="p-captions"></div></div>
+      <div class="piste" data-piste="voices"><span class="etiquette">Voix</span><div class="couloir" id="p-voices"></div></div>
+      <div class="piste" data-piste="sfx"><span class="etiquette">Effets</span><div class="couloir" id="p-sfx"></div></div>
       <div class="piste" data-piste="audio"><span class="etiquette">Audio</span><div class="couloir" id="p-audio"></div></div>
       <div id="tete" class="tete"></div>
       <div id="insertion" class="insertion" hidden></div>
@@ -124,6 +134,8 @@
           <option value="4K">4K</option></select></label></div>
       <div id="serie-liste" class="serie-liste"></div>
     </div>
+    <label class="export-nom" id="export-nom-zone">Nom du fichier exporté
+      <span><input type="text" id="export-nom" maxlength="120" spellcheck="false"><b translate="no">.mp4</b></span></label>
     <p id="export-verrou" class="verrou" role="alert" hidden></p>
     <div class="pied-export">
       <button id="export-annuler" type="button">Annuler</button>

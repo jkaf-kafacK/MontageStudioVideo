@@ -42,7 +42,7 @@ PATHS = [
     ("IB", 0.465, 0.651),        # r2 : diagonale de gauche
 ]
 GRID_IN = (0.0, 0.093)           # apparition de la grille de points
-GRID_OUT = (0.70, 0.80)          # vidéo seulement : la grille (repères de construction) s'efface ensuite
+GRID_OUT = (0.70, 0.80)          # puis la grille (repères de construction) s'efface : accueil et vidéo
 # point « REC » : (temps, échelle, opacité)
 REC = [(0.628, 0.0, 0.0), (0.674, 1.15, 1.0), (0.709, 1.0, 1.0), (0.767, 1.0, 0.2), (0.826, 1.0, 1.0),
        (0.884, 1.0, 0.2), (0.942, 1.0, 1.0)]

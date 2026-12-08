@@ -8,7 +8,7 @@
    le texte français sert de clé, les textes avec des nombres ou des noms passent par des motifs « {} ».
    Rien n'est traduit dans les champs où l'on écrit, ni dans un élément marqué translate="no".
 
-   Un menu de langue est posé dans chaque élément [data-msv-langue] : le changement est immédiat, sans recharger la
+   La liste des langues (drapeau et nom) est posée dans chaque élément [data-msv-langue] : le changement est immédiat, sans recharger la
    page (le travail en cours est gardé), et vaut aussi pour l'interface principale.
      MSV.t("Texte français")   -> le texte dans la langue choisie (pour ce qui est dessiné dans une toile)
      MSV.langue()              -> "fr", "en", "it" ou "es" ; l'événement « msv-langue » signale un changement */
@@ -100,20 +100,83 @@
   function proLinks() {
     for (const a of document.querySelectorAll('a[href*="/pro?lang="]')) a.href = a.getAttribute("href").replace(/lang=\w+/, "lang=" + lang);
   }
-  function menus() {
-    for (const slot of document.querySelectorAll("[data-msv-langue]")) {
-      let s = slot.querySelector("select");
-      if (!s) {
-        s = document.createElement("select");
-        s.className = "msv-langue";
-        s.setAttribute("translate", "no");
-        s.innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" title="${v}">${k.toUpperCase()}</option>`).join("");
-        s.onchange = () => M.setLangue(s.value);
-        slot.appendChild(s);
+  /* Drapeaux en SVG (Windows n'affiche pas les emoji de drapeaux) : les mêmes que dans l'en-tête de FilCutPush (app.py). */
+  const FLAGS = {
+    fr: '<rect width="3" height="2" fill="#ED2939"/><rect width="2" height="2" fill="#fff"/><rect width="1" height="2" fill="#002395"/>',
+    en: '<rect width="3" height="2" fill="#B22234"/><path d="M0 .2308H3M0 .5385H3M0 .8462H3M0 1.1538H3M0 1.4615H3M0 1.7692H3" stroke="#fff" stroke-width=".1538"/>'
+      + '<rect width="1.2" height="1.0769" fill="#3C3B6E"/><path d="M.1 .108H1.15M.2 .323H1.05M.1 .538H1.15M.2 .754H1.05M.1 .969H1.15" stroke="#fff" stroke-width=".07" stroke-linecap="round" stroke-dasharray="0 .2"/>',   // drapeau des États-Unis
+    it: '<rect width="3" height="2" fill="#CE2B37"/><rect width="2" height="2" fill="#fff"/><rect width="1" height="2" fill="#009246"/>',
+    es: '<rect width="3" height="2" fill="#AA151B"/><rect y="0.5" width="3" height="1" fill="#F1BF00"/>',
+  };
+  const flag = (k) => `<svg class="drapeau" width="21" height="14" viewBox="0 0 3 2" preserveAspectRatio="none" aria-hidden="true">${FLAGS[k] || ""}</svg>`;
+  const CHEVRON = '<svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  /* Menu des langues de chaque [data-msv-langue] : un bouton drapeau + nom qui ouvre la liste des langues, comme dans
+     l'en-tête de FilCutPush ; fermée par un choix, un clic ailleurs ou Échap. */
+  function listMenu(slot) {
+    let box = slot.querySelector(".msv-langue-liste");
+    if (!box) {
+      style();
+      box = document.createElement("details");
+      box.className = "msv-langue-liste";
+      box.setAttribute("translate", "no");
+      box.innerHTML = `<summary></summary><ul>${Object.entries(LANGS).map(([k, v]) =>
+        `<li><button type="button" data-lang="${k}" lang="${k}">${flag(k)}<span>${v}</span><span class="coche" aria-hidden="true">✓</span></button></li>`).join("")}</ul>`;
+      box.querySelector("ul").onclick = (e) => {
+        const b = e.target.closest("button[data-lang]");
+        if (!b) return;
+        box.open = false;
+        box.querySelector("summary").focus();
+        M.setLangue(b.dataset.lang);
+      };
+      slot.appendChild(box);
+      if (!M._listeFermee) {                                  // une seule fois pour toute la page
+        M._listeFermee = true;
+        document.addEventListener("click", (e) => {
+          for (const d of document.querySelectorAll(".msv-langue-liste[open]")) if (!d.contains(e.target)) d.open = false;
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          for (const d of document.querySelectorAll(".msv-langue-liste[open]")) { d.open = false; d.querySelector("summary").focus(); }
+        });
       }
-      s.value = lang;
-      s.title = s.ariaLabel = `${tr("Langue de l'interface")} · ${LANGS[lang] || lang}`;
     }
+    const label = tr("Langue de l'interface");
+    const sum = box.querySelector("summary");
+    sum.innerHTML = `${flag(lang)}<span>${LANGS[lang] || lang}</span>${CHEVRON}`;
+    sum.title = label;
+    sum.setAttribute("aria-label", `${label} : ${LANGS[lang] || lang}`);
+    box.querySelector("ul").setAttribute("aria-label", label);
+    for (const b of box.querySelectorAll("button[data-lang]")) b.setAttribute("aria-current", String(b.dataset.lang === lang));
+  }
+  function style() {
+    if (document.getElementById("msv-langue-style")) return;
+    const st = document.createElement("style");
+    st.id = "msv-langue-style";
+    st.textContent = `
+.msv-langue-liste { position: relative; }
+.msv-langue-liste summary { display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 10px;
+  cursor: pointer; list-style: none; font-size: 13px; font-weight: 600; background: var(--panneau-2, rgba(128,128,128,.1));
+  border: 1px solid var(--ligne, rgba(128,128,128,.35)); }
+.msv-langue-liste summary::-webkit-details-marker { display: none; }
+.msv-langue-liste summary:hover { border-color: var(--doux, #888); }
+.msv-langue-liste summary:focus-visible, .msv-langue-liste button:focus-visible { outline: 2px solid #E0A040; outline-offset: 2px; }
+.msv-langue-liste .chevron { opacity: .6; transition: transform .15s; }
+.msv-langue-liste[open] .chevron { transform: rotate(180deg); }
+.msv-langue-liste ul { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 170px; margin: 0; padding: 5px;
+  list-style: none; border-radius: 12px; background: var(--panneau, #fff); border: 1px solid var(--ligne, rgba(128,128,128,.35));
+  box-shadow: 0 10px 30px -8px rgba(0,0,0,.35); }
+.msv-langue-liste ul button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0;
+  border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.msv-langue-liste ul button:hover { background: var(--panneau-2, rgba(128,128,128,.15)); }
+.msv-langue-liste ul button[aria-current="true"] { font-weight: 700; color: var(--accent, #A85F05); }
+.msv-langue-liste .coche { margin-left: auto; visibility: hidden; }
+.msv-langue-liste button[aria-current="true"] .coche { visibility: visible; }
+.msv-langue-liste svg.drapeau { display: block; flex: none; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.18); }
+@media (prefers-reduced-motion: reduce) { .msv-langue-liste .chevron { transition: none; } }`;
+    document.head.appendChild(st);
+  }
+  function menus() {
+    for (const slot of document.querySelectorAll("[data-msv-langue]")) listMenu(slot);
   }
 
   M.t = tr;

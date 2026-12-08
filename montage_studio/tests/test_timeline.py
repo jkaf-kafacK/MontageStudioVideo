@@ -6,11 +6,9 @@ dupliquer, supprimer, calques), puis liaison avec l'interface.
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import sys
-import time
 from html import unescape
 from pathlib import Path
 

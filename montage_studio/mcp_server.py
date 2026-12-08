@@ -589,6 +589,8 @@ def serve_http(lang: str | None, host: str, port: int, new_key: bool) -> None:
     key = http_key(new_key)
     app = http_app(build_server(lang), key)
     print(http_help(key, host, port), file=sys.stderr, flush=True)
+    from core.errors import quiet_connection_resets
+    quiet_connection_resets()                  # pas de faux plantage « WinError 10054 » quand un client coupe
     # access_log=False : le chemin des requêtes contient la clé, il ne doit pas s'afficher
     uvicorn.run(app, host=host, port=port, log_level="warning", access_log=False)
 

@@ -29,6 +29,7 @@
   <span class="espace"></span>
   <span data-msv-langue></span>
   <button id="nouveau" title="Repartir d'une toile vide">Nouveau</button>
+  <button id="importer-miniature" title="Ouvrir une miniature existante (son format est repris) pour la retravailler">📥 Importer une miniature</button>
   <button id="projets" title="Ouvrir un projet enregistré">📂 Projets</button>
   <button id="enregistrer" title="Enregistrer le projet (Ctrl+S)">💾 Enregistrer</button>
   <div class="export">
@@ -197,6 +198,8 @@
   <div id="nv-formats" class="nv-formats" role="group" aria-label="Format"></div>
   <h3>2. Pour commencer</h3>
   <div class="departs">
+    <button data-depart="miniature" class="depart"><span class="ico" aria-hidden="true">📥</span>
+      <b>Importer une miniature</b><small>Une miniature existante : son format est repris, prête à retravailler et à adapter</small></button>
     <button data-depart="importer" class="depart principal"><span class="ico" aria-hidden="true">⬆</span>
       <b>Importer une image</b><small>Une photo de ton ordinateur devient le fond, prête à éditer</small></button>
     <button data-depart="medias" class="depart"><span class="ico" aria-hidden="true">🖼</span>
@@ -216,6 +219,13 @@
 <dialog id="dlg-projets" aria-labelledby="dlg-projets-titre">
   <div class="dlg-tete"><h2 id="dlg-projets-titre">Projets enregistrés</h2><button data-fermer aria-label="Fermer">✕</button></div>
   <div id="liste-projets" class="liste-projets"></div>
+</dialog>
+<dialog id="dlg-plateformes" aria-labelledby="dlg-plateformes-titre">
+  <div class="dlg-tete"><h2 id="dlg-plateformes-titre">📐 Exporter pour les plateformes</h2><button data-fermer aria-label="Fermer">✕</button></div>
+  <p class="aide">Une image par plateforme, au bon format et à la bonne taille : la mise en page s'adapte toute seule
+    (le contenu garde ses proportions, le fond couvre l'image). Ta miniature n'est pas modifiée.</p>
+  <div id="pf-liste" class="pf-liste"></div>
+  <div class="boutons"><button id="pf-ok" class="primaire">⬇ Exporter</button></div>
 </dialog>
 <dialog id="dlg-export" aria-labelledby="dlg-export-titre">
   <div class="dlg-tete"><h2 id="dlg-export-titre">Miniature exportée</h2><button data-fermer aria-label="Fermer">✕</button></div>

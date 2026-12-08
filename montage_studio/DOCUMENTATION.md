@@ -231,13 +231,19 @@ série peuvent réutiliser exactement le même moteur.
 |---|---|---|
 | `app.py` | Construit l'interface et relie chaque bouton à une action. Sert 4 pages (une par langue). | `build_ui(lang)`, `collect()` (réglages → projet), `project_values()` (projet → réglages), `_render()`, `run_series()`, `build_app()` |
 | `core/render.py` | Transforme un projet en MP4. Contient les listes de formats, transitions, qualités, encodeurs et le projet par défaut. | `render_project()`, `merge_defaults()`, `_expand_clips()`, `_render_segment()`, `_assemble()`, `_finalize()` |
+| `core/clipops.py` | Opérations sur un clip : lecture à l'envers (`"reverse": true`, passage inversé par morceaux et gardé en cache), arrêt sur image (`"freeze": true`, image au temps `start` affichée `duration` s), rotation (`"rotate"` : 90, 180, 270) et miroirs (`"flip_h"`, `"flip_v"`). | `reversed_source()`, `freeze_frame()`, `orientation()`, `orient_filter()`, `orient_image()` |
+| `core/autocaptions.py` | Sous-titres automatiques de la timeline de l'éditeur : Whisper écoute le son des clips (coupés, accélérés), la voix off et les voix au micro ; les mots sont recalés sur le temps du montage comme au rendu, puis regroupés dans `"captions"` (source `"liste"`), modifiables phrase par phrase. Transcriptions gardées en cache. | `generate()`, `sources()` |
+| `core/voices.py` | Voix posées dans la piste Voix de l'éditeur (enregistrements au micro, convertis en WAV par `POST /api/editeur/enregistrement`) : `"voices": [{"path", "start", "end", "skip", "volume"}]`, mélangées avant la musique (qui baisse pour elles). | `norm_voice()`, `build()` |
+| `core/colour.py` | Réglages couleur d'un clip ou de toute la vidéo (`"adjust"` : luminosité, contraste, saturation, température, teinte, ombres, hautes lumières, vignette) : table `.cube` en cache appliquée par `lut3d`, puis `vignette`. L'aperçu de l'éditeur refait le même calcul dans son shader WebGL (`ADJ_GLSL`). Ordre : clip, projet, puis filtre LUT. | `norm()`, `transform()`, `chain()`, `graph()` |
+| `core/textstyles.py` | Styles de texte tout prêts de la bibliothèque de l'éditeur (police, couleurs, contour, ombre, bandeau, majuscules, animation) ; appliquer un style copie ses valeurs dans le texte. | `STYLES`, `presets()` |
+| `core/youtube.py` | Publication directe sur YouTube (page `/publier`, les deux éditions ; bouton « ▶ Publier » de l'en-tête et « Publier sur YouTube » à la fin d'un export de l'éditeur). Connexion OAuth « application de bureau » avec PKCE et serveur temporaire sur 127.0.0.1 ; jeton de renouvellement chiffré par DPAPI sous Windows (`PRIVATE_DIR/youtube_jeton.json`, jamais dans Git). Client OAuth : celui importé par l'utilisateur (`PRIVATE_DIR/youtube_client.json`), sinon `assets/youtube_client.json` fourni avec l'application. Envoi reprenable par morceaux de 8 Mo (reprise après coupure), miniature (2 Mo au plus), publication programmée, déclaration « conçue pour les enfants » obligatoire, contenu synthétique, historique (`youtube_publications.json`). Projet Google non audité par YouTube : vidéos gardées en privé par YouTube. | `start_login()`, `normalize_meta()`, `upload()`, `set_thumbnail()`, `router()` |
 | `core/ff.py` | Trouve FFmpeg, analyse un média (durée, taille, son), lance FFmpeg en suivant la progression. | `ffmpeg_exe()`, `probe()`, `run_ffmpeg()`, `run_capture()` |
 | `core/textimg.py` | Dessine un texte (contour, ombre, bandeau, mot surligné) sur un calque transparent. | `render_text()`, `load_font()`, `parse_color()` |
 | `core/subs.py` | Lit et écrit les `.srt`, minute un script automatiquement, transcrit avec Whisper. | `from_script()`, `parse_srt()`, `write_srt()`, `transcribe()` |
 | `core/tools.py` | Détecte les silences, capture une image, fabrique une miniature, extrait l'audio. | `detect_speech_ranges()`, `grab_frame()`, `make_thumbnail()` |
 | `core/batch.py` | Lit un CSV (ou un dossier) et rend une vidéo par ligne avec le même modèle. | `read_csv()`, `build_project()`, `run_batch()` |
 | `core/i18n.py` | Table de traduction : le texte français sert de clé. | `_()`, `opts()`, `help_text()`, `pick_lang()` |
-| `core/layers.py` | Calques (incrustations, textes animés) : normalisation, aperçu et filtres FFmpeg. | `norm_overlay()`, `norm_text()`, `draw_layers()`, `build()` |
+| `core/layers.py` | Calques (incrustations, textes animés) : normalisation, aperçu et filtres FFmpeg. Modes de fusion des calques (`BLENDS` : écran, produit, incrustation… par le filtre `blend`) et style complet des textes (police, contour, ombre, bandeau, majuscules). | `norm_overlay()`, `norm_text()`, `draw_layers()`, `build()` |
 | `core/scenes.py` | Scènes animées dessinées image par image avec Pillow. | `preview()`, `render_scene()` |
 | `core/ranking.py` | Classement « Top N » : normalise la description JSON, dessine titre, liste et badge, puis la traduit en projet standard. | `normaliser()`, `apercu()`, `dessiner_etat()`, `rendre()` |
 | `core/music.py` | Musique générée à la durée exacte de la vidéo (4 ambiances). | `synth()`, `generate()` |
@@ -245,6 +251,7 @@ série peuvent réutiliser exactement le même moteur.
 | `core/speech.py` | Prépare le texte lu : phrases, pauses, nombres et sigles en lettres, dictionnaire de prononciation. | |
 | `core/errors.py` | Transforme une exception en message « ce qui s'est passé + que faire ». | `user_message()` |
 | `core/paths.py` | Dossiers de données selon le mode (dépôt, installé, `MSV_DATA_DIR`). | `MEDIA_DIR`, `OUT_DIR`, `template_names()` |
+| `core/regles_montage.py` | Montage décrit par un fichier de règles JSON (`templates/regles/`) : cartes d'une longue image qui apparaissent en cascade, puis défilement. Commande `python cli.py regles`. | `DEFAUT`, `load()`, `save()`, `render()` |
 | `cli.py` | Commandes `rendu`, `serie`, `dossier`, `voix`, `voix-liste`, `classement`. | `main()` |
 | `assets/make_logo.py` | Génère le logo FilCutPush dans tous les formats à partir d'une seule géométrie. | `icon_svg()`, `lockup_svg()`, `mark_png()`, `icon_png()`, `lockup_png()` |
 
@@ -431,6 +438,7 @@ point, en noir sur fond clair et en blanc sur fond sombre ; le nom est en police
 | `logo.svg`, `logo.png` | logo complet, fond clair |
 | `logo_dark.svg`, `logo_dark.png` | logo complet, fond sombre |
 | `logo_icon.svg`, `logo_icon.png` | icône carrée 512 px, symbole sur un carré blanc arrondi (avatar YouTube, réseaux) |
+| `logo_symbole.svg` | symbole seul, à la couleur du texte (en-tête de l'application, clair ou sombre) |
 | `favicon.png` | icône de l'onglet du navigateur |
 | `montage_studio.ico` | icône Windows (raccourci du Bureau), 16 à 256 px |
 | `../desktop/src-tauri/icons/` | icônes de l'application de bureau (mêmes fichiers que `tauri icon`) |

@@ -1,5 +1,5 @@
-"""Page /pro. Édition libre : passage à l'édition pro (bouton « ⭐ Passer à Pro »). Édition pro : licence (bouton
-« 🔑 Licence Pro ») : état, activation d'une clé, retrait.
+"""Page /pro, ouverte par le bouton « 🔒 Éditeur · Pro » de l'en-tête. Édition libre : passage à l'édition pro.
+Édition pro : licence : état, activation d'une clé, retrait.
 
 La page présente FilCutPush Pro, puis :
   * l'ouvre si elle tourne déjà sur cet ordinateur (port 7870) ;

@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "nom": "ligue_des_champions_1956_1967",
+  "description": "Les cartes apparaissent une à une (bandeau du milieu, dévoilement vers le haut, éléments du bas en cascade, année en dernier), restent un instant, puis la bande défile vers la gauche jusqu'au dernier panneau. Valeurs mesurées sur video111.",
+  "format": {
+    "largeur": 1920,
+    "hauteur": 1080,
+    "images_par_seconde": 30
+  },
+  "fond": {
+    "image": "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\fond.jpg",
+    "depuis_video": {
+      "fichier": "",
+      "temps": 1.0,
+      "garder_hauteur": 1.0
+    },
+    "couleur": "#0B0D1E",
+    "video_animee": false,
+    "boucle": true,
+    "changement": {
+      "image": "",
+      "a": 0.0,
+      "fondu": 0.6
+    },
+    "zoom_lent": 0.06,
+    "assombrir": 0.0,
+    "flou": 0
+  },
+  "bande": {
+    "image": "",
+    "cartes": [
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1956_Shorts_20261202_180528.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1957_Shorts_shorts_20261202_182600.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1958_Shorts_shorts_20261202_215941.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1959_Shorts_shorts_20261202_221457.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1960_Shorts_shorts_20261204_202807.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1966_Shorts_shorts_20261204_225353.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_Real1967_Shorts_shorts_20261205_231319.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_s1961_Shorts_shorts_20261204_210626.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_s1962_.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_s1963.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_s1964_Shorts_shorts_20261204_222128.jpg",
+      "C:\\Users\\User\\Downloads\\montage_studio\\montage_studio\\sorties\\test\\miniature_s1965_Shorts_shorts_20261204_223708.jpg"
+    ],
+    "ordre": "numero",
+    "espace": 12,
+    "couleur_espace": "#10131F",
+    "decoupe": "auto",
+    "premier_panneau_intro": false
+  },
+  "apparition": {
+    "debut": 1.2,
+    "intervalle": 1.3,
+    "duree": 1.05,
+    "bandeau_milieu": {
+      "zone": [
+        0.392,
+        0.448
+      ],
+      "duree": 0.15,
+      "glissement": 0.22,
+      "flou_px": 28,
+      "depuis": "gauche"
+    },
+    "devoilement_haut": {
+      "debut": 0.1,
+      "duree": 0.5,
+      "bord_adouci": 0.07
+    },
+    "cascade_bas": [
+      {
+        "zone": [
+          0.448,
+          0.66
+        ],
+        "debut": 0.2
+      },
+      {
+        "zone": [
+          0.66,
+          0.812
+        ],
+        "debut": 0.35
+      },
+      {
+        "zone": [
+          0.812,
+          0.87
+        ],
+        "debut": 0.5
+      }
+    ],
+    "fondu_cascade": 0.25,
+    "bas": {
+      "depuis": 0.87,
+      "debut": 0.77,
+      "duree": 0.15
+    },
+    "bandeau_haut": {
+      "hauteur": 0.083,
+      "debut": 0.88,
+      "duree": 0.17
+    },
+    "panneau_intro": {
+      "bandeau_haut": 0.135,
+      "bas_depuis": 0.8
+    },
+    "zoom_premiere": {
+      "actif": true,
+      "echelle": 1.8,
+      "duree": 1.0
+    },
+    "effet_cartes": {
+      "effet": "aucun",
+      "liste": [
+        "glissement",
+        "zoom",
+        "rebond",
+        "rotation",
+        "flash"
+      ],
+      "duree": 0.5,
+      "force": 1.0,
+      "graine": 7
+    }
+  },
+  "pause_avant_defilement": 2.17,
+  "defilement": {
+    "vitesse_px_s": 96.0,
+    "mise_en_route": 0.3,
+    "ralenti_fin": 1.5
+  },
+  "ouverture": {
+    "fondu_depuis_noir": 0.0
+  },
+  "fin": {
+    "pause": 2.5,
+    "fondu_au_noir": 0.8
+  },
+  "son": {
+    "effet": "whoosh",
+    "volume": 0.55,
+    "avance": 0.17,
+    "musique": {
+      "fichier": "",
+      "volume": 0.8,
+      "depart": 0.0,
+      "debut": 0.0,
+      "fondu_entree": 2.0,
+      "fondu_sortie": 1.5
+    }
+  }
+}

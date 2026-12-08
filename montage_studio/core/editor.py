@@ -9,6 +9,8 @@ application Tauri) parle à ce module par des adresses /api/editeur/… :
   projets, projet           projets FilCutPush (même format que l'onglet Montage : un projet s'ouvre dans les deux)
   rendu                     export avec le moteur de FilCutPush (render_project), progression consultable
   config, lut               listes de choix, table d'une LUT pour l'aperçu WebGL
+  bibliotheque/son, …/musique  effets sonores et musiques libres de droits fabriqués par FilCutPush (core/sfx.py,
+                            core/music.py) ; les styles de texte (core/textstyles.py) sont dans config
 
 Seuls les dossiers de travail sont lisibles (médias, sorties, projets, exemples, polices) ; l'application
 n'écoute que sur 127.0.0.1 et refuse les requêtes d'autres sites (voir LocalOnly dans app.py).
@@ -23,19 +25,22 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 
-from . import edition, ff, layers, licence, luts, paths, speedcurve, stickers, subanim, timeline
+from . import (edition, ff, layers, licence, luts, music, paths, sfx, speedcurve, stickers, subanim, subs,
+               textstyles, timeline)
 from .i18n import LANG, _
 
 WEB_DIR = paths.APP_DIR / "editeur"
 FONTS_DIR = paths.APP_DIR / "fonts"
 PROXY_DIR = paths.CACHE_DIR / "proxies"
+LIB_DIR = paths.CACHE_DIR / "bibliotheque"   # extraits des musiques de la bibliothèque (écoute avant de choisir)
+LIB_PREVIEW = 15.0                           # durée d'un extrait (s)
 PROXY_SIZE = 640                 # plus grand côté du proxy
 PROXY_GOP = 15                   # une image clé toutes les 15 images : recherche rapide dans la timeline
 MEDIA_EXT = ff.VIDEO_EXT | ff.IMAGE_EXT | ff.AUDIO_EXT
-API_VERSION = 9                  # à augmenter quand une adresse est ajoutée : la page demande alors de relancer FilCutPush
+API_VERSION = 13                 # à augmenter quand une adresse est ajoutée : la page demande alors de relancer FilCutPush
 SHEET_SIZE = 420                 # plus grand côté d'une image de la planche d'un sticker animé (aperçu)
 SHEET_MAX = 240                  # images au plus dans la planche
 
@@ -47,7 +52,7 @@ _lock = threading.Lock()
 # --------------------------------------------------------------------------- sécurité des chemins
 
 def _roots() -> list[Path]:
-    return [paths.MEDIA_DIR, paths.OUT_DIR, paths.PROJ_DIR, paths.EXAMPLES_DIR, PROXY_DIR, FONTS_DIR]
+    return [paths.MEDIA_DIR, paths.OUT_DIR, paths.PROJ_DIR, paths.EXAMPLES_DIR, PROXY_DIR, FONTS_DIR, LIB_DIR]
 
 
 def allowed(path: str) -> Path:
@@ -204,6 +209,16 @@ def _run_render(job: dict, project: dict, out: Path) -> None:
         job.update(state="erreur", error=str(e)[-1500:])
 
 
+def _run_captions(job: dict, project: dict) -> None:
+    from . import autocaptions
+    try:
+        log: list[str] = []
+        cues = autocaptions.generate(project, log, progress=lambda f, msg: job.update(progress=round(f, 3), message=msg))
+        job.update(state="fini", progress=1.0, captions=cues, log="\n".join(log)[-4000:])
+    except Exception as e:
+        job.update(state="erreur", error=str(e)[-1500:])
+
+
 def _locked_page(lang: str) -> str:
     """Page /editeur sans FilCutPush Pro ou sans licence active : pourquoi, et le bouton vers la page Pro (achat ou clé)."""
     from html import escape as e
@@ -281,6 +296,35 @@ def _slug(s: str) -> str:
 
 # --------------------------------------------------------------------------- adresses
 
+_BAD_CHARS = re.compile(r'[<>:"/\|?*\x00-\x1f]+')
+_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def import_stem(nom: str) -> str:
+    """Nom choisi à l'import, rendu sûr pour Windows : sans dossier, caractères interdits remplacés par « _ »,
+    sans extension tapée par erreur, 120 caractères au plus ; vide = garder le nom du fichier."""
+    s = _BAD_CHARS.sub("_", str(nom or "").replace("\\", "/").split("/")[-1]).strip().strip(". ")
+    if Path(s).suffix.lower() in MEDIA_EXT:
+        s = Path(s).stem.strip().strip(". ")
+    s = s[:120].strip().strip(". ")
+    return "" if s.lower() in _RESERVED or not s.strip("_") else s
+
+
+def export_path(folder: Path, nom: str, ext: str, tags: tuple[str, ...] = ("",)) -> list[Path] | None:
+    """Fichiers d'un export sous le nom choisi dans la fenêtre d'export (rendu sûr comme à l'import, extension imposée).
+    Jamais d'écrasement : « _1 », « _2 »… ajoutés tant qu'un des fichiers (un par tag, ex. variantes _A, _B) existe.
+    None si aucun nom n'a été donné : l'export garde alors son nom automatique."""
+    stem = import_stem(nom)
+    if not stem:
+        return None
+    folder.mkdir(parents=True, exist_ok=True)
+    n, base = 0, stem
+    while any((folder / f"{base}{t}{ext}").exists() for t in tags):
+        n += 1
+        base = f"{stem}_{n}"
+    return [folder / f"{base}{t}{ext}" for t in tags]
+
+
 def router() -> APIRouter:
     r = APIRouter(include_in_schema=False)
 
@@ -327,7 +371,10 @@ def router() -> APIRouter:
                 "speed_curves": {k: [list(p) for p in v] for k, v in speedcurve.PRESETS.items()},
                 "api": API_VERSION, "pro_page": f"/pro?lang={LANG.get()}", "licence": licence.status(),
                 "extras": {f: licence.allowed(f) for f in licence.FEATURES}, "sticker_shapes": stickers.SHAPES, "sticker_corners": list(stickers.CORNERS),
-                "fonts": sorted(p.name for p in FONTS_DIR.glob("*.ttf"))}
+                "fonts": sorted(p.name for p in FONTS_DIR.glob("*.ttf")), "blends": list(layers.BLENDS),
+                "library": {"music": [{"id": m, "label": _(m), "bpm": v["bpm"]} for m, v in music.MOODS.items()],
+                            "sounds": [{"id": n, "label": _(n), "lead": ld} for n, (_fn, ld) in sfx.SOUNDS.items()],
+                            "text_styles": textstyles.presets()}}
 
     @r.get("/api/editeur/medias")
     def medias():
@@ -339,10 +386,14 @@ def router() -> APIRouter:
         return [_info(p) for p in files[:300]]
 
     @r.post("/api/editeur/importer")
-    async def importer(fichier: UploadFile = File(...)):
+    async def importer(fichier: UploadFile = File(...), nom: str = Form("")):
+        """Copie un fichier dans la médiathèque ; `nom` = nom choisi avant l'import (sans extension : celle du fichier
+        est gardée). Jamais d'écrasement : « _1 », « _2 »… si le nom est déjà pris."""
         name = Path(fichier.filename or "media").name
         if Path(name).suffix.lower() not in MEDIA_EXT:
             raise HTTPException(400, _("Format non pris en charge : {name}", name=name))
+        if stem := import_stem(nom):
+            name = stem + Path(name).suffix.lower()
         paths.MEDIA_DIR.mkdir(parents=True, exist_ok=True)
         dest = paths.MEDIA_DIR / name
         n = 1
@@ -353,6 +404,84 @@ def router() -> APIRouter:
             while chunk := await fichier.read(1 << 20):
                 f.write(chunk)
         return _info(dest)
+
+    @r.post("/api/editeur/enregistrement")
+    async def enregistrement(fichier: UploadFile = File(...), nom: str = Form("")):
+        """Voix enregistrée au micro dans l'éditeur (WebM ou Ogg du navigateur) : convertie en WAV (durée exacte,
+        lecture et coupe précises), rangée dans medias/enregistrements sans rien écraser."""
+        stem = import_stem(nom) or time.strftime("Voix %Y-%m-%d %Hh%M")
+        out_dir = paths.MEDIA_DIR / "enregistrements"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        dest, n = out_dir / f"{stem}.wav", 1
+        while dest.exists():
+            dest, n = out_dir / f"{stem}_{n}.wav", n + 1
+        raw = paths.CACHE_DIR / f"micro_{uuid.uuid4().hex[:8]}.bin"
+        paths.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            with open(raw, "wb") as f:
+                while chunk := await fichier.read(1 << 20):
+                    f.write(chunk)
+            part = dest.with_suffix(".part.wav")
+            try:
+                ff.run_ffmpeg(["-i", str(raw), "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(part)])
+            except ff.FFmpegError as e:
+                part.unlink(missing_ok=True)
+                raise HTTPException(400, _("Enregistrement illisible : {err}", err=str(e)[-300:]))
+            part.replace(dest)
+        finally:
+            raw.unlink(missing_ok=True)
+        return _info(dest)
+
+    @r.post("/api/editeur/bibliotheque/son")
+    def bibliotheque_son(body: dict):
+        """Effet sonore de la bibliothèque (fabriqué au premier usage dans medias/sons) : fiche du fichier, avec
+        son avance (secondes avant le moment fort du son, à retirer pour le caler sur le curseur)."""
+        name = str((body or {}).get("nom") or "")
+        if name not in sfx.SOUNDS:
+            raise HTTPException(404, _("Son inconnu : {name}", name=name))
+        return {**_info(sfx.sound_path(name)), "lead": sfx.SOUNDS[name][1]}
+
+    @r.post("/api/editeur/bibliotheque/musique")
+    def bibliotheque_musique(body: dict):
+        """Musique libre de droits de la bibliothèque. apercu = true : extrait de 15 s pour l'écouter (en cache) ;
+        sinon musique à la durée demandée (fondu de fin compris), rangée dans medias/musiques."""
+        body = body or {}
+        mood = str(body.get("ambiance") or "")
+        if mood not in music.MOODS:
+            raise HTTPException(404, _("Ambiance inconnue : {name}", name=mood))
+        safe = "".join(c if c.isalnum() else "_" for c in mood)
+        if body.get("apercu"):
+            LIB_DIR.mkdir(parents=True, exist_ok=True)
+            out = LIB_DIR / f"extrait_{safe}_v1.wav"
+            if not out.is_file():
+                part = out.with_suffix(".part.wav")
+                music.generate(part, LIB_PREVIEW, mood)
+                part.replace(out)
+            return _info(out)
+        try:
+            secs = int(min(1800.0, max(5.0, float(body.get("duree") or 30))) + 0.999)
+        except (TypeError, ValueError):
+            raise HTTPException(400, _("Durée invalide."))
+        out_dir = paths.MEDIA_DIR / "musiques"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out = out_dir / f"{import_stem(_('Musique {mood} {n} s', mood=_(mood), n=secs)) or safe}.wav"
+        if not out.is_file():
+            part = out.with_suffix(".part.wav")
+            music.generate(part, secs, mood)
+            part.replace(out)
+        return _info(out)
+
+    @r.post("/api/editeur/supprimer-media")
+    def supprimer_media(body: dict):
+        """Média de la médiathèque mis à la corbeille (dossier privé « corbeille ») : récupérable, jamais effacé."""
+        p = allowed(str((body or {}).get("path") or ""))
+        if not p.is_relative_to(paths.MEDIA_DIR.resolve()):
+            raise HTTPException(403, _("Seuls les fichiers de la médiathèque peuvent être supprimés."))
+        bin_dir = paths.PRIVATE_DIR / "corbeille"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        dest = bin_dir / f"{time.strftime('%Y%m%d_%H%M%S')}_{p.name}"
+        p.replace(dest)
+        return {"ok": True, "corbeille": str(dest)}
 
     @r.get("/api/editeur/info")
     def info(path: str = Query(...)):
@@ -409,11 +538,28 @@ def router() -> APIRouter:
             raise HTTPException(400, _("La timeline est vide : ajoute au moins un clip."))
         if proj.get("quality") in PRO_QUALITY:      # 4K : FilCutPush Pro avec licence
             _need(PRO_QUALITY[proj["quality"]])
-        out = paths.OUT_DIR / "editeur" / f"{_slug(proj.get('name'))}_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
+        named = export_path(paths.OUT_DIR / "editeur", str(project.get("nom_export") or ""), ".mp4")
+        out = named[0] if named else \
+            paths.OUT_DIR / "editeur" / f"{_slug(proj.get('name'))}_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
         out.parent.mkdir(parents=True, exist_ok=True)
+        proj.pop("nom_export", None)
         jid = uuid.uuid4().hex[:12]
         job = _render_jobs[jid] = {"state": "en cours", "progress": 0.0, "message": ""}
         threading.Thread(target=_run_render, args=(job, proj, out), daemon=True).start()
+        return {"id": jid}
+
+    @r.post("/api/editeur/sous-titres")
+    def sous_titres(project: dict):
+        """Sous-titres automatiques (Whisper) de tout ce qui parle dans le montage, à corriger dans la timeline.
+        Suivi comme un rendu : GET /api/editeur/rendu/{id}, puis « captions » quand c'est fini."""
+        from .render import merge_defaults
+        _need("editeur")
+        if not subs.whisper_available():
+            raise HTTPException(400, _("Whisper n'est pas installé. Lance : pip install faster-whisper"))
+        proj = merge_defaults(project)
+        jid = uuid.uuid4().hex[:12]
+        job = _render_jobs[jid] = {"state": "en cours", "progress": 0.0, "message": ""}
+        threading.Thread(target=_run_captions, args=(job, proj), daemon=True).start()
         return {"id": jid}
 
     @r.post("/api/editeur/serie")

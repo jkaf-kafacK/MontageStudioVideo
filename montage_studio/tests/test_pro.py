@@ -1,4 +1,4 @@
-"""Passage à l'édition pro : bouton « ⭐ Passer à Pro » (édition libre seulement) et page /pro.
+"""Passage à l'édition pro : bouton « 🔒 Éditeur · Pro » de l'en-tête et page /pro.
 
     .venv\\Scripts\\python.exe -m pytest tests/test_pro.py -v
 """
@@ -35,22 +35,22 @@ def libre(monkeypatch):
     pro._started.clear()
 
 
-def test_bouton_seulement_dans_l_edition_libre(libre, monkeypatch):
+def test_un_seul_bouton_vers_la_page_pro(libre, monkeypatch):
+    """Plus de bouton « ⭐ Passer à Pro » : « 🔒 Éditeur · Pro » mène déjà à la page /pro (même lien)."""
     import app
     for lang in LANGS:
         token = LANG.set(lang)
         try:
             h = app.entete(lang)
-            assert 'class="pro-lien"' in h and f'href="/pro?lang={lang}"' in h and _("Passer à Pro") in h
+            assert 'class="editeur-lien verrouille"' in h and f'href="/pro?lang={lang}"' in h
+            assert h.count("/pro?lang=") == 2                     # le lien et data-pro du même bouton
+            assert _("Passer à Pro") not in h and 'class="pro-lien"' not in h
         finally:
             LANG.reset(token)
-    haut = app.entete("fr").split('class="reglages-haut"')[1]
-    assert haut.index('class="editeur-lien') < haut.index('class="pro-lien"') < haut.index('class="langues"')
-    assert 'class="editeur-lien verrouille"' in haut                    # édition libre : éditeur réservé à Pro
-    monkeypatch.setenv("MSV_EDITION", "pro")                                   # édition pro : la licence à la place
+    assert ".pro-lien" not in app.CSS
+    monkeypatch.setenv("MSV_EDITION", "pro")                     # édition pro : pas de bouton « Licence Pro » non plus
     h = app.entete("fr")
-    assert "Passer à Pro" not in h and "Licence Pro" in h and 'href="/pro?lang=fr"' in h
-    assert "#entete .pro-lien" in app.CSS
+    assert "Passer à Pro" not in h and "Licence Pro" not in h and 'class="pro-lien"' not in h
 
 
 def test_page_traduite(client, libre, monkeypatch):

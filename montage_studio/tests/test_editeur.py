@@ -88,6 +88,27 @@ def test_seuls_les_dossiers_de_travail_sont_lisibles(client, dossiers, tmp_path)
     assert client.get("/api/editeur/fichier", params={"path": escape}).status_code == 403
 
 
+def test_import_sous_le_nom_choisi(client):
+    """Nom tapé dans la fenêtre « Nom du fichier » avant l'import : l'extension du fichier est gardée, le nom est rendu
+    sûr pour Windows (pas de dossier, pas de caractère interdit) ; vide = nom d'origine."""
+    from core.editor import import_stem
+    _clip(paths.MEDIA_DIR / "source.mp4")
+    data = (paths.MEDIA_DIR / "source.mp4").read_bytes()
+    def imp(nom):
+        r = client.post("/api/editeur/importer", files={"fichier": ("VID_2026.MP4", data, "video/mp4")}, data={"nom": nom})
+        assert r.status_code == 200, r.text
+        p = Path(r.json()["path"])
+        assert p.parent == paths.MEDIA_DIR and p.is_file()
+        return p.name
+    assert imp("Intro Real 1956") == "Intro Real 1956.mp4"
+    assert imp("Intro Real 1956") == "Intro Real 1956_1.mp4"               # jamais d'écrasement
+    assert imp("") == "VID_2026.MP4"                                        # rien tapé : nom d'origine
+    assert imp("../../secret") == "secret.mp4"                              # pas de sortie de la médiathèque
+    assert imp("a:b?c") == "a_b_c.mp4"
+    assert imp("photo.mov") == "photo.mp4"                                  # l'extension reste celle du fichier
+    assert import_stem("  .. ") == "" and import_stem("CON") == "" and len(import_stem("x" * 300)) == 120
+
+
 def test_import_et_mediatheque(client):
     _clip(paths.MEDIA_DIR / "source.mp4")
     data = (paths.MEDIA_DIR / "source.mp4").read_bytes()
@@ -149,6 +170,46 @@ def test_export(client):
     assert st["state"] == "fini", st.get("error")
     assert Path(st["video"]).parent == paths.OUT_DIR / "editeur" and ff.probe(st["video"]).height > ff.probe(st["video"]).width
     assert client.get("/api/editeur/rendu/inconnu").status_code == 404
+
+
+def test_nom_choisi_a_l_export(client):
+    """Le nom se choisit dans la fenêtre d'export (plus à l'import) : gardé tel quel, sûr pour Windows, sans écraser."""
+    from core.editor import export_path
+    d = paths.OUT_DIR / "editeur"
+    assert export_path(d, "", ".mp4") is None and export_path(d, "CON", ".mp4") is None   # pas de nom : nom automatique
+    assert export_path(d, "../Mon Short: buts?", ".mp4") == [d / "Mon Short_ buts_.mp4"]
+    (d / "Buts.mp4").write_bytes(b"x")
+    assert export_path(d, "Buts.mp4", ".mp4") == [d / "Buts_1.mp4"]                       # jamais d'écrasement
+    (d / "Var_1_B.jpg").write_bytes(b"x")
+    assert export_path(d, "Var", ".jpg", ("_A", "_B")) == [d / "Var_A.jpg", d / "Var_B.jpg"]
+    (d / "Var_A.jpg").write_bytes(b"x")
+    assert export_path(d, "Var", ".jpg", ("_A", "_B")) == [d / "Var_2_A.jpg", d / "Var_2_B.jpg"]
+    src = _clip(paths.MEDIA_DIR / "c.mp4")
+    jid = client.post("/api/editeur/rendu", json={"name": "essai", "quality": "aperçu", "nom_export": "Mon Short final",
+                                                  "clips": [{"path": str(src)}]}).json()["id"]
+    for _ in range(240):
+        st = client.get(f"/api/editeur/rendu/{jid}").json()
+        if st["state"] != "en cours":
+            break
+        time.sleep(0.5)
+    assert st["state"] == "fini", st.get("error")
+    assert Path(st["video"]) == d / "Mon Short final.mp4"
+
+
+def test_pages_nom_a_l_export_et_pas_a_l_import():
+    """Éditeur, studio miniature, Miniatures Pro : l'import garde le nom d'origine, le nom se choisit à l'export."""
+    ed = (ROOT / "editeur" / "editeur.js").read_text(encoding="utf-8")
+    imp = ed[ed.index("async function importFiles"): ed.index("// ------", ed.index("async function importFiles"))]
+    assert "MSV.nommer" not in imp and 'nom_export: $("#export-nom").value' in ed
+    html = (ROOT / "editeur" / "index.html").read_text(encoding="utf-8")
+    assert 'id="export-nom"' in html and "Nom du fichier exporté" in html
+    st = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
+    assert st.count("MSV.nommer") == 2 and st.count("nom_fichier") == 2                    # export et export plateformes
+    imp = st[st.index("async function importFiles"): st.index("async function importFiles") + 1500]
+    assert "MSV.nommer" not in imp
+    mp = (ROOT / "editeur" / "miniature.html").read_text(encoding="utf-8")
+    imp = mp[mp.index("async function importFile"): mp.index("async function importFile") + 600]
+    assert "MSV.nommer" not in imp and "variantes: n, nom }" in mp
 
 
 def test_table_lut_pour_l_apercu(client):
@@ -328,3 +389,23 @@ def test_sticker_anime_au_rendu_respecte_les_durees(tmp_path):
     seen = [Image.open(f).convert("RGBA").getpixel((w // 2, h // 2)) for f in files]
     assert [seen.count(c) for c in colors] == [2, 8, 2]                    # 100 / 300 / 100 ms à 25 images/s
 
+
+
+def test_supprimer_un_media_va_a_la_corbeille(client, dossiers, monkeypatch):
+    """Clic droit « Supprimer de la médiathèque » : le fichier va dans la corbeille (récupérable), jamais effacé ;
+    seuls les fichiers de la médiathèque peuvent être supprimés."""
+    from PIL import Image
+    monkeypatch.setattr(paths, "PRIVATE_DIR", dossiers / "prive")
+    img = paths.MEDIA_DIR / "capture.png"
+    Image.new("RGB", (64, 36), "white").save(img)
+    r = client.post("/api/editeur/supprimer-media", json={"path": str(img)})
+    assert r.status_code == 200 and not img.exists()
+    dans_corbeille = Path(r.json()["corbeille"])
+    assert dans_corbeille.parent == dossiers / "prive" / "corbeille" and dans_corbeille.name.endswith("capture.png")
+    assert dans_corbeille.exists()
+    assert all(m["name"] != "capture.png" for m in client.get("/api/editeur/medias").json())
+    sortie = paths.OUT_DIR / "video.png"
+    Image.new("RGB", (8, 8)).save(sortie)
+    assert client.post("/api/editeur/supprimer-media", json={"path": str(sortie)}).status_code == 403   # pas un média
+    assert sortie.exists()
+    assert client.post("/api/editeur/supprimer-media", json={"path": str(img)}).status_code == 404     # déjà parti

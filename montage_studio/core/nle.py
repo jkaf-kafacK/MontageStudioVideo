@@ -21,7 +21,7 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image
 
-from . import ff, layers, paths
+from . import colour, ff, layers, paths, sfx, subs, voices
 from .i18n import _
 from .render import FORMATS, merge_defaults
 
@@ -45,7 +45,13 @@ def layout(p: dict) -> list[dict]:
     for c in p.get("clips") or []:
         path = Path(str(c.get("path") or ""))
         info = ff.probe(path)
-        if info.kind == "image":
+        if c.get("freeze") and info.kind == "video":      # arrêt sur image : l'image figée, exportée en PNG
+            from .clipops import freeze_frame
+            path = freeze_frame(str(path), float(c.get("start") or 0))
+            info = ff.probe(path)
+            d = max(0.1, float(c.get("duration") or 2))
+            src_in, src_dur = 0.0, d
+        elif info.kind == "image":
             d = max(0.1, float(c.get("duration") or p.get("image_duration") or 3))
             src_in, src_dur = 0.0, d
         else:
@@ -128,11 +134,30 @@ def export(project: dict, out_dir: Path | None = None) -> dict:
     extra_audio = []
     if music.get("path") and Path(music["path"]).is_file():
         md = ff.probe(music["path"]).duration
-        extra_audio.append(("A2", Path(music["path"]), 0.0, min(total, md), md))
+        extra_audio.append(("A2", [(Path(music["path"]), 0.0, min(total, md), md, 0.0)]))
     if voice.get("path") and Path(voice["path"]).is_file():
         vd = ff.probe(voice["path"]).duration
         off = float(voice.get("offset") or 0)
-        extra_audio.append(("A3", Path(voice["path"]), off, min(total, off + vd), vd))
+        extra_audio.append(("A3", [(Path(voice["path"]), off, min(total, off + vd), vd, 0.0)]))
+    for k, v in enumerate(filter(None, map(voices.norm_voice, p.get("voices") or []))):   # voix au micro
+        if Path(v["path"]).is_file() and v["start"] < total:
+            extra_audio.append((f"A{4 + k}", [(Path(v["path"]), v["start"], min(total, v["end"]),
+                                 ff.probe(v["path"]).duration, v["skip"])]))
+    fx_lanes: list[list] = []     # effets sonores : sur des pistes où ils ne se chevauchent pas
+    for sx in sorted(filter(None, map(sfx.norm_sfx, p.get("sfx") or [])), key=lambda x: x["start"]):
+        if not Path(sx["path"]).is_file() or sx["start"] >= total:
+            continue
+        d = ff.probe(sx["path"]).duration
+        src_in, t0 = max(0.0, -sx["start"]), max(0.0, sx["start"])
+        t1 = min(total, t0 + d - src_in)
+        if t1 - t0 < 0.02:
+            continue
+        lane = next((ln for ln in fx_lanes if ln[-1][2] <= t0 + 1e-6), None)
+        if lane is None:
+            fx_lanes.append(lane := [])
+        lane.append((Path(sx["path"]), t0, t1, d, src_in))
+    last = max([int(label[1:]) for label, _items in extra_audio] + [3])
+    extra_audio += [(f"A{last + 1 + k}", ln) for k, ln in enumerate(fx_lanes)]
 
     # ---------------------------------------------------------------- XML Final Cut Pro 7
     files: dict[str, str] = {}
@@ -213,8 +238,10 @@ def export(project: dict, out_dir: Path | None = None) -> dict:
     for c, _idx in audio:
         clipitem(a1, c["path"], c["t0"], c["t1"], c["in"], c["src_dur"], False, True, True, c["info"].width,
                  c["info"].height)
-    for _label, path, t0, t1, d in extra_audio:
-        clipitem(_el(aud, "track"), path, t0, t1, 0.0, d, False, False, True)
+    for _label, items in extra_audio:
+        tr = _el(aud, "track")
+        for path, t0, t1, d, src_in in items:
+            clipitem(tr, path, t0, t1, src_in, d, False, False, True)
     ET.indent(root)
     xml_path = out_dir / f"{name}.xml"
     xml_path.write_bytes(b'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n' + ET.tostring(root, encoding="utf-8"))
@@ -256,8 +283,9 @@ def export(project: dict, out_dir: Path | None = None) -> dict:
         tracks.append(track(f"V{n + 2}", "Video", [(L["t0"], L["t1"], clip(L["path"], 0.0, d, 0))]))
     tracks.append(track("A1", "Audio", [(c["t0"], c["t1"], clip(c["path"], c["in"], c["dur"], c["src_dur"]))
                                         for c, _i in audio]))
-    for label, path, t0, t1, d in extra_audio:
-        tracks.append(track(label, "Audio", [(t0, t1, clip(path, 0.0, t1 - t0, d))]))
+    for label, items in extra_audio:
+        tracks.append(track(label, "Audio", [(t0, t1, clip(path, src_in, t1 - t0, d))
+                                             for path, t0, t1, d, src_in in items]))
     timeline = {"OTIO_SCHEMA": "Timeline.1", "metadata": {}, "name": p.get("name") or name, "global_start_time": None,
                 "tracks": {**base("Stack.1", "tracks"), "children": tracks}}
     otio_path = out_dir / f"{name}.otio"
@@ -268,8 +296,22 @@ def export(project: dict, out_dir: Path | None = None) -> dict:
         notes.append(_("Vitesse des clips non exportée : chaque clip garde sa durée, à vitesse normale."))
     if (p.get("lut") or {}).get("name") not in (None, "", "aucun"):
         notes.append(_("Filtre couleur (LUT) non exporté : applique-le dans l'étalonnage."))
-    if (p.get("subtitles") or {}).get("source", "aucun") != "aucun":
+    if colour.norm(p.get("adjust")) or any(colour.norm(c.get("adjust")) for c in p.get("clips") or []):
+        notes.append(_("Réglages couleur (luminosité, contraste…) non exportés : à refaire dans l'étalonnage."))
+    if any(layers.norm_choice(o.get("blend"), list(layers.BLENDS), "normal") != "normal"
+           for o in p.get("overlays") or [] if isinstance(o, dict)):
+        notes.append(_("Modes de fusion des calques non exportés : à choisir de nouveau dans le logiciel."))
+    srt = None
+    if (p.get("subtitles") or {}).get("source") == "liste" and subs.from_list(p.get("captions")):
+        srt = subs.write_srt(subs.from_list(p.get("captions")), out_dir / f"{name}.srt")
+        notes.append(_("Sous-titres dans {srt} : importe ce fichier dans le logiciel (style à refaire).",
+                       srt=Path(srt).name))
+    elif (p.get("subtitles") or {}).get("source", "aucun") != "aucun":
         notes.append(_("Sous-titres non exportés : exporte la vidéo depuis FilCutPush pour les avoir, ou ajoute-les dans le logiciel."))
+    if any(c.get("reverse") for c in p.get("clips") or []):
+        notes.append(_("Lecture à l'envers non exportée : les clips concernés sont posés à l'endroit."))
+    if any(c.get("rotate") or c.get("flip_h") or c.get("flip_v") for c in p.get("clips") or []):
+        notes.append(_("Rotation et miroir des clips non exportés : à refaire dans le logiciel."))
     if any(c.get("keyframes") for c in p.get("clips") or []) or p.get("fit") not in ("rogner", None):
         notes.append(_("Cadrage, zooms et images clés des clips non exportés : les clips sont posés tels quels."))
     lisez = [_("Montage exporté par FilCutPush pour Premiere Pro et DaVinci Resolve."), "",
@@ -280,4 +322,4 @@ def export(project: dict, out_dir: Path | None = None) -> dict:
     if notes:
         lisez += [_("À refaire dans le logiciel :")] + [f"- {n}" for n in notes]
     (out_dir / "LISEZMOI.txt").write_text("\n".join(lisez) + "\n", encoding="utf-8")
-    return {"dossier": str(out_dir), "xml": str(xml_path), "otio": str(otio_path), "notes": notes}
+    return {"dossier": str(out_dir), "xml": str(xml_path), "otio": str(otio_path), "notes": notes, "srt": srt}

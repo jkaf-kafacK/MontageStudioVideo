@@ -121,6 +121,32 @@ def write_srt(cues: list[dict], path: str | Path) -> str:
     return str(path)
 
 
+def from_list(items) -> list[dict]:
+    """Sous-titres écrits ou corrigés dans la timeline de l'éditeur ([{"start", "end", "text", "words"?}]).
+    Les mots minutés (Whisper) sont gardés s'ils correspondent encore au texte ; sinon leur minutage est estimé."""
+    out = []
+    for c in items or []:
+        if not isinstance(c, dict):
+            continue
+        text = re.sub(r"\s+", " ", str(c.get("text") or "")).strip()
+        try:
+            s, e = float(c.get("start") or 0), float(c.get("end") or 0)
+        except (TypeError, ValueError):
+            continue
+        s = max(0.0, s)
+        if not text or e - s < 0.05:
+            continue
+        words = []
+        try:
+            words = [(str(w[0]), max(s, float(w[1])), min(e, float(w[2]))) for w in c.get("words") or []]
+        except (TypeError, ValueError, IndexError):
+            words = []
+        if " ".join(w for w, _, _ in words) != text:
+            words = estimate_word_times(text, s, e)
+        out.append({"start": s, "end": e, "text": text, "words": words})
+    return sorted(out, key=lambda c: c["start"])
+
+
 def shift(cues: list[dict], offset: float) -> list[dict]:
     if not offset:
         return cues

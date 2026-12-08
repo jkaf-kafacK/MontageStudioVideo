@@ -149,7 +149,7 @@ def test_whisper_sans_pyav(monkeypatch):
     subs._without_pyav()
     stub = sys.modules["av"]
     with pytest.raises(RuntimeError, match="PyAV"):
-        stub.open
+        _ = stub.open                                   # le simple accès suffit à lever l'erreur
     monkeypatch.delitem(sys.modules, "av", raising=False)
 
 

@@ -494,6 +494,57 @@ def test_calque_image_position_et_fondu(fond_rouge, tmp_path):
     assert _pixel(res["video"], 1.8, (0.2, 0.5), tmp_path)[1] < 40   # hors du calque : toujours rouge
 
 
+def test_calque_image_rogne(fond_rouge, tmp_path):
+    """Rogner un calque image : les bords retirés ne s'affichent pas, les proportions suivent la partie gardée."""
+    from PIL import Image
+
+    from core import layers
+
+    img = tmp_path / "moitie.png"
+    im = Image.new("RGB", (400, 200), "white")
+    im.paste((0, 0, 255), (0, 0, 200, 200))                     # moitié gauche bleue, moitié droite blanche
+    im.save(img)
+    o = layers.norm_overlay({"path": str(img), "width": 40, "crop": {"left": 45}})   # 45 % au plus par bord
+    assert o["crop"] == {"left": 45.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
+    lay = layers.overlay_image(o, 1280, 720)
+    assert abs(lay.width / lay.height - 1.1) < 0.02             # 220 × 200 gardés
+    assert min(lay.convert("RGB").getpixel((lay.width // 2, lay.height // 2))) > 230   # plus de bleu
+    assert layers.norm_overlay({"path": str(img), "crop": "0/0/0/0"})["crop"] is None
+    res = render_project({"format": "16:9", "fit": "bandes", "clips": [{"path": str(fond_rouge)}], "normalize_audio": False,
+                          "overlays": [{"path": str(img), "start": 0, "end": 3, "width": 40, "animation": "aucune",
+                                        "crop": {"left": 45}}]}, tmp_path / "rogne.mp4", quality="aperçu")["video"]
+    r, g, b = _pixel(res, 1.5, (0.5, 0.5), tmp_path)
+    assert min(r, g, b) > 200                                    # blanc au centre : la moitié bleue est rognée
+
+
+def test_revelation_douce_rotation_flash_et_aleatoire(fond_rouge, tmp_path):
+    """Révélation douce : le calque se dévoile depuis son milieu ; flash : deux clignotements ; rotation et
+    « aléatoire » (effet tiré, le même à chaque rendu) : rendus sans erreur, calque en place à la fin."""
+    from PIL import Image
+
+    from core import layers
+
+    blanc = tmp_path / "blanc.png"
+    Image.new("RGB", (400, 400), "white").save(blanc)
+    base = {"path": str(blanc), "start": 0.5, "end": 2.8, "x": 50, "y": 50, "width": 40}
+    projet = lambda anim: {"format": "16:9", "fit": "bandes", "clips": [{"path": str(fond_rouge)}],   # noqa: E731
+                           "normalize_audio": False, "overlays": [{**base, "animation": anim}]}
+    rev = render_project(projet("révélation douce"), tmp_path / "rev.mp4", quality="aperçu")["video"]
+    haut = lambda t: _pixel(rev, t, (0.5, 0.2), tmp_path)[1]                                         # noqa: E731
+    assert _pixel(rev, 0.75, (0.5, 0.5), tmp_path)[1] > 120     # le milieu apparaît d'abord…
+    assert haut(0.75) < 60                                       # … le haut du calque est encore caché
+    assert haut(1.8) > 220                                       # tout est dévoilé
+    fl = render_project(projet("flash"), tmp_path / "flash.mp4", quality="aperçu")["video"]
+    milieu = lambda t: _pixel(fl, t, (0.5, 0.5), tmp_path)[1]                                        # noqa: E731
+    assert milieu(0.66) < milieu(0.74) - 80 and milieu(1.5) > 220    # éteint pendant le clignotement, puis là
+    rot = render_project(projet("rotation"), tmp_path / "rot.mp4", quality="aperçu")["video"]
+    assert _pixel(rot, 2.0, (0.5, 0.5), tmp_path)[1] > 220
+    assert layers.random_fx(base) == layers.random_fx(dict(base)) in layers.RANDOM_FX
+    assert {layers.random_fx({"text": f"carte {i}", "start": i * 1.27}) for i in range(12)} == set(layers.RANDOM_FX)
+    alea = render_project(projet("aléatoire"), tmp_path / "alea.mp4", quality="aperçu")["video"]
+    assert _pixel(alea, 2.0, (0.5, 0.5), tmp_path)[1] > 200
+
+
 def test_calques_video_et_textes_animes(fond_rouge, clip, tmp_path):
     res = render_project({
         "format": "9:16", "clips": [{"path": str(fond_rouge)}],
@@ -763,3 +814,61 @@ def test_calque_et_clips_aux_couleurs_differentes(tmp_path):
                                f"render_project({projet!r}, {str(sortie)!r}, quality='aperçu')", 60)
     assert res.returncode == 0, res.stderr[-1500:]
     assert abs(ff.probe(sortie).duration - 4) < 0.2
+
+
+def test_pas_de_faux_plantage_winerror_10054(caplog):
+    """Le navigateur qui coupe une connexion ne fait plus afficher « Exception in callback
+    _ProactorBasePipeTransport._call_connection_lost » dans la fenêtre noire ; les vraies erreurs restent visibles."""
+    import asyncio
+    import logging
+    from core.errors import quiet_connection_resets
+    quiet_connection_resets()
+    quiet_connection_resets()                                   # deux appels : un seul filtre
+    assert len([f for f in logging.getLogger("asyncio").filters if type(f).__name__ == "_HarmlessResetFilter"]) == 1
+    loop = asyncio.new_event_loop()
+    try:
+        with caplog.at_level(logging.ERROR, logger="asyncio"):
+            loop.call_exception_handler({
+                "message": "Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)",
+                "exception": ConnectionResetError(10054, "Connessione in corso interrotta forzatamente dall'host remoto")})
+            assert "_call_connection_lost" not in caplog.text
+            loop.call_exception_handler({"message": "Exception in callback autre_chose()",
+                                         "exception": ValueError("vrai problème")})
+            assert "vrai problème" in caplog.text
+    finally:
+        loop.close()
+
+
+# --------------------------------------------------------------------------- pied de page et page /a-propos
+
+def test_pied_de_page_du_site_et_plus_celui_de_gradio(client):
+    import app
+    from core.i18n import LANG
+
+    cfg = client.get("/fr/config").json()
+    assert cfg.get("footer_links") == []            # plus de « Use via API · Built with Gradio · Settings »
+    token = LANG.set("en")
+    try:
+        pied = app.pied_html("en")
+    finally:
+        LANG.reset(token)
+    assert pied.lstrip().startswith('<footer id="pied">')
+    for lien in ('href="/editeur?lang=en"', 'href="/publier?lang=en"', 'href="/a-propos?lang=en#confidentialite"',
+                 'href="/a-propos?lang=en#licence"', 'data-onglet="Aide"', "/issues"):
+        assert lien in pied, lien
+    assert "Privacy" in pied and "Report a problem" in pied and "©" in pied and app.__version__ in pied
+    assert 'data-key="Aide"' in app.menu_html()      # le lien « Guide d'utilisation » ouvre cet onglet
+    assert "data-onglet" in app.PIED_JS
+
+
+def test_page_a_propos(client):
+    r = client.get("/a-propos?lang=it")
+    assert r.status_code == 200
+    for ancre in ('id="confidentialite"', 'id="licence"', 'id="tiers"', 'id="contact"'):
+        assert ancre in r.text
+    assert "Privacy" in r.text and "ElevenLabs" in r.text and "<table>" in r.text   # TIERS.md en HTML
+    assert "<script" not in r.text
+    assert "avant de vendre" not in r.text and ".iss" not in r.text   # notes internes de TIERS.md : pas publiées
+    lic = client.get("/a-propos/licence.txt")
+    assert lic.status_code == 200 and "GNU GENERAL PUBLIC LICENSE" in lic.text
+    assert client.get("/a-propos?lang=xx").status_code == 200       # langue inconnue : français

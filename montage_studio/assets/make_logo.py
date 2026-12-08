@@ -67,6 +67,13 @@ def icon_svg() -> str:
             f'{_tile_svg()}{_mark_svg(INK, DOT_ICON)}</svg>\n')
 
 
+def symbol_svg() -> str:
+    """Symbole seul, sans carré, à la couleur du texte (currentColor) : en-tête de l'application, clair ou sombre."""
+    x0, y0, x1, y1 = MARK_BOX
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {x1 - x0} {y1 - y0}" role="img" '
+            f'aria-label="FilCutPush">{_mark_svg("currentColor", "currentColor")}</svg>\n')
+
+
 def _font(size: float, weight: int, opsz: float) -> ImageFont.FreeTypeFont:
     f = ImageFont.truetype(str(FONT), max(1, round(size)))
     f.set_variation_by_axes([opsz, weight])
@@ -205,6 +212,7 @@ def desktop_icons() -> None:
 
 def main() -> None:
     (HERE / "logo_icon.svg").write_text(icon_svg(), encoding="utf-8")
+    (HERE / "logo_symbole.svg").write_text(symbol_svg(), encoding="utf-8")
     (HERE / "logo.svg").write_text(lockup_svg(), encoding="utf-8")
     (HERE / "logo_dark.svg").write_text(lockup_svg(dark=True), encoding="utf-8")
     icon_png(512).save(HERE / "logo_icon.png", optimize=True)

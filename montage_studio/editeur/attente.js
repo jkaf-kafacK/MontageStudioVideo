@@ -4,6 +4,8 @@
    const w = MSV.attente("Export…", "Rendu en 1920 × 1080", { now: true, astuces: true });
    w.step("Enregistrement…", "Compression JPG"); w.progress(0.4); w.done();
    if (await MSV.question({ titre: "Supprimer ?", texte: "…", oui: "Supprimer", ico: "🗑", danger: true })) …
+   const [nom] = await MSV.nommer([{ name: "Projet.mp4" }], { titre: "Nom du fichier exporté", oui: "Exporter" }) || [];
+   const [nom] = await MSV.nommer([{ name: "Voix.wav" }], { titre: "…", texte: "…", oui: "Garder", non: "Jeter" }) || [];
 
    L'écran n'apparaît qu'après 180 ms (pas de clignotement pour ce qui est presque instantané), sauf avec now: true.
    Une seule attente à la fois : la plus récente remplace la précédente. Le style (editeur/attente.css) est ajouté
@@ -19,7 +21,7 @@
     "Enregistre ton projet de temps en temps : Ctrl+S.",
   ];
   const W = { id: 0, tips: 0, show: 0, first: 0 };
-  let root = null, dlg = null;
+  let root = null, dlg = null, dlgNom = null;
 
   function style() {
     if (document.querySelector("link[data-msv-attente]")) return;
@@ -101,6 +103,52 @@
       dlg.addEventListener("close", () => resolve(dlg.returnValue === "oui"), { once: true });
       dlg.showModal();
       el(danger ? "msv-q-non" : "msv-q-oui", dlg).focus();
+    });
+  };
+
+  /* Nom de fichiers à choisir (export, enregistrement au micro) : un champ par fichier, prérempli avec son nom actuel
+     (l'extension est gardée telle quelle). Promesse : liste des noms (sans extension), ou null si c'est annulé. */
+  const stem = (n) => String(n || "").replace(/\.[^.]+$/, "");
+  const ext = (n) => (String(n || "").match(/\.[^.]+$/) || [""])[0].toLowerCase();
+  M.nommer = function nommer(files, opts = {}) {
+    const list = [...(files || [])];
+    if (!list.length) return Promise.resolve([]);
+    if (!dlgNom) {
+      style();
+      dlgNom = document.createElement("dialog");
+      dlgNom.classList.add("msv-question", "msv-nommer");
+      dlgNom.innerHTML = '<form method="dialog"><div class="msv-q-ico" aria-hidden="true">✏️</div><h2></h2><p></p>'
+        + '<div class="msv-n-liste"></div>'
+        + '<div class="msv-q-pied"><button value="non" class="msv-q-non" formnovalidate>Annuler</button>'
+        + '<button value="oui" class="msv-q-oui">Importer</button></div></form>';
+      document.body.appendChild(dlgNom);
+    }
+    const many = list.length > 1;
+    dlgNom.querySelector("h2").textContent = opts.titre || (many ? "Nom des fichiers" : "Nom du fichier");
+    dlgNom.querySelector("p").textContent = opts.texte || "Tu peux le changer avant l'import. Il sera rangé sous ce nom dans la médiathèque.";
+    dlgNom.querySelector(".msv-q-oui").textContent = opts.oui || "Importer";
+    dlgNom.querySelector(".msv-q-non").textContent = opts.non || "Annuler";
+    const box = el("msv-n-liste", dlgNom);
+    box.innerHTML = "";
+    const inputs = list.map((f, i) => {
+      const row = document.createElement("label");
+      row.className = "msv-n-ligne";
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.value = stem(f.name); inp.maxLength = 120; inp.spellcheck = false;
+      inp.setAttribute("aria-label", many ? `Nom du fichier ${i + 1}` : "Nom du fichier");
+      const x = document.createElement("span");
+      x.className = "msv-n-ext"; x.textContent = ext(f.name); x.setAttribute("translate", "no");
+      row.append(inp, x);
+      box.appendChild(row);
+      return inp;
+    });
+    dlgNom.returnValue = "";
+    return new Promise((resolve) => {
+      dlgNom.addEventListener("close", () => {
+        resolve(dlgNom.returnValue === "oui" ? inputs.map((inp, i) => inp.value.trim() || stem(list[i].name)) : null);
+      }, { once: true });
+      dlgNom.showModal();
+      inputs[0].focus(); inputs[0].select();
     });
   };
 })();

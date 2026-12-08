@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publier sur YouTube · FilCutPush</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/editeur/publier.css">
+<script src="/editeur/langue.js"></script>
+</head>
+<body>
+<header class="barre">
+  <a class="marque" href="/" title="Retour à FilCutPush">◀ FilCutPush</a>
+  <h1>Publier sur YouTube</h1>
+  <span class="espace"></span>
+  <span data-msv-langue></span>
+</header>
+
+<main class="page">
+  <section class="carte" id="compte" aria-labelledby="t-compte">
+    <h2 id="t-compte"><span class="num">1</span> Compte YouTube</h2>
+
+    <div id="sans-client" hidden>
+      <p>Pour publier, FilCutPush a besoin d'un identifiant Google (fichier client OAuth). Il se crée une seule fois,
+        gratuitement, dans la Google Cloud Console.</p>
+      <label class="bouton primaire fichier">Importer le fichier client OAuth (.json)
+        <input type="file" id="client-fichier" accept=".json,application/json"></label>
+      <details class="guide">
+        <summary>Comment obtenir ce fichier ? (5 minutes)</summary>
+        <ol>
+          <li>Ouvre <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a>
+            et crée un projet (nom au choix).</li>
+          <li>Dans « API et services » &gt; « Bibliothèque », active <b>YouTube Data API v3</b>.</li>
+          <li>Dans « Écran de consentement OAuth », choisis « Externe », puis ajoute ton adresse Gmail dans
+            « Utilisateurs test ».</li>
+          <li>Dans « Identifiants », crée un « ID client OAuth » de type <b>Application de bureau</b>.</li>
+          <li>Télécharge son fichier JSON (bouton ⬇) et importe-le ici.</li>
+        </ol>
+        <p class="note">Tant que le projet Google n'a pas passé l'audit de YouTube, YouTube garde en privé les vidéos
+          envoyées par ce projet, et la connexion dure 7 jours en mode « test ».</p>
+      </details>
+    </div>
+
+    <div id="sans-connexion" hidden>
+      <p>Connecte ta chaîne : Google s'ouvre dans un nouvel onglet. FilCutPush ne voit jamais ton mot de passe.</p>
+      <button type="button" id="connecter" class="primaire">Se connecter à YouTube</button>
+      <p id="connexion-msg" class="note" role="status"></p>
+    </div>
+
+    <div id="connecte" hidden>
+      <div class="chaine"><img id="chaine-img" alt="" hidden><span><small>Chaîne connectée</small>
+        <b id="chaine-nom" translate="no"></b></span></div>
+      <button type="button" id="deconnecter">Se déconnecter</button>
+    </div>
+
+    <p id="client-info" class="note client-info" hidden><span id="client-texte"></span>
+      <button type="button" id="client-changer" class="lien">Changer de fichier client</button>
+      <input type="file" id="client-fichier-2" accept=".json,application/json" hidden></p>
+  </section>
+
+  <section class="carte" aria-labelledby="t-video">
+    <h2 id="t-video"><span class="num">2</span> Vidéo</h2>
+    <div class="video-zone">
+      <div>
+        <label class="champ">Vidéo à publier
+          <select id="video"></select></label>
+        <p class="note">Les vidéos exportées par FilCutPush (dossier « sorties »), les plus récentes d'abord.</p>
+        <p id="video-info" class="note"></p>
+        <p id="deja" class="alerte" hidden></p>
+      </div>
+      <video id="apercu" controls preload="metadata" playsinline></video>
+    </div>
+  </section>
+
+  <section class="carte" aria-labelledby="t-infos">
+    <h2 id="t-infos"><span class="num">3</span> Informations</h2>
+    <label class="champ">Titre <small class="compteur" id="titre-n"></small>
+      <input id="titre" maxlength="100" required spellcheck="true"></label>
+    <label class="champ">Description <small class="compteur" id="desc-n"></small>
+      <textarea id="description" rows="6" spellcheck="true"
+        placeholder="De quoi parle la vidéo ? Liens, chapitres (0:00 Introduction)…"></textarea></label>
+    <label class="champ">Tags <small>séparés par des virgules</small>
+      <input id="tags" placeholder="montage, tutoriel, shorts"></label>
+    <div class="deux">
+      <label class="champ">Catégorie <select id="categorie"></select></label>
+      <label class="champ">Langue de la vidéo <select id="langue">
+        <option value="fr">Français</option><option value="en">English</option><option value="it">Italiano</option>
+        <option value="es">Español</option><option value="de">Deutsch</option><option value="pt">Português</option>
+        <option value="ar">العربية</option><option value="">Non précisée</option></select></label>
+    </div>
+  </section>
+
+  <section class="carte" aria-labelledby="t-mini">
+    <h2 id="t-mini"><span class="num">4</span> Miniature</h2>
+    <p class="note">JPG ou PNG de 2 Mo au plus, en 16:9. Crée-la avec le studio miniature de FilCutPush. Les miniatures
+      personnalisées demandent une chaîne validée par téléphone.</p>
+    <div id="miniatures" class="miniatures" role="radiogroup" aria-label="Miniature"></div>
+  </section>
+
+  <section class="carte" aria-labelledby="t-visi">
+    <h2 id="t-visi"><span class="num">5</span> Visibilité</h2>
+    <div class="choix" role="radiogroup" aria-label="Visibilité">
+      <label><input type="radio" name="visibilite" value="private" checked><span><b>Privée</b>
+        <small>Toi seul la vois</small></span></label>
+      <label><input type="radio" name="visibilite" value="unlisted"><span><b>Non répertoriée</b>
+        <small>Visible avec le lien</small></span></label>
+      <label><input type="radio" name="visibilite" value="public"><span><b>Publique</b>
+        <small>Tout le monde la voit</small></span></label>
+    </div>
+    <p id="audit" class="alerte" hidden>Ton projet Google n'a pas passé l'audit de YouTube : la vidéo restera privée
+      quoi que tu choisisses.</p>
+    <label class="case"><input type="checkbox" id="programmer"> Programmer la publication</label>
+    <label class="champ" id="date-zone" hidden>Date et heure de mise en ligne
+      <input type="datetime-local" id="date">
+      <small>Heure de cet ordinateur. La vidéo reste privée jusque-là, puis devient publique toute seule.</small></label>
+    <label class="case"><input type="checkbox" id="prevenir" checked> Prévenir les abonnés</label>
+
+    <fieldset class="enfants">
+      <legend>Cette vidéo est-elle conçue pour les enfants ? <small>(obligatoire, loi COPPA)</small></legend>
+      <label class="case"><input type="radio" name="enfants" value="non"> Non, elle n'est pas conçue pour les enfants</label>
+      <label class="case"><input type="radio" name="enfants" value="oui"> Oui, elle est conçue pour les enfants</label>
+    </fieldset>
+    <label class="case"><input type="checkbox" id="synthetique"> Contenu modifié ou synthétique réaliste
+      <small>(voix clonée, visage ou scène réaliste créés par IA)</small></label>
+  </section>
+
+  <section class="carte envoi" aria-live="polite">
+    <p id="verrou" class="alerte" hidden></p>
+    <div class="pied">
+      <button type="button" id="publier" class="primaire grand">Publier sur YouTube</button>
+    </div>
+    <div id="suivi" hidden>
+      <p id="suivi-msg">Préparation…</p>
+      <progress id="suivi-barre" max="1" value="0"></progress>
+      <button type="button" id="suivi-annuler">Annuler</button>
+    </div>
+    <div id="resultat" hidden></div>
+  </section>
+
+  <section class="carte" id="historique-zone" hidden aria-labelledby="t-histo">
+    <h2 id="t-histo">Déjà publiées depuis FilCutPush</h2>
+    <ul id="historique" class="historique"></ul>
+  </section>
+</main>
+<script src="/editeur/publier.js"></script>
+</body>
+</html>

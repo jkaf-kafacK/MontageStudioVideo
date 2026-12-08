@@ -21,7 +21,7 @@ from core.i18n import LANG, LANGS, _  # noqa: E402
 
 # sous-onglets attendus dans chaque espace, dans l'ordre (id Gradio)
 ESPACES = {
-    "Créer": ["cr-scenes", "cr-classement", "cr-ecran", "cr-miniature", "cr-serie"],
+    "Créer": ["cr-scenes", "cr-classement", "cr-ecran", "cr-miniature", "cr-serie", "cr-bande"],
     "Audio": ["au-voix", "sa-concat", "sa-cut", "sa-mix", "sa-dj", "sa-mic", "au-remplacer", "au-bruit",
               "au-extraire"],
     "Vidéo": ["vi-ecran", "vi-scenes", "vi-detourage", "vi-stab", "vi-short", "vi-longshorts", "vi-srt", "vi-logo", "vi-msv"],

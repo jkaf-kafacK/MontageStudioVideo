@@ -2,8 +2,12 @@
 « picture-in-picture ») et textes animés, chacun avec sa position, sa taille, ses heures et son entrée animée.
 
 Format dans le projet :
-  "overlays": [{"path", "start", "end", "x", "y", "width", "opacity", "animation", "rotation", "keyframes"}]
-  "texts":    [{"text", "start", "end", "x", "y", "size", "color", "box", "animation", "rotation", "keyframes"}]
+  "overlays": [{"path", "start", "end", "x", "y", "width", "opacity", "animation", "rotation", "keyframes", "blend"}]
+  "texts":    [{"text", "start", "end", "x", "y", "size", "color", "box", "animation", "rotation", "keyframes",
+                "font", "stroke_color", "stroke_width", "shadow", "box_color", "uppercase"}]
+blend = mode de fusion du calque avec la vidéo dessous (BLENDS : écran, produit, incrustation…).
+font… uppercase = style du texte (police du dossier « fonts », contour, ombre, couleur du bandeau, majuscules ;
+voir aussi les styles tout prêts de core/textstyles.py).
 rotation = angle en degrés (sens des aiguilles d'une montre), autour du centre du calque.
 keyframes = images clés libres (position, taille, opacité, angle au cours du temps, voir core/keyframes.py) ;
 elles remplacent l'animation d'entrée.
@@ -31,7 +35,10 @@ from . import ff, keyframes
 from .i18n import _, translations
 from .textimg import DEFAULT_STYLE, render_text
 
-ANIMATIONS = ["aucune", "fondu", "montée", "zoom", "pulsation", "rebond", "balancement"]
+ANIMATIONS = ["aucune", "fondu", "montée", "zoom", "pulsation", "rebond", "balancement", "révélation douce", "rotation",
+              "flash", "aléatoire"]
+# « aléatoire » : un de ces effets, tiré au hasard mais toujours le même pour un calque donné (aperçu = export)
+RANDOM_FX = ["zoom", "rebond", "rotation", "flash"]
 ANIM_EXT = {".gif", ".webp", ".png", ".apng"}   # formats d'image qui peuvent être animés
 MAX_FRAMES = 600                                 # images gardées au plus d'un sticker animé
 ANIM_RATE = 25.0                                 # cadence du rendu d'un sticker animé aux durées inégales
@@ -40,6 +47,11 @@ POSITIONS = {   # centre du calque (x %, y %)
     "centre": (50, 50),
     "bas gauche": (22, 84), "bas": (50, 84), "bas droite": (78, 84),
 }
+# mode de fusion (nom affiché) -> mode du filtre blend de FFmpeg ; l'aperçu de l'éditeur utilise les modes
+# équivalents du canvas (globalCompositeOperation, voir BLEND_CANVAS dans editeur.js)
+BLENDS = {"normal": "", "écran": "screen", "produit": "multiply", "incrustation": "overlay",
+          "lumière tamisée": "softlight", "addition": "addition", "éclaircir": "lighten", "obscurcir": "darken",
+          "différence": "difference"}
 IN_DUR, OUT_DUR = 0.5, 0.3       # durées d'entrée et de sortie (s)
 RISE = 0.06                      # hauteur de la montée, fraction de la hauteur de l'image
 COLOR_NAMES = {   # couleurs écrites en toutes lettres dans le tableau (les noms anglais sont compris par Pillow)
@@ -119,7 +131,22 @@ def norm_overlay(o: dict) -> Optional[dict]:
             "width": min(100.0, max(2.0, _f(o.get("width"), 30))),
             "opacity": min(1.0, max(0.05, _f(o.get("opacity"), 1.0))),
             "animation": norm_choice(o.get("animation"), ANIMATIONS, "fondu"),
-            "rotation": _angle(o.get("rotation")), "keyframes": keyframes.norm_text(o.get("keyframes"))}
+            "rotation": _angle(o.get("rotation")), "keyframes": keyframes.norm_text(o.get("keyframes")),
+            "crop": _crop(o.get("crop")), "blend": norm_choice(o.get("blend"), list(BLENDS), "normal")}
+
+
+def _crop(value) -> Optional[dict]:
+    """Bords retirés d'un calque, en % ({"left", "top", "right", "bottom"}), ou None."""
+    from .render import parse_crop          # import ici : render importe ce module
+    try:
+        return parse_crop(value)
+    except ValueError:
+        return None
+
+
+def crop_fractions(o: dict) -> tuple[float, float, float, float]:
+    c = o.get("crop") or {}
+    return tuple(float(c.get(k, 0)) / 100 for k in ("left", "top", "right", "bottom"))
 
 
 def norm_text(t: dict) -> Optional[dict]:
@@ -131,7 +158,21 @@ def norm_text(t: dict) -> Optional[dict]:
             "x": min(100.0, max(0.0, _f(t.get("x"), 50))), "y": min(100.0, max(0.0, _f(t.get("y"), 50))),
             "size": min(300.0, max(16.0, _f(t.get("size"), 80))), "color": color, "box": truthy(t.get("box")),
             "animation": norm_choice(t.get("animation"), ANIMATIONS, "montée"),
-            "rotation": _angle(t.get("rotation")), "keyframes": keyframes.norm_text(t.get("keyframes"))}
+            "rotation": _angle(t.get("rotation")), "keyframes": keyframes.norm_text(t.get("keyframes")),
+            "font": _font(t.get("font")),
+            "stroke_color": norm_color(t.get("stroke_color")) if t.get("stroke_color") else "#000000",
+            "stroke_width": min(20.0, max(0.0, _f(t.get("stroke_width"), 6))),
+            "shadow": t.get("shadow") is None or truthy(t.get("shadow")),
+            "box_color": norm_color(t.get("box_color")) if t.get("box_color") else "#000000",
+            "uppercase": truthy(t.get("uppercase"))}
+
+
+def _font(name) -> str:
+    """Police d'un texte : un fichier du dossier « fonts », sinon Montserrat."""
+    from .textimg import FONT_DIR
+
+    n = Path(str(name or "")).name
+    return n if n and (FONT_DIR / n).is_file() else "Montserrat.ttf"
 
 
 # --------------------------------------------------------------------------- dessin des calques fixes
@@ -239,7 +280,10 @@ def _box_size(src_w: int, src_h: int, width_pct: float, W: int, H: int) -> tuple
 def text_image(t: dict, W: int, H: int) -> Image.Image:
     """Texte rendu puis découpé au plus juste (le calque ne fait que la taille du texte)."""
     style = {**DEFAULT_STYLE, "size": t["size"], "color": t["color"], "box": t["box"], "box_opacity": 0.6,
-             "position": 0.5, "uppercase": False, "max_width": 0.9}
+             "position": 0.5, "uppercase": t.get("uppercase", False), "max_width": 0.9,
+             "font": t.get("font", DEFAULT_STYLE["font"]), "stroke_color": t.get("stroke_color", "#000000"),
+             "stroke_width": t.get("stroke_width", DEFAULT_STYLE["stroke_width"]),
+             "shadow": t.get("shadow", True), "box_color": t.get("box_color", "#000000")}
     img = render_text(t["text"], W, H, style)
     bbox = img.getbbox() or (0, 0, 2, 2)
     pad = 4
@@ -253,6 +297,10 @@ def overlay_image(o: dict, W: int, H: int, frame_of_video: "Optional[str | Image
     src = frame_of_video if isinstance(frame_of_video, Image.Image) else Image.open(frame_of_video or o["path"])
     img = ImageOps.exif_transpose(src)
     img.load()
+    if o.get("crop"):                        # bords rognés
+        l, t, r, b = crop_fractions(o)
+        img = img.crop((round(img.width * l), round(img.height * t), round(img.width * (1 - r)),
+                        round(img.height * (1 - b))))
     transparent = _has_transparency(img.convert("RGBA")) if img.mode in ("RGBA", "LA", "P", "PA") else False
     img = img.convert("RGBA").resize(_box_size(img.width, img.height, o["width"], W, H), Image.LANCZOS)
     if not transparent:      # capture d'écran ou photo : coins arrondis façon « carte »
@@ -306,17 +354,46 @@ def draw_layers(base: Image.Image, overlays: list[dict], texts: list[dict], at: 
 
 SWING = 0.14     # balancement : angle maximal (radians, environ 8°)
 BOUNCE = 0.04    # rebond : hauteur des sauts, fraction de la hauteur de l'image
-CENTERED = ("zoom", "pulsation", "balancement")   # animations où la taille du calque change à chaque image
+CENTERED = ("zoom", "pulsation", "balancement", "rotation")   # animations où la taille du calque change à chaque image
+SPIN_DUR = 0.7       # rotation : durée du tour complet d'entrée (s)
+REVEAL_DUR = 0.75    # révélation douce : durée du dévoilement (s)
+REVEAL_SLIDE = 0.04  # révélation douce : glissement d'entrée depuis la gauche, fraction de la largeur de l'image
+
+
+def random_fx(L: dict) -> str:
+    """Effet tiré pour un calque « aléatoire » : même calcul que l'éditeur (editeur.js, randomFx)."""
+    key = f"{L.get('text') or Path(str(L.get('path') or '')).name}|{float(L.get('start') or 0):.2f}"
+    h = 0
+    for ch in key:
+        h = (h * 31 + ord(ch)) % 1000003
+    return RANDOM_FX[h % len(RANDOM_FX)]
 
 
 def _anim_filters(anim: str, s: float, e: float, w: int) -> tuple[str, float]:
     """Fondus d'entrée/sortie, zoom, pulsation ou balancement du calque. Renvoie (filtres, durée de l'entrée)."""
     if anim == "aucune":
         return "", 0.0
-    d_in = min(IN_DUR, (e - s) / 3)
+    d_in = min({"révélation douce": 0.3, "flash": 0.1}.get(anim, IN_DUR), (e - s) / 3)
     d_out = min(OUT_DUR, (e - s) / 4)
     fl = (f",fade=t=in:st={s:.3f}:d={d_in:.3f}:alpha=1"
           f",fade=t=out:st={e - d_out:.3f}:d={d_out:.3f}:alpha=1")
+    if anim == "révélation douce":     # dévoilé depuis le milieu vers le haut et le bas, bord adouci (comme une carte
+        dr = min(REVEAL_DUR, (e - s) / 2)   # de stats sportives) ; geq seulement pendant le dévoilement
+        p = f"clip((T-{s:.3f})/{dr:.3f},0,1)"
+        sm = f"({p}*{p}*(3-2*{p}))"
+        fl += (f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'"
+               f":a='alpha(X,Y)*clip(((0.10+0.62*{sm})*H-abs(Y-H/2))/(0.12*H),0,1)'"
+               f":enable='between(t,{s:.3f},{s + dr:.3f})'")
+    elif anim == "flash":              # deux clignotements rapides juste après l'apparition
+        fl += (f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'"
+               f":a='alpha(X,Y)*(1-0.8*(between(T-{s:.3f},0.12,0.2)+between(T-{s:.3f},0.28,0.36)))'"
+               f":enable='between(t,{s:.3f},{s + 0.4:.3f})'")
+    elif anim == "rotation":           # un tour complet en grandissant (de 50 % à 100 %, léger rebond)
+        dr = min(SPIN_DUR, (e - s) / 3)
+        p = f"clip((t-{s:.3f})/{dr:.3f},0,1)"
+        z = f"(0.5+0.5*(1+2.70158*pow({p}-1,3)+1.70158*pow({p}-1,2)))"
+        fl += (f",scale=w='max(2,trunc({w}*{z}/2)*2)':h=-2:eval=frame"
+               f",rotate=a='-2*PI*pow(1-{p},3)':c=none:ow='hypot(iw,ih)':oh=ow")
     if anim in ("zoom", "pulsation"):   # de 50 % à 100 % avec un léger rebond (« ease out back »)
         p = f"clip((t-{s:.3f})/{d_in:.3f},0,1)"
         z = f"(0.5+0.5*(1+2.70158*pow({p}-1,3)+1.70158*pow({p}-1,2)))"
@@ -339,6 +416,8 @@ def _overlay_xy(anim: str, x: int, y: int, w: int, h: int, s: float, d_in: float
         return f"x='{x + w / 2:.1f}-w/2':y='{cy}'"
     if anim in CENTERED:    # posé par son centre (sa taille change à chaque image)
         return f"x='{x + w / 2:.1f}-w/2':y='{y + h / 2:.1f}-h/2'"
+    if anim == "révélation douce":   # arrive en glissant un peu depuis la gauche
+        return f"x='{x}-{REVEAL_SLIDE}*W*pow(1-clip((t-{s:.3f})/0.35,0,1),3)':y={y}"
     if anim == "rebond":    # sauts successifs, comme une balle
         return f"x={x}:y='{y}-{int(H * BOUNCE)}*abs(sin(PI*1.6*(t-{s:.3f})))'"
     if anim == "montée":
@@ -380,6 +459,8 @@ def build(p: dict, W: int, H: int, fps: int, T: float, work: Path, idx: int, cur
                          name=Path(L["path"]).name if kind == "img" else L["text"][:30]))
             continue
         anim = L["animation"]
+        if anim == "aléatoire":
+            anim = random_fx(L)
         media = "image"
         if kind == "img":
             media = layer_kind(L["path"])
@@ -397,16 +478,20 @@ def build(p: dict, W: int, H: int, fps: int, T: float, work: Path, idx: int, cur
             # vidéo transparente : gardée telle quelle (pas de coins arrondis) ; le décodeur libvpx lit
             # la couche de transparence des WebM, que le décodeur VP8/VP9 intégré ignore
             info = ff.probe(L["path"])
-            w, h = _box_size(info.width, info.height, L["width"], W, H)
+            l_, t_, r_, b_ = crop_fractions(L)
+            crop = f"crop=iw*{1 - l_ - r_:.4f}:ih*{1 - t_ - b_:.4f}:iw*{l_:.4f}:ih*{t_:.4f}," if L.get("crop") else ""
+            w, h = _box_size(info.width * (1 - l_ - r_), info.height * (1 - t_ - b_), L["width"], W, H)
             dec = {"vp9": ["-c:v", "libvpx-vp9"], "vp8": ["-c:v", "libvpx"]}.get(info.vcodec, [])
             args += ["-stream_loop", "-1", *dec, "-t", f"{e - s:.3f}", "-i", str(L["path"])]
             op = f",colorchannelmixer=aa={L['opacity']:.2f}" if L["opacity"] < 1 else ""
-            vf.append(f"[{idx}:v]fps={fps},scale={w}:{h},setsar=1,format=rgba{op},"
+            vf.append(f"[{idx}:v]fps={fps},{crop}scale={w}:{h},setsar=1,format=rgba{op},"
                       f"setpts=PTS-STARTPTS+{s:.3f}/TB[cb{n}]")
             src, idx = f"cb{n}", idx + 1
         elif media == "video":
             info = ff.probe(L["path"])
-            w, h = _box_size(info.width, info.height, L["width"], W, H)
+            l_, t_, r_, b_ = crop_fractions(L)
+            crop = f"crop=iw*{1 - l_ - r_:.4f}:ih*{1 - t_ - b_:.4f}:iw*{l_:.4f}:ih*{t_:.4f}," if L.get("crop") else ""
+            w, h = _box_size(info.width * (1 - l_ - r_), info.height * (1 - t_ - b_), L["width"], W, H)
             mask = work / f"calque_{n}_masque.png"
             _rounded(Image.new("RGB", (w, h), (255, 255, 255)), max(4, int(min(w, h) * 0.05))) \
                 .getchannel("A").save(mask)
@@ -414,7 +499,7 @@ def build(p: dict, W: int, H: int, fps: int, T: float, work: Path, idx: int, cur
             args += ["-stream_loop", "-1", "-t", f"{e - s:.3f}", "-i", str(L["path"]),
                      "-loop", "1", "-framerate", str(fps), "-t", f"{e - s:.3f}", "-i", str(mask)]
             op = f",colorchannelmixer=aa={L['opacity']:.2f}" if L["opacity"] < 1 else ""
-            vf.append(f"[{idx}:v]fps={fps},scale={w}:{h},setsar=1,format=rgba[cv{n}];"
+            vf.append(f"[{idx}:v]fps={fps},{crop}scale={w}:{h},setsar=1,format=rgba[cv{n}];"
                       f"[{idx + 1}:v]format=gray[cm{n}];[cv{n}][cm{n}]alphamerge{op},"
                       f"setpts=PTS-STARTPTS+{s:.3f}/TB[cb{n}]")
             src, idx = f"cb{n}", idx + 2
@@ -440,7 +525,22 @@ def build(p: dict, W: int, H: int, fps: int, T: float, work: Path, idx: int, cur
             if rot:         # angle fixe : image agrandie juste assez pour ne rien couper
                 fl += f",rotate=a={rot:.3f}*PI/180:c=none:ow='rotw({rot:.3f}*PI/180)':oh='roth({rot:.3f}*PI/180)'"
             xy = _overlay_xy(anim, x, y, w, h, s, d_in, H, rotated=bool(rot))
-        vf.append(f"[{src}]format=rgba{fl}[ca{n}];[{cur_v}][ca{n}]overlay={xy}"
-                  f":enable='between(t,{s:.3f},{e:.3f})':eof_action=pass[cl{n}]")
+        mode = BLENDS.get(L.get("blend") or "normal", "") if kind == "img" else ""
+        if mode:
+            # mode de fusion : le calque est d'abord posé sur une image transparente de la taille de la vidéo,
+            # fusionné en RVB avec la vidéo dessous (blend), puis gardé seulement là où il est visible (sa
+            # transparence sert de masque)
+            args += ["-f", "lavfi", "-t", f"{T:.3f}", "-i", f"color=c=black@0.0:s={W}x{H}:r={fps},format=rgba"]
+            vf.append(f"[{src}]format=rgba{fl}[ca{n}];[{idx}:v][ca{n}]overlay={xy}"
+                      f":enable='between(t,{s:.3f},{e:.3f})':eof_action=pass:format=auto,format=rgba,"
+                      f"split[lc{n}][la{n}];[la{n}]alphaextract[lm{n}];[{cur_v}]split[lb{n}][lx{n}];"
+                      f"[lx{n}]format=gbrp[lxr{n}];[lc{n}]format=gbrp[lcr{n}];"
+                      f"[lxr{n}][lcr{n}]blend=all_mode={mode}[lbl{n}];[lbl{n}][lm{n}]alphamerge[lba{n}];"
+                      f"[lb{n}][lba{n}]overlay=eof_action=pass[cl{n}]")
+            idx += 1
+            log.append(_("◐ Calque {name} : fusion « {mode} »", name=Path(L["path"]).name, mode=_(L["blend"])))
+        else:
+            vf.append(f"[{src}]format=rgba{fl}[ca{n}];[{cur_v}][ca{n}]overlay={xy}"
+                      f":enable='between(t,{s:.3f},{e:.3f})':eof_action=pass[cl{n}]")
         cur_v = f"cl{n}"
     return args, vf, cur_v, idx

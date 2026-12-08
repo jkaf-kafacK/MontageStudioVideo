@@ -192,6 +192,11 @@ kbd { background: var(--panneau-2); border: 1px solid var(--ligne); border-radiu
 .bloc.overlays { background-color: var(--calque); }
 .bloc.texts { background-color: var(--txt); }
 .bloc.audio { background-color: var(--audio); cursor: default; }
+.bloc.captions { background-color: #b45309; }
+.bloc.voices { background-color: #be185d; }
+#micro.enregistre { background: var(--danger); color: #fff; border-color: var(--danger); animation: msv-rec 1s ease-in-out infinite alternate; }
+@keyframes msv-rec { to { box-shadow: 0 0 0 4px #ef444455; } }
+@media (prefers-reduced-motion: reduce) { #micro.enregistre { animation: none; } }
 .bloc.choisi { outline: 2px solid var(--accent); outline-offset: -1px; z-index: 1; }
 .bloc .bord { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; background: #fff3; }
 .bloc .bord.g { left: 0; } .bloc .bord.d { right: 0; }
@@ -346,5 +351,54 @@ a.pastille.a-activer { background: transparent; color: var(--accent); border: 1.
 .serie-liste label:hover { background: var(--panneau-2); }
 .verrou { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--panneau-2); color: var(--texte); }
 .verrou a { color: var(--accent); font-weight: 600; }
+.export-nom { display: grid; gap: 4px; margin-top: 12px; color: var(--doux); }
+.export-nom span { display: flex; align-items: center; gap: 4px; color: var(--texte); }
+.export-nom input { flex: 1; min-width: 0; padding: 7px 9px; font-size: 14px; }
+.export-nom b { font-weight: 600; color: var(--doux); }
 .pied-export { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 #export-lien details { font-size: 13px; } #export-lien ul { margin: 6px 0; padding-left: 18px; }
+
+/* entrée sportive : curseur de durée et sa valeur sur une ligne */
+.duree-entree { display: flex; align-items: center; gap: 8px; }
+.duree-entree input { flex: 1; }
+.boutons-ligne { display: flex; gap: 6px; margin: 4px 0 8px; }
+.boutons-ligne button { flex: 1; }
+
+/* ---- onglets Médias / Bibliothèque */
+.onglets-medias { justify-content: flex-start; flex-wrap: wrap; row-gap: 4px; padding-bottom: 4px; }
+.onglets-medias .espace { flex: 1; }
+#bouton-importer { margin-left: auto; }
+.onglets-medias [hidden], .liste-medias[hidden] { display: none !important; }
+.onglet {
+  background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 4px 2px; color: var(--doux);
+  font: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer;
+}
+.onglet[aria-selected="true"] { color: var(--texte, #fff); border-bottom-color: var(--accent); }
+.onglet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- bibliothèque : musiques, effets sonores, styles de texte */
+.bibliotheque { padding-bottom: 12px; }
+.lib-section h3 { margin: 10px 4px 4px; font-size: 13px; }
+.lib-section .note { margin: 0 4px 6px; }
+.lib-ligne { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 4px; border-radius: 8px; }
+.lib-ligne:hover { background: var(--panneau-2); }
+.lib-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-nom::first-letter { text-transform: uppercase; }
+.lib-nom small { display: block; color: var(--doux); font-size: 11px; }
+.rond-lib { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+.rond-lib[aria-pressed="true"] { background: var(--accent); color: #111; }
+.lib-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; padding: 0 4px; }
+.lib-style {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 8px;
+  background: #3a3f4b; border: 1px solid var(--ligne); cursor: pointer;
+}
+.lib-style:hover, .lib-style:focus-visible { border-color: var(--accent); }
+.lib-echantillon { font-size: 26px; line-height: 1.15; padding: 0 6px; border-radius: 4px; font-weight: 800; paint-order: stroke fill; }
+.lib-style small { font-size: 11px; color: #d1d5db; text-align: center; }
+.lib-style small::first-letter { text-transform: uppercase; }
+
+/* ---- piste Effets, réglages couleur */
+.bloc.sfx { background-color: #0e7490; }
+.reglages-couleur { margin: 8px 0; border: 1px solid var(--ligne); border-radius: 8px; padding: 4px 8px; }
+.reglages-couleur summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.reglages-couleur summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

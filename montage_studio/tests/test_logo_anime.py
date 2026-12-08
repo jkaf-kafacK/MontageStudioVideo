@@ -35,8 +35,10 @@ def test_meme_symbole_et_meme_disposition_que_le_logo_fixe():
         for a, b in zip(pts, pts[1:]):
             assert any(sur(a, s) and sur(b, s) for s in ml.SEGMENTS), a + b
     layout = ml._lockup_layout(512)
+    # la largeur du nom est mesurée par Pillow/FreeType : les avances des lettres varient un peu selon leur version
+    # (0,3 % entre Pillow 12 et 13). Une tolérance de 1 % reste invisible et attrape un vrai changement de disposition.
     for k, v in la.LOCKUP.items():
-        assert v == pytest.approx(layout[k], abs=0.01), k
+        assert v == pytest.approx(layout[k], rel=0.01), k
 
 
 def test_courbes_et_minutage():

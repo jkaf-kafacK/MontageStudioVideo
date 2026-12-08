@@ -170,8 +170,10 @@ def _decode(data_url: str) -> bytes:
         raise HTTPException(400, "image illisible")
 
 
-def export(data_url: str, fmt: str = "jpg", name: str = "") -> Path:
-    """Enregistre l'image dessinée par la page dans sorties/miniatures (JPG de 2 Mo au plus, ou PNG)."""
+def export(data_url: str, fmt: str = "jpg", name: str = "", file_name: str = "") -> Path:
+    """Enregistre l'image dessinée par la page dans sorties/miniatures (JPG de 2 Mo au plus, ou PNG). file_name : nom
+    choisi dans la fenêtre d'export, gardé tel quel (sans écraser) ; sinon miniature_<projet>_<date>."""
+    from .editor import export_path
     raw = _decode(data_url)
     try:
         with Image.open(io.BytesIO(raw)) as src:
@@ -180,8 +182,12 @@ def export(data_url: str, fmt: str = "jpg", name: str = "") -> Path:
             im = src.convert("RGBA" if fmt == "png" else "RGB")
     except (OSError, ValueError) as e:
         raise HTTPException(400, f"image illisible : {e}"[:200])
-    slug = safe_name(name).replace(" ", "_") or "studio"
-    out = paths.OUT_DIR / "miniatures" / f"miniature_{slug}_{time.strftime('%Y%m%d_%H%M%S')}"
+    named = export_path(paths.OUT_DIR / "miniatures", file_name, "." + fmt)
+    if named:
+        out = named[0]
+    else:
+        slug = safe_name(name).replace(" ", "_") or "studio"
+        out = paths.OUT_DIR / "miniatures" / f"miniature_{slug}_{time.strftime('%Y%m%d_%H%M%S')}"
     if fmt == "png":
         out = out.with_suffix(".png")
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -196,7 +202,29 @@ def safe_name(name: str) -> str:
     return re.sub(r"\s+", " ", clean)[:60]
 
 
-def save_project(name: str, data: dict, thumb: str = "") -> dict:
+def card_path(name: str) -> Path:
+    """Image du projet en pleine taille (enregistrée avec le projet) : la « carte » utilisée par Créer -> Bande
+    défilante. Faite seulement là où l'export des miniatures est permis (FilCutPush Pro)."""
+    return WORK_DIR / f"{safe_name(name) or 'Sans titre'}.png"
+
+
+def _save_card(n: str, data_url: str) -> bool:
+    if not data_url or not licence.allowed("miniature"):
+        return False
+    try:
+        with Image.open(io.BytesIO(_decode(data_url))) as src:
+            if max(src.size) > MAX_EXPORT:
+                return False
+            im = src.convert("RGB")
+    except (OSError, ValueError, HTTPException):
+        return False
+    tmp = card_path(n).with_suffix(".tmp.png")
+    im.save(tmp, "PNG", compress_level=3)
+    tmp.replace(card_path(n))                          # remplacée d'un coup : jamais de carte à moitié écrite
+    return True
+
+
+def save_project(name: str, data: dict, thumb: str = "", card: str = "") -> dict:
     n = safe_name(name) or "Sans titre"
     raw = json.dumps({"nom": n, "version": 1, "studio": data}, ensure_ascii=False)
     if len(raw) > MAX_UPLOAD:
@@ -211,7 +239,7 @@ def save_project(name: str, data: dict, thumb: str = "") -> dict:
                 small.save(WORK_DIR / f"{n}.jpg", "JPEG", quality=82)
         except (OSError, ValueError, HTTPException):
             pass
-    return {"nom": n}
+    return {"nom": n, "carte": _save_card(n, card)}
 
 
 def projects() -> list[dict]:
@@ -219,7 +247,7 @@ def projects() -> list[dict]:
     for f in sorted(WORK_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         thumb = f.with_suffix(".jpg")
         out.append({"nom": f.stem, "modifie": time.strftime("%d/%m/%Y %H:%M", time.localtime(f.stat().st_mtime)),
-                    "apercu": _url(thumb) if thumb.is_file() else ""})
+                    "apercu": _url(thumb) if thumb.is_file() else "", "carte": card_path(f.stem).is_file()})
     return out
 
 
@@ -286,7 +314,7 @@ def router() -> APIRouter:
         from .editor import _need
         _need("miniature")
         fmt = "png" if body.get("format") == "png" else "jpg"
-        f = export(str(body.get("image") or ""), fmt, str(body.get("nom") or ""))
+        f = export(str(body.get("image") or ""), fmt, str(body.get("nom") or ""), str(body.get("nom_fichier") or ""))
         return {"path": str(f), "name": f.name, "url": _url(f), "size": f.stat().st_size, "dossier": str(f.parent)}
 
     @r.get("/api/miniature/studio/projets")
@@ -298,7 +326,8 @@ def router() -> APIRouter:
         data = body.get("studio")
         if not isinstance(data, dict):
             raise HTTPException(400, "contenu du studio attendu")
-        return save_project(str(body.get("nom") or ""), data, str(body.get("apercu") or ""))
+        return save_project(str(body.get("nom") or ""), data, str(body.get("apercu") or ""),
+                            str(body.get("rendu") or ""))
 
     @r.get("/api/miniature/studio/projet")
     def ouvrir(nom: str):
@@ -309,6 +338,7 @@ def router() -> APIRouter:
         f = _project_file(nom)
         f.unlink(missing_ok=True)
         f.with_suffix(".jpg").unlink(missing_ok=True)
+        card_path(f.stem).unlink(missing_ok=True)
         return {}
 
     return r
