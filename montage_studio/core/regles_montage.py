@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-from . import ff, paths, sfx
+from . import ff, music, paths, sfx
 
 DIR = paths.USER_TEMPLATES / "regles"
 VERSION = 1
@@ -88,7 +88,8 @@ DEFAUT: dict = {
     "fin": {"pause": 2.5, "fondu_au_noir": 0.8},
     "son": {"effet": "whoosh", "volume": 0.55, "avance": 0.17,
             "musique": {"fichier": "", "volume": 0.8, "depart": 0.0, "debut": 0.0,
-                        "fondu_entree": 2.0, "fondu_sortie": 1.5}},
+                        "fondu_entree": 2.0, "fondu_sortie": 1.5,
+                        "boucle": True}},   # musique plus courte que la vidéo : rejouée sans coupure audible
 }
 
 
@@ -536,6 +537,9 @@ def _music(m: dict, total: float) -> np.ndarray:
                           "-i", str(media(m["fichier"])), "-t", f"{total - debut:.3f}", "-vn", "-f", "f32le",
                           "-ac", "2", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.float32).reshape(-1, 2) * float(m.get("volume", 0.8))
+    need = int((total - debut) * RATE)
+    if m.get("boucle", True) and 0 < len(x) < need:     # raccord calé sur les temps forts (core/music.py)
+        x = music.seamless_loop(x, RATE, need)
     n = len(x)
     env = np.ones(n, np.float32)
     fi, fo = int(float(m.get("fondu_entree", 0)) * RATE), int(float(m.get("fondu_sortie", 0)) * RATE)

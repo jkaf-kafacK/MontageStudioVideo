@@ -1631,7 +1631,7 @@ SB_KEYS = [
     "apparition.effet_cartes.force", "apparition.effet_cartes.graine",
     "ouverture.fondu_depuis_noir", "son.avance",
     "son.musique.fichier", "son.musique.volume", "son.musique.depart", "son.musique.debut",
-    "son.musique.fondu_entree", "son.musique.fondu_sortie",
+    "son.musique.fondu_entree", "son.musique.fondu_sortie", "son.musique.boucle",
 ]
 SB_FILES = {"fond.changement.image", "son.musique.fichier"}          # fichiers : None sur la page, "" dans les règles
 SB_FILE_LISTS = {"bande.cartes"}                                     # plusieurs fichiers : None ou liste / []
@@ -6402,6 +6402,8 @@ def _build_ui(lang: str) -> gr.Blocks:
                                         with gr.Column():
                                             sbs("son.musique.volume", 0, 1.5, 0.05, _("Volume de la musique"))
                                             sbs("son.musique.depart", 0, 600, 0.5, _("Départ dans la musique (s)"))
+                                            sbx("son.musique.boucle", _("Rejouer la musique en boucle"),
+                                                _("si elle est plus courte que la vidéo : raccord calé sur les temps forts, sans coupure"))
                                     with gr.Row():
                                         sbs("son.musique.debut", 0, 60, 0.1, _("La musique commence à (s)"))
                                         sbs("son.musique.fondu_entree", 0, 15, 0.1, _("Montée de la musique (s)"))

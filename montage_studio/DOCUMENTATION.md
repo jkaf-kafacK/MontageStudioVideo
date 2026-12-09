@@ -74,8 +74,8 @@ cochant **« Add python.exe to PATH »**.
 | **À la main** | `.venv\Scripts\python.exe app.py` |
 
 **Au premier lancement**, le script :
-1. trouve Python (il préfère la commande `py -3`, qui choisit la version la plus récente installée) ;
-2. vérifie que c'est Python 3.10+ en version finale ;
+1. trouve Python 3.12 (il préfère la commande `py -3.12`, qui la trouve même si une autre version est installée) ;
+2. vérifie que c'est bien Python 3.12 en version finale (la version testée) ;
 3. crée un environnement isolé `.venv` (les bibliothèques de l'appli ne touchent pas au reste du PC) ;
 4. installe les dépendances de `requirements.txt` ;
 5. crée le marqueur `.venv\installed.ok` **seulement si l'installation a réussi** (sinon il réessaie la fois suivante).
@@ -522,21 +522,21 @@ Ordre de lecture conseillé : lanceurs → `app.py` → `core/render.py` → les
 
 ### `lancer_windows.bat`
 
-Lanceur Windows : trouve Python 3.10+, crée `.venv`, installe les dépendances (et réessaie tant que ce n'est pas réussi), puis démarre l'application.
+Lanceur Windows : trouve Python 3.12, crée `.venv`, installe les dépendances (et réessaie tant que ce n'est pas réussi), puis démarre l'application.
 
 ````bat
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-rem Prefere le lanceur "py" (choisit la version de Python la plus recente installee)
+rem Python 3.12 : la version testee (installateur, tests, versions figees). Le lanceur "py" la trouve meme si une autre est installee.
 set "PY=python"
-py -3 -c "" >nul 2>&1 && set "PY=py -3"
+py -3.12 -c "" >nul 2>&1 && set "PY=py -3.12"
 if not exist ".venv\Scripts\python.exe" (
   echo Premiere installation, cela prend quelques minutes...
-  %PY% -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) and sys.version_info.releaselevel == 'final' else 1)"
+  %PY% -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) and sys.version_info.releaselevel == 'final' else 1)"
   if errorlevel 1 (
-    echo Python 3.10 ou plus recent ^(version finale^) est introuvable.
-    echo Installe Python depuis python.org en cochant "Add python.exe to PATH", puis relance ce fichier.
+    echo Python 3.12 est introuvable.
+    echo Installe Python 3.12 depuis python.org en cochant "Add python.exe to PATH", puis relance ce fichier.
     pause
     exit /b 1
   )
@@ -550,7 +550,7 @@ if not exist ".venv\Scripts\python.exe" (
 rem Installe les dependances tant qu'une installation n'a pas reussi (marqueur .venv\installed.ok)
 if not exist ".venv\installed.ok" (
   ".venv\Scripts\python.exe" -m pip install --upgrade pip
-  ".venv\Scripts\python.exe" -m pip install -r requirements.txt
+  ".venv\Scripts\python.exe" -m pip install -r requirements.txt && ".venv\Scripts\python.exe" -m pip install --no-deps -r overrides.txt
   if errorlevel 1 (
     echo L'installation des dependances a echoue. Verifie ta connexion puis relance ce fichier.
     pause
@@ -576,10 +576,22 @@ Lanceur macOS / Linux, même principe.
 set -e
 cd "$(dirname "$0")"
 if [ ! -x ".venv/bin/python" ]; then
+  # Python 3.12 : la version testée (tests, versions figées). « python3.12 » d'abord, sinon « python3 » s'il est en 3.12.
+  PY=""
+  for c in python3.12 python3; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else 1)"; then
+      PY="$c"; break
+    fi
+  done
+  if [ -z "$PY" ]; then
+    echo "Python 3.12 est introuvable. Installe-le (python.org, Homebrew : brew install python@3.12), puis relance ce script."
+    exit 1
+  fi
   echo "Première installation, cela prend quelques minutes..."
-  python3 -m venv .venv
+  "$PY" -m venv .venv
   .venv/bin/python -m pip install --upgrade pip
   .venv/bin/python -m pip install -r requirements.txt
+  .venv/bin/python -m pip install --no-deps -r overrides.txt
 fi
 .venv/bin/python app.py
 ````

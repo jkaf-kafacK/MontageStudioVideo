@@ -590,6 +590,13 @@
         const m = await upload(f, (fr) => { w.progress(fr); if (fr >= 1) w.step("Copie dans la médiathèque…", noms[i]); });
         S.medias.unshift(m);
         renderMedias(); fillImageSelects();
+        // une seule image posée sur une toile vide : c'est peut-être une carte de FilCutPush à rouvrir avec ses calques
+        if (list.length === 1 && pose === "fond" && !first && !canvas.getObjects().length && m.kind !== "video") {
+          w.done();
+          if (await importCard(m.path)) continue;
+          await addMedia(m, { pose });
+          continue;
+        }
         await addMedia(m, { pose: i === 0 ? pose : "calque", wait: w, frame: i === 0 ? first : (first ? nextEmptyFrame() : null) });
       } catch (err) { msg(err.message, true); }
       w.done();
@@ -753,7 +760,7 @@
   /* Photo dans son cadre : recadrage (cropX, cropY, width, height) et échelle pour couvrir fw × fh exactement. */
   function frameApply(o) {
     const c = o.cadre, { width: nw, height: nh } = o.getOriginalSize();
-    const z = clamp(c.z || 1, 1, 8), k = Math.max(c.fw / nw, c.fh / nh) * z;
+    const z = clamp(c.z || 1, 1, 60), k = Math.max(c.fw / nw, c.fh / nh) * z;
     const w = Math.min(nw, c.fw / k), h = Math.min(nh, c.fh / k);
     const cx = clamp((c.fx ?? 0.5) * nw, w / 2, nw - w / 2), cy = clamp((c.fy ?? 0.5) * nh, h / 2, nh - h / 2);
     o.cadre = { ...c, z, fx: cx / nw, fy: cy / nh };
@@ -761,6 +768,33 @@
     if (o.fxShape) setShape(o, o.fxShape); else o.clipPath = undefined;
     o.dirty = true;
     o.setCoords();
+  }
+  /* Bords coupés : le cadre suit le recadrage actuel de la photo, sans la déplacer ni la zoomer (échelle gardée). */
+  function syncFrame(o) {
+    const { width: nw, height: nh } = o.getOriginalSize(), k = o.scaleX, fw = o.width * k, fh = o.height * k;
+    o.cadre = { ...o.cadre, fw, fh, fx: (o.cropX + o.width / 2) / nw, fy: (o.cropY + o.height / 2) / nh,
+      z: k / Math.max(fw / nw, fh / nh), slot: null };
+  }
+  function frameCut(o, side, pct) { setCrop(o, side, pct); syncFrame(o); }
+  /* Nouvelle taille du cadre (px de la toile), centre gardé : la photo le couvre toujours, sans déformation. */
+  function frameResize(o, fw, fh) {
+    fw = clamp(fw, 20, W() * 1.5); fh = clamp(fh, 20, Hh() * 1.5);
+    if (isEmptyFrame(o)) { o.set({ width: fw, height: fh, scaleX: 1, scaleY: 1 }); shapeEmpty(o); o.cadre = { ...o.cadre, slot: null }; }
+    else { o.cadre = { ...o.cadre, fw, fh, slot: null }; frameApply(o); }
+    o.setCoords();
+  }
+  /* Proportions du cadre (largeur / hauteur), surface à peu près gardée et cadre dans la toile ; « photo » : celles de la
+     photo, entière dans le cadre. */
+  function frameRatio(o, v) {
+    const [fw, fh] = frameSize(o);
+    let r = v === "photo" && !isEmptyFrame(o) ? o.getOriginalSize().width / o.getOriginalSize().height : Number(v);
+    if (!(r > 0)) { const [a, b] = String(v).split(":").map(Number); r = a / b; }
+    if (!(r > 0)) return;
+    let w = Math.sqrt(fw * fh * r), h = w / r;
+    const fit = Math.min(1, W() / w, Hh() / h);
+    w *= fit; h *= fit;
+    if (!isEmptyFrame(o)) o.cadre = { ...o.cadre, z: 1, ...(v === "photo" ? { fx: 0.5, fy: 0.5 } : {}) };
+    frameResize(o, w, h);
   }
   function frameSize(o) { return isEmptyFrame(o) ? [o.width * o.scaleX, o.height * o.scaleY] : [o.cadre.fw, o.cadre.fh]; }
   function relayoutFrame(o, rect) {
@@ -1431,6 +1465,14 @@
     const empty = isEmptyFrame(o), c = o.cadre || {}, [fw, fh] = frameSize(o);
     const [rw] = (S.cfg.formats[S.format] || [])[S.res] || BASE[S.format], k = rw / W();
     const shapes = `<div class="boutons">${btn("cadreForme", "▭ Droit", "Cadre rectangulaire", "", !o.fxShape)}${btn("cadreForme", "▢ Arrondi", "Coins arrondis", "arrondi", o.fxShape === "arrondi")}${btn("cadreForme", "◯ Rond", "Cadre rond", "cercle", o.fxShape === "cercle")}</div>`;
+    const ratios = [["1:1", "1:1", "Carré"], ["4:5", "4:5", "Portrait Instagram"], ["3:4", "3:4", "Portrait"], ["16:9", "16:9", "Paysage"],
+      ["9:16", "9:16", "Vertical (Shorts)"], ["3:2", "3:2", "Photo classique"]];
+    const sizeRatio = `<h3>Taille du cadre</h3>
+      ${slider("cadreW", "Largeur", 3, 100, Math.round(fw / W() * 100), 1, " %")}
+      ${slider("cadreH", "Hauteur", 3, 100, Math.round(fh / Hh() * 100), 1, " %")}
+      <h3>Proportions</h3>
+      <div class="grille-3">${ratios.map(([v, l, t]) => btn("cadreRatio", l, t, v)).join("")}</div>
+      ${empty ? "" : `<div class="pile" style="margin-top:6px">${btn("cadreRatio", "🖼 Photo entière", "Le cadre prend les proportions de la photo : rien n'est coupé", "photo")}</div>`}`;
     const choose = `<div class="grille-2">${btn("cadreImporter", empty ? "⬆ Importer…" : "⬆ Autre photo…", "Une photo de ton ordinateur")}${btn("cadreMedias", "🖼 Médiathèque", "Choisir dans la médiathèque")}</div>`;
     if (empty) {
       return `<details open><summary>Cadre photo</summary><div>
@@ -1439,10 +1481,11 @@
         <p class="aide" style="margin-top:8px">Ou glisse une photo (de l'ordinateur ou de la médiathèque) sur le cadre, ou double-clique dessus.</p>
         <p class="qualite">Taille à l'export : <b>${Math.round(fw * k)} × ${Math.round(fh * k)} px</b>. Une photo au moins aussi grande sera parfaitement nette.</p>
         <h3>Forme</h3>${shapes}
+        ${sizeRatio}
         <div class="pile" style="margin-top:6px">${btn("dupliquer", "⧉ Dupliquer le cadre", "Une copie du cadre, à côté (Ctrl+D)")}</div>
       </div></details>`;
     }
-    const panning = S.pan === o;
+    const panning = S.pan === o, cut = crops(o);
     return `<details open><summary>Photo dans le cadre</summary><div>
       ${qualityLine(o)}
       <div class="pile">${btn("cadreRecadrer", panning ? "✓ Terminer le repositionnement" : "✥ Repositionner à la souris", "Ou double-clique sur la photo", "", panning)}</div>
@@ -1452,6 +1495,12 @@
       ${(o.faces || []).length ? `<div class="pile">${btn("cadreVisage", "🙂 Centrer sur le visage")}</div>` : ""}
       ${choose}
       <div class="grille-2" style="margin-top:6px">${btn("dupliquer", "⧉ Dupliquer", "Une copie du cadre avec sa photo, à côté (Ctrl+D)")}${btn("cadreVider", "⌫ Vider le cadre", "Garder le cadre, enlever la photo")}</div>
+      <h3>Couper les bords</h3>
+      <p class="aide">La photo ne bouge pas : le cadre rétrécit du côté coupé. À la souris : tire la poignée au milieu d'un
+        côté (la partie cachée reste visible en transparence) ; les coins agrandissent tout le cadre.</p>
+      ${slider("cadreCutL", "Gauche", 0, 90, Math.round(cut.L), 1, " %")}${slider("cadreCutR", "Droite", 0, 90, Math.round(cut.R), 1, " %")}
+      ${slider("cadreCutT", "Haut", 0, 90, Math.round(cut.T), 1, " %")}${slider("cadreCutB", "Bas", 0, 90, Math.round(cut.B), 1, " %")}
+      ${sizeRatio}
       <h3>Forme</h3>${shapes}
     </div></details>`;
   }
@@ -1567,6 +1616,12 @@
       case "cadreZ": o.cadre = { ...o.cadre, z: v / 100 }; frameApply(o); break;
       case "cadreX": o.cadre = { ...o.cadre, fx: v / 100 }; frameApply(o); break;
       case "cadreY": o.cadre = { ...o.cadre, fy: v / 100 }; frameApply(o); break;
+      case "cadreCutL": frameCut(o, o.flipX ? "R" : "L", v); break;
+      case "cadreCutR": frameCut(o, o.flipX ? "L" : "R", v); break;
+      case "cadreCutT": frameCut(o, o.flipY ? "B" : "T", v); break;
+      case "cadreCutB": frameCut(o, o.flipY ? "T" : "B", v); break;
+      case "cadreW": frameResize(o, v / 100 * W(), frameSize(o)[1]); break;
+      case "cadreH": frameResize(o, frameSize(o)[0], v / 100 * Hh()); break;
       case "cropL": setCrop(o, "L", v); break;
       case "cropR": setCrop(o, "R", v); break;
       case "cropT": setCrop(o, "T", v); break;
@@ -1593,7 +1648,7 @@
     canvas.requestRenderAll();
     commit();
   });
-  $("#proprietes").addEventListener("change", (e) => { if (e.target.dataset.p === "text") props(); });
+  $("#proprietes").addEventListener("change", (e) => { if (/^(text|cadreCut|cadreW|cadreH)/.test(e.target.dataset.p || "")) props(); });   // curseurs liés
 
   const SHADOWS = {
     aucune: null, douce: ["rgba(0,0,0,0.45)", 24, 0, 8], portee: ["rgba(0,0,0,0.6)", 14, 8, 10], dure: ["rgba(0,0,0,0.9)", 0, 8, 8],
@@ -1656,6 +1711,7 @@
     cadreImporter: (o) => { S.fillTarget = o; $("#fichier").click(); return "async"; },
     cadreMedias: () => { tab("medias"); msg("Clique sur une image de la médiathèque : elle remplit le cadre choisi.", false, 7000); return "async"; },
     cadreVider: (o) => { emptyFrameOf(o); return "async"; },
+    cadreRatio: (o, v) => frameRatio(o, v),
     cadreRecadrer: (o) => { togglePan(o); return "async"; },
     cadreVisage: (o) => {
       const f = o.faces[0], { width: nw, height: nh } = o.getOriginalSize();
@@ -1777,10 +1833,41 @@
     for (const y of S.guides.h) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W(), y); ctx.stroke(); }
     ctx.restore();
   });
-  // cadres : agrandir par les poignées change la taille du cadre, la photo se recadre (jamais déformée)
+  // cadre rempli : une poignée du milieu d'un côté coupe ce bord (la photo ne bouge pas, côté opposé fixe)
+  const EDGE = { ml: ["right", "center"], mr: ["left", "center"], mt: ["center", "bottom"], mb: ["center", "top"] };
+  canvas.on("before:transform", (e) => {
+    const t = e.transform, o = t && t.target;
+    S.edge = null;
+    if (!o || o.role !== "cadre" || !EDGE[t.corner] || t.action === "rotate") return;
+    const [ox, oy] = EDGE[t.corner];
+    S.edge = { o, corner: t.corner, ox, oy, anchor: o.translateToOriginPoint(o.getCenterPoint(), ox, oy),
+      cropX: o.cropX, cropY: o.cropY, w: o.width, h: o.height, k: o.scaleX };
+  });
+  function edgeDrag(o, st) {
+    const { width: nw, height: nh } = o.getOriginalSize(), k = st.k, min = 20 / k;
+    let { cropX, cropY, w, h } = st;
+    if (st.corner === "ml" || st.corner === "mr") {
+      const want = o.width * Math.abs(o.scaleX) / k;              // largeur voulue, en px de la photo
+      if ((st.corner === "mr") !== !!o.flipX) w = clamp(want, min, nw - st.cropX);
+      else { cropX = clamp(st.cropX + st.w - want, 0, st.cropX + st.w - min); w = st.cropX + st.w - cropX; }
+    } else {
+      const want = o.height * Math.abs(o.scaleY) / k;
+      if ((st.corner === "mb") !== !!o.flipY) h = clamp(want, min, nh - st.cropY);
+      else { cropY = clamp(st.cropY + st.h - want, 0, st.cropY + st.h - min); h = st.cropY + st.h - cropY; }
+    }
+    o.set({ cropX, cropY, width: w, height: h, scaleX: k, scaleY: k });
+    o.setPositionByOrigin(st.anchor, st.ox, st.oy);
+    if (o.fxShape) setShape(o, o.fxShape);
+    syncFrame(o);
+    o.dirty = true;
+    o.setCoords();
+    st.live = true;
+  }
+  // cadres : agrandir par les coins change la taille du cadre, la photo se recadre (jamais déformée)
   canvas.on("object:scaling", (e) => {
     const o = e.target;
     if (!isFrame(o)) return;
+    if (S.edge && S.edge.o === o && o.role === "cadre") { edgeDrag(o, S.edge); return; }
     const fw = o.width * Math.abs(o.scaleX), fh = o.height * Math.abs(o.scaleY);
     if (isEmptyFrame(o)) { o.set({ width: fw, height: fh, scaleX: 1, scaleY: 1 }); shapeEmpty(o); o.cadre = { ...o.cadre, slot: null }; }
     else { o.cadre = { ...o.cadre, fw, fh, slot: null }; frameApply(o); }
@@ -1807,12 +1894,15 @@
     frameApply(o);
     canvas.requestRenderAll();
   });
-  canvas.on("mouse:up", () => { if (S.panStart) { S.panStart = null; commit(); props(); } });
+  canvas.on("mouse:up", () => {
+    if (S.edge) { const was = S.edge.live; S.edge = null; if (was) { canvas.requestRenderAll(); props(); } }
+    if (S.panStart) { S.panStart = null; commit(); props(); }
+  });
   // repositionnement : la photo entière en transparence autour du cadre ; dépôt : le cadre visé en surbrillance
   canvas.on("after:render", (e) => {
     const ctx = e.ctx;
     if (!ctx || ctx !== canvas.getContext()) return;
-    const o = S.pan;
+    const o = S.pan || (S.edge && S.edge.live ? S.edge.o : null);     // bord coupé : la partie cachée en transparence
     if (o && canvas.getObjects().includes(o)) {
       const { width: nw, height: nh } = o.getOriginalSize(), x0 = -o.width / 2 - o.cropX, y0 = -o.height / 2 - o.cropY;
       ctx.save();
@@ -2001,7 +2091,7 @@
       // envoi sans perte (PNG) : pour un JPG, le serveur ne compresse qu'une fois (avant : JPEG du navigateur recompressé)
       try { image = canvas.toDataURL({ format: "png", multiplier: rw / W() }); } finally { S.hideEmpty = false; canvas.requestRenderAll(); }
       w.step("Enregistrement…", fmt === "jpg" ? "Compression JPG (2 Mo au plus pour YouTube)" : "Fichier PNG");
-      const res = await api("/api/miniature/studio/exporter", { method: "POST", body: { image, format: fmt, nom: $("#nom").value, nom_fichier: fichier } });
+      const res = await api("/api/miniature/studio/exporter", { method: "POST", body: { image, format: fmt, nom: $("#nom").value, nom_fichier: fichier, studio: JSON.parse(snapshot()) } });   // calques gardés dans l'image
       w.done();
       $("#export-res").innerHTML = `<img src="${esc(res.url)}" alt="Miniature exportée">
         <p><b>${esc(res.name)}</b> · ${Math.round(res.size / 1024)} Ko${fmt === "jpg" ? " · prête pour YouTube (2 Mo au plus)" : ""}</p>
@@ -2046,6 +2136,49 @@
       resetHistory();
       msg(`Projet « ${p.nom} » ouvert.`);
     } finally { w.done(); }
+  }
+  /* Image importée : carte exportée par FilCutPush (son projet est rangé dedans) ou proche d'un projet enregistré
+     (cartes exportées avant) ? Elle se rouvre alors avec ses calques modifiables. Renvoie true si c'est fait. */
+  async function importCard(path) {
+    let c;
+    try { c = await api("/api/miniature/studio/carte", { method: "POST", body: { path } }); } catch (e) { return false; }
+    if (c.source === "image") {
+      if (!(await ask({ titre: "Carte faite dans FilCutPush", ico: "✏️", oui: "Ouvrir avec les calques", non: "Simple photo",
+        texte: `Cette image garde son projet « ${c.nom_origine} » : la rouvrir avec ses textes, images et formes modifiables ?` }))) return false;
+      const w = busy("Ouverture du projet…", c.nom, { now: true });
+      try {
+        await restore(JSON.stringify(c.studio));
+        $("#nom").value = c.nom;
+        resetHistory();
+      } finally { w.done(); }
+      msg(c.nom === c.nom_origine ? `Carte rouverte : chaque élément se modifie. 💾 Enregistrer met à jour le projet « ${c.nom} ».`
+        : `Carte rouverte sous le nom « ${c.nom} » : le projet « ${c.nom_origine} » a changé depuis, il n'est pas écrasé.`, false, 12000);
+      return true;
+    }
+    if (c.source !== "ressemble") return false;
+    const choix = await pickSimilar(c.proches);
+    if (!choix) return false;
+    const p = c.proches.find((x) => x.nom === choix);
+    try { await openProject(choix); } catch (e) { msg(e.message, true); return false; }
+    if (!p.identique && c.nom && c.nom.toLowerCase() !== choix.toLowerCase()) {      // autre carte : nouveau projet
+      $("#nom").value = c.nom;
+      msg(`Projet « ${choix} » ouvert comme base : change les textes et les images, 💾 Enregistrer crée le projet « ${c.nom} » (« ${choix} » n'est pas touché).`, false, 14000);
+    }
+    return true;
+  }
+  function pickSimilar(proches) {
+    const dlg = $("#dlg-carte");
+    $("#liste-carte").innerHTML = proches.map((p) => `<figure>
+      ${p.apercu ? `<img src="${esc(p.apercu)}" alt="">` : `<img alt="">`}
+      <figcaption><b>${esc(p.nom)}</b><small class="aide">${p.identique ? "La même carte" : "Même mise en page"}</small>
+      <span class="actions"><button data-carte="${esc(p.nom)}" class="primaire">Ouvrir</button></span></figcaption></figure>`).join("");
+    return new Promise((resolve) => {
+      let res = null;
+      $("#liste-carte").onclick = (e) => { const b = e.target.closest("[data-carte]"); if (b) { res = b.dataset.carte; dlg.close(); } };
+      $("#carte-photo").onclick = () => dlg.close();
+      dlg.addEventListener("close", () => resolve(res), { once: true });
+      dlg.showModal();
+    });
   }
   async function listProjects() {
     const w = busy("Chargement des projets…");
@@ -2196,7 +2329,7 @@
       try {
         const m = await upload(files[0], (f) => w.step("Import de la miniature…", `${Math.round(f * 100)} %`));
         w.done();
-        await openImage(m.path, 0);
+        if (!(await importCard(m.path))) await openImage(m.path, 0);   // carte de FilCutPush : calques modifiables
         await loadMedias();
       } catch (err) { w.done(); msg(err.message, true, 9000); }
       return;
@@ -2252,7 +2385,7 @@
       if (!S.pan) return;                                   // repositionnement : la molette zoome dans le cadre
       e.preventDefault();
       const o = S.pan;
-      o.cadre = { ...o.cadre, z: clamp((o.cadre.z || 1) * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 1, 8) };
+      o.cadre = { ...o.cadre, z: clamp((o.cadre.z || 1) * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 1, Math.max(8, o.cadre.z || 1)) };
       frameApply(o);
       canvas.requestRenderAll();
       commit();

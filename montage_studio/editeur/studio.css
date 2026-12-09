@@ -185,6 +185,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .liste-projets img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; }
 .liste-projets figcaption { padding: 6px 8px; display: grid; gap: 4px; }
 .liste-projets .actions { display: flex; gap: 4px; }
+#liste-carte img { aspect-ratio: auto; height: 200px; object-fit: contain; }   /* cartes 9:16 entières */
 #export-res img { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 8px; }
 /* export pour les plateformes : liste à cocher, puis une vignette par image exportée */
 .pf-liste { display: grid; gap: 6px; margin: 10px 0 14px; }

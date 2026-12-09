@@ -328,3 +328,79 @@ def test_projet_enregistre_avec_sa_carte_en_pleine_taille(client, monkeypatch):
     js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
     assert 'q.get("projet")' in js and "openProject(projParam)" in js
     assert "rendu = canvas.toDataURL" in js and "if (S.cfg.allowed)" in js
+
+
+def _carte(nom: str, texte_couleur, fond=(20, 30, 90)) -> str:
+    """Image d'une carte 9:16 : un fond et un grand bandeau (une carte d'une série ne change que le bandeau)."""
+    im = Image.new("RGB", (1080, 1920), fond)
+    im.paste(Image.new("RGB", (1080, 500), texte_couleur), (0, 700))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def test_carte_exportee_garde_son_projet_et_se_rouvre_avec_ses_calques(client, monkeypatch):
+    """L'image exportée (JPG ou PNG) garde le projet : réimportée, elle redevient modifiable, même si le projet a été
+    supprimé ; un projet du même nom réutilisé depuis n'est pas écrasé ; les adresses extérieures sont retirées."""
+    monkeypatch.setattr(licence, "allowed", lambda feature: True)
+    data = {"format": "9:16", "res": 0, "canvas": {"version": "6.9.1", "objects": [
+        {"type": "Textbox", "text": "Real Madrid 1957"},
+        {"type": "Image", "src": "/api/editeur/fichier?path=x.png"},
+        {"type": "Image", "src": "https://exemple.invalid/espion.png"},
+        {"type": "Group", "objects": [{"type": "Image", "src": "javascript:alert(1)"}, {"type": "Rect"}]}]}}
+    for fmt in ("jpg", "png"):
+        r = client.post("/api/miniature/studio/exporter", json={"image": _data_url((1080, 1920)), "format": fmt,
+                                                                "nom": "Real1957 Shorts", "studio": data}).json()
+        f = Path(r["path"])
+        assert Image.open(f).size == (1080, 1920)                                # image normale pour tout le monde
+        if fmt == "jpg":
+            assert f.stat().st_size <= miniature.MAX_BYTES
+        c = client.post("/api/miniature/studio/carte", json={"path": r["path"]}).json()
+        assert c["source"] == "image" and c["nom"] == c["nom_origine"] == "Real1957 Shorts"
+        objs = c["studio"]["canvas"]["objects"]
+        assert [o["type"] for o in objs] == ["Textbox", "Image", "Group"]           # image extérieure retirée
+        assert objs[0]["text"] == "Real Madrid 1957" and objs[2]["objects"] == [{"type": "Rect"}]
+    # projet du même nom réutilisé pour une autre carte : la carte se rouvre sous un autre nom
+    studio.save_project("Real1957 Shorts", {"format": "9:16", "canvas": {"objects": [{"type": "Textbox", "text": "1959"}]}})
+    c = client.post("/api/miniature/studio/carte", json={"path": r["path"]}).json()
+    assert c["nom_origine"] == "Real1957 Shorts" and c["nom"] != "Real1957 Shorts"
+    # sans projet rangé dedans : image ordinaire
+    plain = paths.MEDIA_DIR / "photo.jpg"
+    Image.new("RGB", (640, 360), (9, 9, 9)).save(plain)
+    assert client.post("/api/miniature/studio/carte", json={"path": str(plain)}).json()["source"] == "aucun"
+    js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
+    assert "studio: JSON.parse(snapshot())" in js and "importCard(m.path)" in js
+
+
+def test_ancienne_carte_retrouve_son_projet_par_ressemblance(client, monkeypatch):
+    """Cartes exportées avant (sans projet dedans) : le projet le plus ressemblant est proposé ; « la même carte »
+    seulement s'il se détache des autres cartes de la série ; le nom conseillé vient du nom du fichier."""
+    monkeypatch.setattr(licence, "allowed", lambda feature: True)
+    vide = {"format": "9:16", "canvas": {"objects": []}}
+    for nom, couleur in (("s1961 Shorts", (230, 200, 40)), ("s1962 Shorts", (40, 200, 230))):
+        studio.save_project(nom, vide, _data_url((202, 360), "JPEG"), _carte(nom, couleur))
+    old = paths.OUT_DIR / "miniature_s1961_Shorts_shorts_20261204_210626.jpg"
+    with Image.open(io.BytesIO(studio._decode(_carte("x", (230, 200, 40))))) as im:
+        im.save(old, "JPEG", quality=85)
+    c = client.post("/api/miniature/studio/carte", json={"path": str(old)}).json()
+    assert c["source"] == "ressemble" and c["nom"] == "s1961 Shorts"
+    assert [p["nom"] for p in c["proches"]] == ["s1961 Shorts", "s1962 Shorts"]
+    assert c["proches"][0]["identique"] and not c["proches"][1]["identique"]
+    autre = paths.OUT_DIR / "miniature_s1964_Shorts_20261204_222128.jpg"
+    with Image.open(io.BytesIO(studio._decode(_carte("x", (120, 120, 120))))) as im:
+        im.save(autre, "JPEG", quality=85)
+    c = client.post("/api/miniature/studio/carte", json={"path": str(autre)}).json()
+    assert c["nom"] == "s1964 Shorts" and not any(p["identique"] for p in c["proches"])
+    assert studio.name_from_file("miniature_Real1957_Shorts_shorts_20261202_182600.jpg") == "Real1957 Shorts"
+
+
+def test_cadre_photo_bords_coupes_taille_et_proportions():
+    """Cadre rempli : poignée du milieu d'un côté = couper ce bord sans bouger la photo (côté opposé fixe, échelle
+    gardée), curseurs « Couper les bords », taille du cadre et proportions (dont « photo entière »)."""
+    js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
+    for needle in ('canvas.on("before:transform"', "function edgeDrag(", "o.setPositionByOrigin(st.anchor, st.ox, st.oy)",
+                   "function syncFrame(", "function frameCut(", "function frameResize(", "function frameRatio(",
+                   'case "cadreCutL"', 'case "cadreW"', "cadreRatio: (o, v) => frameRatio(o, v)",
+                   "S.pan || (S.edge && S.edge.live ? S.edge.o : null)"):
+        assert needle in js, needle
+    assert "clamp(c.z || 1, 1, 60)" in js                       # bords très coupés : zoom au-delà de ×8 gardé

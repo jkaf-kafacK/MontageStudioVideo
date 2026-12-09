@@ -256,6 +256,45 @@ def test_musique_de_fond_avec_montee_et_fondu(tmp_path):
     assert np.abs(b[:int(0.99 * rm.RATE)]).max() == 0 and np.abs(b[int(1.0 * rm.RATE):]).max() > 0.05
 
 
+def _rythme(path: Path, d: float = 4.37, bar: float = 1.0) -> Path:
+    """Musique de test : un coup par temps (4 par mesure, le 1er plus fort), montée sur la 1re seconde, coupée en
+    pleine mesure (comme une vraie musique qui s'arrête net)."""
+    import wave
+    sr = rm.RATE
+    t = np.arange(int(d * sr)) / sr
+    x = np.zeros_like(t)
+    for k in range(int(d / bar * 4) + 1):
+        t0 = k * bar / 4
+        m = t >= t0
+        x[m] += (1.0 if k % 4 == 0 else 0.4) * np.sin(2 * np.pi * 220 * (t[m] - t0)) * np.exp(-(t[m] - t0) * 18)
+    x *= np.clip(t / 1.0, 0, 1) * 0.5
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((np.repeat(x[:, None], 2, axis=1) * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def test_musique_courte_rejouee_en_boucle_sans_coupure(tmp_path):
+    son = _rythme(tmp_path / "r.wav")
+    musique = {"fichier": str(son), "volume": 1.0, "fondu_entree": 0.0, "fondu_sortie": 0.0}
+    a = rm.soundtrack(rm.merge(rm.DEFAUT, {"son": {"effet": "", "musique": musique}}), [], 14.0)[:, 0]
+    fen = int(0.25 * rm.RATE)                                                  # un temps par fenêtre
+    env = np.sqrt((a[:len(a) // fen * fen].reshape(-1, fen) ** 2).mean(axis=1))
+    assert env[6:54].min() > 0.5 * np.median(env[6:54])                       # aucun trou jusqu'à la fin
+    # temps forts (1er temps de chaque mesure) : toujours espacés d'une mesure, raccords compris
+    fin = int(0.005 * rm.RATE)
+    e5 = np.sqrt((a[:len(a) // fin * fin].reshape(-1, fin) ** 2).mean(axis=1))
+    pics = [i for i in range(1, len(e5) - 1) if e5[i] > 0.7 * e5[300:2700].max() and e5[i] >= e5[i - 1]
+            and e5[i] > e5[i + 1] and (i == 0 or e5[i - 1] < 0.7 * e5[300:2700].max())]
+    ecarts = np.diff(np.array(pics) * 0.005)
+    assert len(pics) >= 12 and np.abs(ecarts - 1.0).max() < 0.02, ecarts
+    # sans boucle : la musique s'arrête à la fin du fichier
+    b = rm.soundtrack(rm.merge(rm.DEFAUT, {"son": {"effet": "", "musique": {**musique, "boucle": False}}}), [], 8.0)
+    assert np.abs(b[int(4.5 * rm.RATE):]).max() == 0
+
+
 def test_rendu_avec_effets_musique_et_fond_qui_joue(tmp_path):
     p, _ = bande(tmp_path / "b.png", n=4)
     r = rm.merge(rm.DEFAUT, {

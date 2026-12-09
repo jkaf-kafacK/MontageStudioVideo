@@ -1,7 +1,7 @@
 # Versions exactes installées par l'installateur Windows (édition pro), avec empreintes SHA-256 (chaque paquet téléchargé
 # est exactement celui qui a été testé). Ne pas modifier à la main : utiliser outils/maj_securite.py.
 # Paquets publiés avant le 2026-10-02 (règle des 2 semaines), sauf correctifs de sécurité :
-#   brotli (autorisé jusqu'au 2026-10-23), certifi (autorisé jusqu'au 2026-10-23), filelock (autorisé jusqu'au 2026-10-18), opentelemetry-api (autorisé jusqu'au 2026-10-30), pillow (autorisé jusqu'au 2026-10-23)
+#   brotli (autorisé jusqu'au 2026-10-23), certifi (autorisé jusqu'au 2026-10-23), filelock (autorisé jusqu'au 2026-11-23), opentelemetry-api (autorisé jusqu'au 2026-10-30), pillow (autorisé jusqu'au 2026-10-23)
 annotated-doc==0.0.5 \
     --hash=sha256:117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101 \
     --hash=sha256:c7e58ce09192557605d8bbd92836d7e1d520ac9580096042c0bfd197efacf1bb
@@ -291,9 +291,9 @@ fastapi==0.142.2 \
 faster-whisper==1.2.1 \
     --hash=sha256:79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7
     # via -r requirements-pro.txt
-filelock==4.2.2 \
-    --hash=sha256:1851d2f14ca2901e98069d68333b33ad7409f56904e17b48cc0c32a0db8ed73a \
-    --hash=sha256:b29ff2ae9140bb17b3bc77c648dc4f010d9ac0955eccabff4f2b01dde859f787
+filelock==4.3.1 \
+    --hash=sha256:4c5ee627c401f1863ac6a0de9a14a28d3bb5f8c730b45e2fd6e5dbc79cf34b9e \
+    --hash=sha256:79e43df8e9fe509cd83a3899a7c186c8077cbbe4d200a1ed3705c2f3bb6bc487
     # via
     #   -c requirements.lock
     #   huggingface-hub

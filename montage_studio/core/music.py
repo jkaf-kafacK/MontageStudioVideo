@@ -129,3 +129,83 @@ def generate(path: str | Path, duration: float, mood: str = "inspirant", seed: i
         w.setframerate(SR)
         w.writeframes((stereo * 0.8 * 32767).astype(np.int16).tobytes())
     return str(path)
+
+
+# --------------------------------------------------------------------------- boucle sans coupure
+
+def _envelope(mono: np.ndarray, hop: int) -> np.ndarray:
+    """Volume (RMS) par tranche de `hop` échantillons."""
+    n = len(mono) // hop
+    return np.sqrt((mono[:n * hop].reshape(n, hop) ** 2).mean(axis=1) + 1e-12)
+
+
+def _pearson(a: np.ndarray, b: np.ndarray) -> float:
+    a, b = a - a.mean(), b - b.mean()
+    return float(a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9))
+
+
+def loop_points(x: np.ndarray, rate: int) -> tuple[int, int]:
+    """Points de boucle (début, fin) en échantillons : après la fin, la musique repart du début de boucle.
+
+    La boucle dure un nombre entier de mesures (période estimée sur le volume de la musique), puis ses deux bouts
+    sont calés juste avant un temps fort (attaque) : la fin coupe avant la dernière attaque et la reprise repart
+    juste avant l'attaque correspondante, sans trou ni saut de tempo. Le silence de fin est ignoré et la montée du
+    début (intro) n'est jouée qu'une fois."""
+    mono = x.mean(axis=1) if x.ndim == 2 else x
+    hop = max(1, rate // 100)                                   # 10 ms
+    env = _envelope(mono, hop)
+    if len(env) < 300 or env.max() <= 1e-6:                     # moins de 3 s : boucle entière
+        return 0, len(mono)
+    loud = np.nonzero(env > env.max() * 0.02)[0]
+    last = int(loud[-1]) + 1                                    # fin, sans le silence final
+    lisse = np.convolve(env[:last], np.ones(50) / 50, "same")      # volume moyen sur 0,5 s
+    intro = int(np.argmax(lisse > np.median(lisse) * 0.7))       # fin de la montée du début
+    f = np.log(env[:last] + 1e-4)
+    span = last - intro
+    lags = range(100, min(450, span // 2) + 1)                  # mesure de 1 à 4,5 s, vue au moins deux fois
+    if len(lags) == 0:
+        return intro * hop, last * hop
+    bar = max(lags, key=lambda L: _pearson(f[intro:last - L], f[intro + L:last]))
+    length = (span // bar) * bar                                # le plus de mesures possible
+    e = min(len(mono), last * hop)
+    s = e - length * hop
+    # calage sur les attaques (pas de 1 ms) : la fin juste avant le temps fort le plus net de sa dernière
+    # demi-mesure, puis la reprise juste avant le temps fort le plus proche de « fin − n mesures »
+    fine = max(1, rate // 1000)
+    le = np.log(_envelope(mono, fine) + 1e-4)
+    att = np.maximum(0, np.convolve(np.diff(le, prepend=le[0]), np.ones(5) / 5, "same"))
+    b = bar * hop // fine
+    pre = 3                                                     # coupe 3 ms avant l'attaque
+    i_end = min(len(att), last * hop // fine)
+    lo = max(0, i_end - b // 2)
+    ie = lo + int(np.argmax(att[lo:i_end])) if i_end > lo else i_end
+    target = ie - length * hop // fine
+    q = max(1, b // 8)
+    lo, hi = max(intro * hop // fine, target - q), min(ie - b, target + q + 1)
+    if hi > lo:
+        idx = np.arange(lo, hi)
+        is_ = int(idx[np.argmax(att[lo:hi] * (1 - np.abs(idx - target) / (q + 1)))])
+    else:
+        is_ = target
+    s, e = max(0, (is_ - pre) * fine), max(1, (ie - pre) * fine)
+    return int(s), int(e)
+
+
+def seamless_loop(x: np.ndarray, rate: int, n_out: int, xfade: float = 0.04) -> np.ndarray:
+    """Allonge la musique `x` (échantillons × canaux) à `n_out` échantillons en la bouclant sans coupure audible :
+    raccord sur la grille des temps (loop_points) et court fondu enchaîné au raccord."""
+    if len(x) >= n_out or len(x) == 0:
+        return x[:n_out]
+    s, e = loop_points(x, rate)
+    c = max(1, min(int(xfade * rate), s, (e - s) // 4))
+    fade = np.linspace(0, 1, c, dtype=np.float32)
+    fade = fade[:, None] if x.ndim == 2 else fade
+    out = [x[:e]]
+    total = e
+    while total < n_out:
+        tail = out[-1][-c:]
+        out[-1] = out[-1][:-c]
+        out.append(tail * (1 - fade) + x[s - c:s] * fade)   # fin de boucle qui s'efface, reprise qui arrive
+        out.append(x[s:e])
+        total += e - s
+    return np.concatenate(out)[:n_out].astype(x.dtype, copy=False)

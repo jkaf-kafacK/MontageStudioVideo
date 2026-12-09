@@ -21,12 +21,15 @@ import hashlib
 import io
 import json
 import re
+import struct
 import time
+import zlib
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
+from PIL.PngImagePlugin import PngInfo
 
 from . import edition, i18n_editeurs, licence, miniature, paths
 from .i18n import LANG
@@ -170,11 +173,193 @@ def _decode(data_url: str) -> bytes:
         raise HTTPException(400, "image illisible")
 
 
-def export(data_url: str, fmt: str = "jpg", name: str = "", file_name: str = "") -> Path:
+# --------------------------------------------------------------------------- projet rangé dans l'image exportée
+# Une image exportée garde son projet (calques, textes, réglages) : réimportée dans le studio, elle redevient
+# modifiable, même si le projet a été supprimé ou réutilisé pour une autre carte. PNG : bloc de texte compressé ;
+# JPG : segments de commentaire (COM, 64 Ko au plus chacun), ignorés par les visionneuses et par YouTube.
+CARD_KEY = "FilCutPush-studio"
+_COM_TAG = b"FCPSTUDIO1 "
+_COM_MAX = 65000
+
+
+def _project_blob(name: str, data: dict) -> bytes:
+    raw = json.dumps({"nom": safe_name(name) or "Sans titre", "version": 1, "studio": data}, ensure_ascii=False)
+    return base64.b64encode(zlib.compress(raw.encode("utf-8"), 9))
+
+
+def _com_segments(blob: bytes) -> bytes:
+    parts = [blob[i:i + _COM_MAX] for i in range(0, len(blob), _COM_MAX)] or [b""]
+    out = b""
+    for i, part in enumerate(parts):
+        payload = _COM_TAG + f"{i + 1}/{len(parts)} ".encode() + part
+        out += b"\xff\xfe" + struct.pack(">H", len(payload) + 2) + payload
+    return out
+
+
+def _jpeg_insert(path: Path, segments: bytes) -> None:
+    """Ajoute les segments après les en-têtes APPn du JPG (JFIF, Exif), avant l'image : fichier remplacé d'un coup."""
+    data = path.read_bytes()
+    if data[:2] != b"\xff\xd8":
+        return
+    pos = 2
+    while pos + 4 <= len(data) and data[pos] == 0xFF and 0xE0 <= data[pos + 1] <= 0xEF:
+        pos += 2 + struct.unpack(">H", data[pos + 2:pos + 4])[0]
+    tmp = path.with_name(path.stem + ".part" + path.suffix)
+    tmp.write_bytes(data[:pos] + segments + data[pos:])
+    tmp.replace(path)
+
+
+def _jpeg_blob(data: bytes) -> bytes:
+    """Projet rangé dans les segments COM d'un JPG (lus jusqu'au début de l'image)."""
+    parts: dict[int, bytes] = {}
+    pos = 2
+    while pos + 4 <= len(data) and data[pos] == 0xFF:
+        marker = data[pos + 1]
+        if marker == 0xDA or marker == 0xD9:                # début de l'image : plus d'en-tête après
+            break
+        if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+            pos += 2
+            continue
+        size = struct.unpack(">H", data[pos + 2:pos + 4])[0]
+        body = data[pos + 4:pos + 2 + size]
+        if marker == 0xFE and body.startswith(_COM_TAG):
+            head, _, part = body[len(_COM_TAG):].partition(b" ")
+            try:
+                i, _n = (int(x) for x in head.split(b"/"))
+                parts[i] = part
+            except ValueError:
+                pass
+        pos += 2 + size
+    return b"".join(parts[k] for k in sorted(parts))
+
+
+def _clean_studio(d: object) -> dict:
+    """Le projet lu dans une image venue d'ailleurs : seules les images de FilCutPush (adresse locale) ou intégrées
+    (data:image) sont gardées, pour que la page ne charge rien d'extérieur."""
+    if not isinstance(d, dict) or not isinstance(d.get("canvas"), dict):
+        raise ValueError("projet illisible")
+
+    def ok(o: object) -> bool:
+        if not isinstance(o, dict):
+            return False
+        src = o.get("src")
+        if src is not None and not (isinstance(src, str) and (src.startswith("/api/") or src.startswith("data:image/"))):
+            return False
+        if isinstance(o.get("objects"), list):
+            o["objects"] = [x for x in o["objects"] if ok(x)]
+        return True
+
+    objs = d["canvas"].get("objects")
+    d["canvas"]["objects"] = [o for o in objs if ok(o)] if isinstance(objs, list) else []
+    return d
+
+
+def read_card(path: Path) -> dict | None:
+    """Projet du studio rangé dans une image exportée par FilCutPush ; None si l'image n'en contient pas."""
+    blob = b""
+    try:
+        if path.stat().st_size > MAX_UPLOAD:
+            return None
+        data = path.read_bytes()
+        if data[:2] == b"\xff\xd8":
+            blob = _jpeg_blob(data)
+        else:
+            with Image.open(io.BytesIO(data)) as im:
+                blob = str(getattr(im, "text", {}).get(CARD_KEY, "") or im.info.get(CARD_KEY, "")).encode("ascii")
+        if not blob:
+            return None
+        raw = zlib.decompressobj().decompress(base64.b64decode(blob, validate=True), MAX_UPLOAD)
+        p = json.loads(raw.decode("utf-8"))
+        return {"nom": safe_name(p.get("nom")) or "Sans titre", "studio": _clean_studio(p.get("studio"))}
+    except (OSError, ValueError, UnicodeError, binascii.Error, zlib.error, AttributeError):
+        return None
+
+
+def _signature(im: Image.Image, size: tuple[int, int] | None = None) -> Image.Image:
+    """Image réduite en gris (96 px de grand côté) pour comparer deux cartes."""
+    g = im.convert("L")
+    if size is None:
+        k = 96 / max(g.size)
+        size = (max(1, round(g.width * k)), max(1, round(g.height * k)))
+    return g.resize(size, Image.BOX)
+
+
+def similar_projects(path: Path, limit: int = 4) -> list[dict]:
+    """Projets dont l'image ressemble à celle-ci (même format, même mise en page), du plus proche au plus éloigné.
+    Pour les cartes exportées avant que l'image garde son projet. ecart : différence moyenne (0 = identique) ;
+    identique : la plus proche, nettement devant les autres (deux cartes d'une série ne diffèrent que d'un texte)."""
+    with Image.open(path) as im:
+        ratio, sig = im.width / im.height, _signature(im)
+    found = []
+    for f in WORK_DIR.glob("*.json"):
+        ref = card_path(f.stem) if card_path(f.stem).is_file() else f.with_suffix(".jpg")
+        if not ref.is_file():
+            continue
+        try:
+            with Image.open(ref) as r:
+                if abs(r.width / r.height - ratio) > 0.03 * ratio:
+                    continue
+                other = _signature(r, sig.size)
+        except OSError:
+            continue
+        ecart = ImageStat.Stat(ImageChops.difference(sig, other)).mean[0]
+        if ecart <= 40:
+            thumb = f.with_suffix(".jpg")
+            found.append({"nom": f.stem, "ecart": round(ecart, 1), "identique": False,
+                          "apercu": _url(thumb) if thumb.is_file() else ""})
+    found.sort(key=lambda p: p["ecart"])
+    if found and found[0]["ecart"] <= 8 and (len(found) == 1 or found[1]["ecart"] >= found[0]["ecart"] * 1.5):
+        found[0]["identique"] = True
+    return found[:limit]
+
+
+def name_from_file(file_name: str) -> str:
+    """Nom de projet tiré du nom d'une image exportée : « miniature_Real1957_Shorts_shorts_20261202_182600.jpg »
+    -> « Real1957 Shorts »."""
+    stem = re.sub(r"^miniature_", "", Path(file_name).stem)
+    stem = re.sub(r"_\d{8}_\d{6}(_\d+)?$", "", stem).replace("_", " ")
+    words: list[str] = []
+    for w in stem.split():
+        if not words or w.lower() != words[-1].lower():
+            words.append(w)
+    return safe_name(" ".join(words))
+
+
+def open_card(path: str) -> dict:
+    """Ce que le studio peut faire d'une image importée : la rouvrir avec ses calques (projet rangé dedans), proposer
+    les projets qui lui ressemblent, ou rien (l'image reste une photo). nom : nom conseillé pour l'enregistrer sans
+    écraser un autre projet."""
+    from .editor import allowed
+    p = allowed(path)
+    guess = name_from_file(p.name)
+    card = read_card(p)
+    if card:
+        nom = card["nom"]
+        same = WORK_DIR / f"{nom}.json"
+        if same.is_file():
+            try:
+                kept = json.loads(same.read_text(encoding="utf-8")).get("studio")
+            except (OSError, ValueError):
+                kept = None
+            if kept != card["studio"]:                        # projet réutilisé depuis : ne pas l'écraser
+                nom = guess if guess and guess.lower() != nom.lower() else safe_name(nom + " (importée)")
+        return {"source": "image", "nom": nom, "nom_origine": card["nom"], "studio": card["studio"]}
+    try:
+        proches = similar_projects(p)
+    except OSError:
+        proches = []
+    return {"source": "ressemble" if proches else "aucun", "nom": guess, "proches": proches}
+
+
+def export(data_url: str, fmt: str = "jpg", name: str = "", file_name: str = "", studio: dict | None = None) -> Path:
     """Enregistre l'image dessinée par la page dans sorties/miniatures (JPG de 2 Mo au plus, ou PNG). file_name : nom
-    choisi dans la fenêtre d'export, gardé tel quel (sans écraser) ; sinon miniature_<projet>_<date>."""
+    choisi dans la fenêtre d'export, gardé tel quel (sans écraser) ; sinon miniature_<projet>_<date>. studio : contenu
+    du studio, rangé dans l'image pour pouvoir la réimporter avec ses calques."""
     from .editor import export_path
     raw = _decode(data_url)
+    blob = _project_blob(name, studio) if isinstance(studio, dict) else b""
+    if len(blob) > MAX_UPLOAD:
+        blob = b""
     try:
         with Image.open(io.BytesIO(raw)) as src:
             if max(src.size) > MAX_EXPORT:
@@ -191,9 +376,16 @@ def export(data_url: str, fmt: str = "jpg", name: str = "", file_name: str = "")
     if fmt == "png":
         out = out.with_suffix(".png")
         out.parent.mkdir(parents=True, exist_ok=True)
-        im.save(out, "PNG", optimize=True)
+        info = PngInfo()
+        if blob:
+            info.add_text(CARD_KEY, blob.decode("ascii"))
+        im.save(out, "PNG", optimize=True, pnginfo=info)
         return out
-    return miniature.save(im, out.with_suffix(".jpg"))
+    segments = _com_segments(blob) if blob else b""
+    done = miniature.save(im, out.with_suffix(".jpg"), reserve=len(segments))
+    if segments:
+        _jpeg_insert(done, segments)
+    return done
 
 
 def safe_name(name: str) -> str:
@@ -314,8 +506,17 @@ def router() -> APIRouter:
         from .editor import _need
         _need("miniature")
         fmt = "png" if body.get("format") == "png" else "jpg"
-        f = export(str(body.get("image") or ""), fmt, str(body.get("nom") or ""), str(body.get("nom_fichier") or ""))
+        studio = body.get("studio")
+        f = export(str(body.get("image") or ""), fmt, str(body.get("nom") or ""), str(body.get("nom_fichier") or ""),
+                   studio if isinstance(studio, dict) else None)
         return {"path": str(f), "name": f.name, "url": _url(f), "size": f.stat().st_size, "dossier": str(f.parent)}
+
+    @r.post("/api/miniature/studio/carte")
+    def carte(body: dict):
+        try:
+            return open_card(str(body.get("path") or ""))
+        except (OSError, ValueError) as e:
+            raise HTTPException(400, f"Image illisible : {e}"[:300])
 
     @r.get("/api/miniature/studio/projets")
     def liste():

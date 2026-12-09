@@ -1,15 +1,15 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-rem Prefere le lanceur "py" (choisit la version de Python la plus recente installee)
+rem Python 3.12 : la version testee (installateur, tests, versions figees). Le lanceur "py" la trouve meme si une autre est installee.
 set "PY=python"
-py -3 -c "" >nul 2>&1 && set "PY=py -3"
+py -3.12 -c "" >nul 2>&1 && set "PY=py -3.12"
 if not exist ".venv\Scripts\python.exe" (
   echo Premiere installation, cela prend quelques minutes...
-  %PY% -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) and sys.version_info.releaselevel == 'final' else 1)"
+  %PY% -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) and sys.version_info.releaselevel == 'final' else 1)"
   if errorlevel 1 (
-    echo Python 3.11 ou plus recent ^(version finale^) est introuvable.
-    echo Installe Python depuis python.org en cochant "Add python.exe to PATH", puis relance ce fichier.
+    echo Python 3.12 est introuvable.
+    echo Installe Python 3.12 depuis python.org en cochant "Add python.exe to PATH", puis relance ce fichier.
     pause
     exit /b 1
   )

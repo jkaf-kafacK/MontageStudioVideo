@@ -1799,12 +1799,12 @@ def save_charte(values: dict) -> dict:
     return out
 
 
-def save(img: Image.Image, out: Path) -> Path:
-    """JPG de 2 Mo au plus (limite de YouTube)."""
+def save(img: Image.Image, out: Path, reserve: int = 0) -> Path:
+    """JPG de 2 Mo au plus (limite de YouTube). reserve : octets ajoutés ensuite au fichier (projet du studio)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     for q in (93, 88, 82, 75, 68, 60):
         img.save(out, "JPEG", quality=q, optimize=True, progressive=True, subsampling=0 if q >= 88 else 2)
-        if out.stat().st_size <= MAX_BYTES:
+        if out.stat().st_size <= MAX_BYTES - reserve:
             break
     return out
 
