@@ -33,7 +33,7 @@ ROLES = {
     "business": "p", "crypto": "p", "tech": "s", "unboxing": "s", "checklist": "s", "code": "p", "tableau_noir": "p",
     "espace": "s", "carte_postale": "s", "sport": "p", "beaute": "p", "magazine": "p", "musique": "s", "retro": "s",
     "tier_list": "pp", "boss": "g", "bicolore": "s", "calme": "s", "pop": "p", "debat": "pp", "visite": "sp", "fait_divers": "ps",
-    "motivation": "p", "blog": "s", "moodboard": "sp", "affiche": "s", "manuscrit": "p",
+    "motivation": "p", "blog": "s", "moodboard": "spsp", "matchs": "s", "score": "s", "affiche": "s", "manuscrit": "p",
 }
 GAME_WORDS = ("gta", "game", "jeu", "gaming", "fortnite", "minecraft", "fifa", "ps5", "xbox", "nintendo", "call of")
 

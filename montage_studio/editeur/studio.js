@@ -1234,6 +1234,7 @@
   }
 
   // --------------------------------------------------------------------------- modèle de la page /miniature
+  const IMG_SELECTS = ["#m-img1", "#m-img2", "#m-img3", "#m-img4"];   // images d'un modèle (4 au plus : moodboard)
   function fillTemplateTab() {
     const groups = {};
     for (const [k, t] of Object.entries(S.cfg.templates)) (groups[t.style || "autres"] ||= []).push([k, t]);
@@ -1244,9 +1245,9 @@
   function fillImageSelects() {
     const list = S.medias.filter((m) => m.kind === "image" || m.kind === "video");
     const opts = `<option value="">— illustrations de FilCutPush —</option>` + list.map((m) => `<option value="${esc(m.path)}">${m.kind === "video" ? "🎬 " : ""}${esc(m.name)}</option>`).join("");
-    for (const id of ["#m-img1", "#m-img2"]) { const keep = $(id).value; $(id).innerHTML = opts; $(id).value = keep; }
+    for (const id of IMG_SELECTS) { const keep = $(id).value; $(id).innerHTML = opts; $(id).value = keep; }
     const t = S.cfg.templates[$("#m-modele").value];
-    $("#m-img2-champ").hidden = !t || t.images < 2;
+    for (let i = 2; i <= IMG_SELECTS.length; i++) $(`#m-img${i}-champ`).hidden = !t || t.images < i;   // une case par image du modèle
     if (t) $("#m-titre").placeholder = (t.example && t.example.titre) || "Ton titre";
   }
   function templateSpec() {
@@ -1254,7 +1255,7 @@
     const same = S.handoff && S.handoff.modele === modele;
     const h = same ? S.handoff : { ...(S.cfg.templates[modele].example || {}), images: (S.handoff || {}).images || [] };
     const imgs = [];
-    for (const id of ["#m-img1", "#m-img2"]) {
+    for (const id of IMG_SELECTS) {
       const p = $(id).value;
       if (!p || $(id).closest("label").hidden) continue;
       const old = (h.images || []).find((it) => it.path === p);
@@ -1296,6 +1297,8 @@
   async function templateTexts(spec) {
     const fam = S.families[spec.police] || "Anton";
     const up = (t) => spec.majuscules === false ? String(t || "") : String(t || "").toUpperCase();
+    const keep = new Set((S.cfg.templates[spec.modele] || {}).garder || []);   // champs restés dans le fond du modèle
+    spec = Object.fromEntries(Object.entries(spec).map(([k, v]) => [k, keep.has(k) ? "" : v]));
     const add = async (level, text, over) => { if (String(text || "").trim()) await addText(level, { text, role: "modele-texte", select: false, ...over }); };
     const labels = (S.cfg.templates[spec.modele] || {}).labels || {};
     const lab = (f, d) => String(labels[f] || d).replace(/\s*\(.*\)\s*$/, "");
@@ -2512,7 +2515,7 @@
       $("#m-modele").value = handoff.modele;
       fillImageSelects();
       const imgs = handoff.images || [];
-      for (const [i, id] of [[0, "#m-img1"], [1, "#m-img2"]]) {
+      for (const [i, id] of IMG_SELECTS.entries()) {
         const it = imgs[i];
         if (it && it.path && ![...$(id).options].some((op) => op.value === it.path)) $(id).insertAdjacentHTML("beforeend", `<option value="${esc(it.path)}">${esc(it.path.split(/[\\/]/).pop())}</option>`);
         $(id).value = it ? it.path : "";

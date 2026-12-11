@@ -404,3 +404,16 @@ def test_cadre_photo_bords_coupes_taille_et_proportions():
                    "S.pan || (S.edge && S.edge.live ? S.edge.o : null)"):
         assert needle in js, needle
     assert "clamp(c.z || 1, 1, 60)" in js                       # bords très coupés : zoom au-delà de ×8 gardé
+
+
+def test_score_garde_les_noms_des_equipes_dans_le_fond(monkeypatch):
+    """Modèle « Score » posé avec ses textes en calques : les noms des équipes restent dans le fond (logos)."""
+    vus = []
+    monkeypatch.setattr(miniature, "render", lambda s, **k: (vus.append(dict(s)), miniature.Image.new("RGB", (8, 8)))[1])
+    assert studio.config()["templates"]["score"]["garder"] == ["label_a", "label_b"]
+    studio.background({"modele": "score", "label_a": "Liverpool", "label_b": "Como", "titre": "3 - 0",
+                       "badge": "Salah 12'"}, with_text=False)
+    assert vus[-1]["label_a"] == "Liverpool" and vus[-1]["label_b"] == "Como"
+    assert vus[-1]["titre"] == "" and vus[-1]["badge"] == ""                    # ceux-là deviennent des calques
+    js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
+    assert ".garder || []" in js

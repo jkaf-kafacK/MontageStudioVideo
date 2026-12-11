@@ -217,6 +217,7 @@ details.carte > .corps { padding: 0 14px 12px; }
           <label class="champ" data-f="label_a"><span id="l-label_a">Étiquette 1</span><input type="text" id="f-label_a" maxlength="30"></label>
           <label class="champ" data-f="label_b"><span id="l-label_b">Étiquette 2</span><input type="text" id="f-label_b" maxlength="30"></label>
         </div>
+        <label class="champ" data-f="liste"><span id="l-liste">Liste</span><textarea id="f-liste" maxlength="1200" rows="6"></textarea></label>
         <div data-f="emoji">
           <label class="champ"><span>Emoji</span><input type="text" id="f-emoji" maxlength="8"></label>
           <div class="ligne emojis" id="emojis" aria-label="Emojis fréquents"></div>
@@ -331,7 +332,7 @@ details.carte > .corps { padding: 0 14px 12px; }
 const $ = (s) => document.querySelector(s);
 const enc = encodeURIComponent;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const FIELDS = ["titre", "badge", "bandeau_label", "bandeau", "label_a", "label_b", "numero", "emoji"];
+const FIELDS = ["titre", "badge", "bandeau_label", "bandeau", "label_a", "label_b", "numero", "emoji", "liste"];
 const CHECKS = ["guillemets", "fleche", "miroir", "detourer"];
 const EMOJIS = ["😱", "🤯", "🔥", "😂", "😡", "💰", "❌", "✅", "👀", "💯"];
 const ASTUCES = ["3 à 5 mots suffisent : le titre doit se lire en tout petit.",
@@ -599,7 +600,7 @@ $("#poignees").addEventListener("pointerdown", (e) => {
 });
 
 const LABELS = { titre: "Titre", numero: "Numéro", badge: "Badge", bandeau: "Bandeau (en bas)", label_a: "Étiquette 1",
-                 label_b: "Étiquette 2", bandeau_label: "Bandeau : étiquette" };
+                 label_b: "Étiquette 2", bandeau_label: "Bandeau : étiquette", liste: "Liste" };
 function showFields() {
   const t = tpl();
   $("#nom-modele").textContent = "· " + t.name;

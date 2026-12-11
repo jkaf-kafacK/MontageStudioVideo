@@ -188,9 +188,11 @@ TEMPLATES = {
                      "gourmands (la couleur du badge remplace l'orange).",
              "fields": ["titre", "bandeau"], "labels": {"bandeau": "Nom de la chaîne"},
              "example": {"titre": "Les meilleurs conseils en cuisine", "bandeau": "Le vlog du pâtissier"}},
-    "moodboard": {"name": "Moodboard · collage", "ico": "🛍", "images": 2,
-                  "sources": ["Image principale", "Deuxième image"],
-                  "desc": "Quatre cases de photos façon moodboard, un titre manuscrit au centre : mode, shopping, déco.",
+    "moodboard": {"name": "Moodboard · collage", "ico": "🛍", "images": 4,
+                  "sources": ["Grande case (au centre)", "Case de droite (ou du bas)", "Petite case en haut à gauche",
+                              "Petite case en bas à gauche (ou en haut à droite)"],
+                  "desc": "Quatre cases de photos façon moodboard (une image par case), un titre manuscrit au centre : "
+                          "mode, shopping, déco.",
                   "fields": ["titre"],
                   "example": {"titre": "Shopping des soldes"}},
     "affiche": {"name": "Affiche · titre centré", "ico": "🅰", "images": 1,
@@ -2058,23 +2060,27 @@ def _blog(s, W, H, u, srcs):
 
 
 def _moodboard(s, W, H, u, srcs):
+    """Une image par case : 1 = grande case, 2 = case de droite (du bas en vertical), 3 et 4 = petites cases.
+    Une petite case sans image reprend un morceau de la 1re ou de la 2e image (comme avant)."""
     v = _v(W, H)
     a, fa = M._pick(srcs, 0)
     b, fb = M._pick(srcs, 1) if len(srcs) > 1 else (a, fa)
+    c3 = M._pick(srcs, 2) if len(srcs) > 2 else None
+    c4 = M._pick(srcs, 3) if len(srcs) > 3 else None
     if s["miroir"]:
         (a, fa), (b, fb) = (b, fb), (a, fa)
+    small1 = c3 or (_part(_flat(b), (0, 0, 0.6, 0.6)), None)
+    small2 = c4 or (_part(_flat(a), (0.4, 0.4, 1, 1)), None)
     c = Image.new("RGBA", (W, H), (246, 246, 246, 255))
     g = max(2, int(u * 4))
     if not v:
         x1, x2 = int(W * 0.27), int(W * 0.66)
-        tiles = [(_part(_flat(b), (0, 0, 0.6, 0.6)), None, (0, 0, x1, H // 2)),
-                 (_part(_flat(a), (0.4, 0.4, 1, 1)), None, (0, H // 2, x1, H)),
+        tiles = [(*small1, (0, 0, x1, H // 2)), (*small2, (0, H // 2, x1, H)),
                  (a, fa, (x1, 0, x2, H)), (b, fb, (x2, 0, W, H))]
         tb = (W * 0.18, H * 0.3, W * 0.82, H * 0.66)
     else:
         y1, y2 = int(H * 0.3), int(H * 0.68)
-        tiles = [(_part(_flat(b), (0, 0, 0.6, 0.6)), None, (0, 0, W // 2, y1)),
-                 (_part(_flat(a), (0.4, 0.4, 1, 1)), None, (W // 2, 0, W, y1)),
+        tiles = [(*small1, (0, 0, W // 2, y1)), (*small2, (W // 2, 0, W, y1)),
                  (a, fa, (0, y1, W, y2)), (b, fb, (0, y2, W, H))]
         tb = (W * 0.06, H * 0.36, W * 0.94, H * 0.6)
     for im, f, (x0, y0, x1_, y1_) in tiles:

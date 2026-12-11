@@ -148,8 +148,10 @@ def background(spec: dict, with_text: bool) -> dict:
         from . import miniature_samples
         s["images"] = miniature_samples.images_for(s["modele"])
     if not with_text:
+        keep = set(miniature.TEMPLATES[s["modele"]].get("garder", []))   # champs qui font partie du dessin
         for f in miniature.FIELDS:
-            s[f] = ""
+            if f not in keep:
+                s[f] = ""
         s["calques"] = []
     img = miniature.render(s)
     if not licence.allowed("miniature"):
@@ -453,7 +455,8 @@ def _project_file(name: str) -> Path:
 
 def config() -> dict:
     t = {k: {"name": v["name"], "ico": v["ico"], "images": v.get("images", 1), "fields": v.get("fields", []),
-             "style": v.get("style", ""), "example": v.get("example", {}), "labels": v.get("labels", {})} for k, v in miniature.TEMPLATES.items()}
+             "style": v.get("style", ""), "example": v.get("example", {}), "labels": v.get("labels", {}),
+             "garder": v.get("garder", [])} for k, v in miniature.TEMPLATES.items()}
     return {"formats": {k: [list(r) for r in v] for k, v in FORMATS.items()}, "fonts": fonts(),
             "system_fonts": SYSTEM_FONTS, "allowed": licence.allowed("miniature"), "charte": miniature.load_charte(),
             "palettes": miniature.PALETTES, "templates": t, "edition": edition.edition(),

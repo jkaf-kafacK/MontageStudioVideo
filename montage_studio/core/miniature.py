@@ -15,7 +15,7 @@ gros plan (texte énorme, flèche, emoji), avant / après, classement (« TOP 5 
   * « 3 variantes » : couleurs et côté différents, pour la fonction « Tester et comparer » de YouTube ;
   * « ma charte » : couleurs, police et logo enregistrés (CHARTE_FILE), appliqués à chaque ouverture de la page.
 Modèles ajoutés ensuite : gaming (néon, webcam dans un rond), cuisine, finance, vlog, puis d'autres (20 ici) ; la
-bibliothèque core/miniature_library.py en ajoute 39 : 59 modèles en 7 catégories (STYLES).
+bibliothèque core/miniature_library.py en ajoute 39 et core/miniature_foot.py 2 (football) : 61 modèles en 7 catégories (STYLES).
 
 Extra de FilCutPush Pro (licence « miniature ») : sans lui, l'aperçu porte un filigrane et la création est refusée.
 """
@@ -159,7 +159,8 @@ DEFAULTS = {"modele": "podcast", "format": "16:9", "images": [], "accent": PALET
             "titre_taille": 1.0, "titre_dx": 0.0, "titre_dy": 0.0, "titre_angle": 0.0, "titre_couleur": "",
             "contour_couleur": "#000000", "contour": 1.0, "lueur": "", "majuscules": True,
             "luminosite": 1.0, "contraste": 1.0, "saturation": 1.0, "cadre": "", "cadre_epaisseur": 0.0,
-            "calques": []}
+            "calques": [],
+            "liste": ""}                        # liste multiligne (matchs du jour : un match par ligne)
 NUMS = {"titre_taille": (0.4, 2.0), "titre_dx": (-45.0, 45.0), "titre_dy": (-45.0, 45.0), "titre_angle": (-30.0, 30.0),
         "contour": (0.0, 3.0), "luminosite": (0.4, 1.8), "contraste": (0.4, 1.8), "saturation": (0.0, 2.0),
         "cadre_epaisseur": (0.0, 6.0)}
@@ -193,6 +194,7 @@ def normalize(spec: dict | None) -> dict:
         s["police"] = TITLE_FONT
     for f in FIELDS:
         s[f] = str(s[f] or "")[:200]
+    s["liste"] = "\n".join(str(s["liste"] or "").splitlines()[:16])[:1200]
     s["logo"] = str(s["logo"] or "")
     if s["logo_pos"] not in LOGO_POS:
         s["logo_pos"] = DEFAULTS["logo_pos"]
@@ -228,7 +230,7 @@ def normalize(spec: dict | None) -> dict:
                        "couleur": _color(c.get("couleur"), "#FFFFFF"), "contour": bool(c.get("contour", True))})
     s["calques"] = layers
     imgs = []
-    for it in (s["images"] or [])[:2]:
+    for it in (s["images"] or [])[:MAX_IMAGES]:
         if isinstance(it, str):
             it = {"path": it}
         if isinstance(it, dict) and str(it.get("path") or "").strip():
@@ -793,6 +795,9 @@ def _cutout_scene(canvas: Image.Image, person: Image.Image, cx: float, height: f
 
 
 # --------------------------------------------------------------------------- modèles
+
+MAX_IMAGES = 4   # images sources d'un modèle (le moodboard en a 4, la plupart 1 ou 2)
+
 
 def _pick(srcs: list, i: int):
     """(image, visage principal) de la source i, ou une image grise."""
@@ -1639,11 +1644,14 @@ RENDERERS = {"podcast": _podcast, "choc": _choc, "avant_apres": _avant_apres, "t
              "reaction_sujet": _reaction_sujet, "note": _note, "collage": _collage, "minimaliste": _minimaliste,
              "probleme_solution": _probleme_solution, "survie": _survie}
 
-# Bibliothèque : 39 modèles de plus (core/miniature_library.py), 59 en tout
-from . import miniature_library  # noqa: E402
+# Bibliothèque : 39 modèles de plus (core/miniature_library.py) et 2 pour le football (core/miniature_foot.py),
+# 61 en tout
+from . import miniature_foot, miniature_library  # noqa: E402
 
 TEMPLATES.update(miniature_library.TEMPLATES)
 RENDERERS.update(miniature_library.RENDERERS)
+TEMPLATES.update(miniature_foot.TEMPLATES)
+RENDERERS.update(miniature_foot.RENDERERS)
 CUTOUT |= miniature_library.CUTOUT
 STYLE_NAMES = {"viral": "🔥 Viral", "gaming": "🎮 Gaming", "tuto": "🎓 Tuto & tech", "business": "💼 Business",
                "actu": "📰 Actu & docu", "lifestyle": "🌿 Lifestyle", "minimaliste": "◻ Minimaliste"}
@@ -1653,7 +1661,8 @@ STYLES = {"viral": ["podcast", "choc", "versus", "horreur", "mot_geant", "defi",
           "tuto": ["tuto", "probleme_solution", "avant_apres", "note", "tech", "unboxing", "checklist", "code",
                    "tableau_noir", "espace"],
           "business": ["finance", "interview", "business", "crypto"],
-          "actu": ["alerte", "journal", "documentaire", "enquete", "chiffre_geant", "debat", "fait_divers"],
+          "actu": ["alerte", "journal", "documentaire", "enquete", "chiffre_geant", "debat", "fait_divers",
+                   "matchs", "score"],
           "lifestyle": ["vlog", "cuisine", "carte_postale", "sport", "beaute", "magazine", "musique", "visite",
                         "motivation", "blog", "moodboard", "manuscrit"],
           "minimaliste": ["minimaliste", "bicolore", "calme", "affiche"]}

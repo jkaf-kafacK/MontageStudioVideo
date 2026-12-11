@@ -171,8 +171,9 @@ FOR_TEMPLATE = {
     "magazine": ["personne"], "musique": ["ville"], "retro": ["ville"], "tier_list": ["personne", "personne2"],
     "boss": ["personne"], "bicolore": ["plat"], "calme": ["paysage"],
     "pop": ["personne"], "debat": ["personne", "personne2"], "visite": ["ville", "personne2"], "fait_divers": ["personne", "ville"],
-    "motivation": ["personne2"], "blog": ["plat"], "moodboard": ["ville", "personne2"], "affiche": ["plat"],
+    "motivation": ["personne2"], "blog": ["plat"], "moodboard": ["ville", "personne2", "paysage", "produit"], "affiche": ["plat"],
     "manuscrit": ["personne2"],
+    "matchs": ["paysage"], "score": ["personne"],
 }
 
 

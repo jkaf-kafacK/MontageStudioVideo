@@ -113,9 +113,9 @@ def test_variantes_pour_le_test_a_b():
 
 def test_reglages_invalides_remplaces():
     s = miniature.normalize({"modele": "inconnu", "format": "4:3", "accent": "rouge", "police": "../../x.ttf",
-                             "images": [{"path": "a"}, {"path": "b"}, {"path": "c"}], "titre": "x" * 999})
+                             "images": [{"path": p} for p in "abcdef"], "titre": "x" * 999})
     assert s["modele"] == "podcast" and s["format"] == "16:9" and s["accent"] == miniature.DEFAULTS["accent"]
-    assert s["police"] == miniature.TITLE_FONT and len(s["images"]) == 2 and len(s["titre"]) == 200
+    assert s["police"] == miniature.TITLE_FONT and len(s["images"]) == miniature.MAX_IMAGES == 4 and len(s["titre"]) == 200
 
 
 def test_api_verrou_sans_pro(client):
@@ -181,7 +181,7 @@ def test_logo_dessine_dans_le_coin_choisi():
 def test_nouveaux_modeles_listes():
     for key in ("gaming", "cuisine", "finance", "vlog"):
         assert key in miniature.TEMPLATES and key in miniature.RENDERERS
-    assert len(miniature.TEMPLATES) == 59
+    assert len(miniature.TEMPLATES) == 61
     for key in ("versus", "horreur", "mot_geant", "defi", "reaction_sujet", "note", "collage", "minimaliste",
                 "probleme_solution"):
         tpl = miniature.TEMPLATES[key]
@@ -190,13 +190,13 @@ def test_nouveaux_modeles_listes():
             assert len(tpl["sources"]) == 2                        # libellés des deux images dans la page
 
 
-def test_bibliotheque_de_59_modeles():
-    """59 modèles complets, chacun dans une des 7 catégories, avec un dessin, une illustration et un rôle d'exemple."""
+def test_bibliotheque_de_61_modeles():
+    """61 modèles complets, chacun dans une des 7 catégories, avec un dessin, une illustration et un rôle d'exemple."""
     from core import miniature_examples, miniature_library, miniature_samples
     T = miniature.TEMPLATES
-    assert len(T) == 59 and len(miniature_library.TEMPLATES) == 39 and set(T) == set(miniature.RENDERERS)
-    assert sum(len(k) for k in miniature.STYLES.values()) == 59 and set(miniature.STYLES) == set(miniature.STYLE_NAMES)
-    assert len({t["name"] for t in T.values()}) == 59                         # noms distincts dans la galerie
+    assert len(T) == 61 and len(miniature_library.TEMPLATES) == 39 and set(T) == set(miniature.RENDERERS)
+    assert sum(len(k) for k in miniature.STYLES.values()) == 61 and set(miniature.STYLES) == set(miniature.STYLE_NAMES)
+    assert len({t["name"] for t in T.values()}) == 61                         # noms distincts dans la galerie
     for key, tpl in T.items():
         assert tpl["style"] in miniature.STYLE_NAMES and tpl["desc"] and tpl["ico"], key
         assert set(tpl["example"]) <= set(miniature.DEFAULTS) and set(tpl["fields"]) <= set(miniature.DEFAULTS), key
@@ -417,3 +417,70 @@ def test_exemples_sans_media_message_clair(monkeypatch):
     from core import miniature_examples
     with pytest.raises(ValueError, match="Aucune vidéo"):
         miniature_examples.build()
+
+
+def test_moodboard_une_image_par_case(tmp_path):
+    """Moodboard · collage : 4 images différentes, une par case (et plus 2 images dont 2 cases sont des morceaux)."""
+    tpl = miniature.TEMPLATES["moodboard"]
+    assert tpl["images"] == 4 and len(tpl["sources"]) == 4 and miniature.MAX_IMAGES >= 4
+    couleurs = [(220, 30, 30), (30, 180, 40), (30, 60, 220), (240, 200, 20)]
+    imgs = []
+    for i, c in enumerate(couleurs):
+        p = tmp_path / f"c{i}.png"
+        Image.new("RGB", (400, 300), c).save(p)
+        imgs.append({"path": str(p)})
+
+    def proche(px, c):
+        return all(abs(a - b) < 40 for a, b in zip(px[:3], c))
+
+    # 16:9 : petites cases à gauche (3 en haut, 4 en bas), grande case au centre (1), case de droite (2)
+    im = miniature.render({"modele": "moodboard", "format": "16:9", "titre": "", "images": imgs}, scale=0.25, ss=1)
+    W, H = im.size
+    for (x, y), c in zip([(0.62, 0.1), (0.9, 0.9), (0.1, 0.1), (0.1, 0.9)], couleurs):
+        assert proche(im.getpixel((int(W * x), int(H * y))), c), (x, y, im.getpixel((int(W * x), int(H * y))))
+    # 9:16 : petites cases en haut (3 à gauche, 4 à droite), grande case au milieu (1), case du bas (2)
+    im = miniature.render({"modele": "moodboard", "format": "9:16", "titre": "", "images": imgs}, scale=0.25, ss=1)
+    W, H = im.size
+    for (x, y), c in zip([(0.5, 0.33), (0.5, 0.95), (0.1, 0.1), (0.9, 0.1)], couleurs):
+        assert proche(im.getpixel((int(W * x), int(H * y))), c), (x, y, im.getpixel((int(W * x), int(H * y))))
+    # avec 2 images seulement : les petites cases reprennent un morceau des deux premières (ancien rendu)
+    im = miniature.render({"modele": "moodboard", "format": "16:9", "titre": "", "images": imgs[:2]}, scale=0.25, ss=1)
+    W, H = im.size
+    assert proche(im.getpixel((int(W * 0.1), int(H * 0.1))), couleurs[1])
+    assert proche(im.getpixel((int(W * 0.1), int(H * 0.9))), couleurs[0])
+
+
+def test_logos_des_clubs_trouves_par_leur_nom():
+    """Matchs du jour / Score : le logo de chaque équipe est cherché dans la médiathèque d'après son nom."""
+    from core import miniature_foot as F
+    (paths.MEDIA_DIR / "logos").mkdir()
+    for name in ("logos/psv.png", "porto.png", "barca_1.png", "real.png", "Nottingham.png", "Screenshot 2026.png"):
+        Image.new("RGB", (60, 60), (200, 0, 0)).save(paths.MEDIA_DIR / name)
+    files = F._logo_files()
+    trouve = lambda t: (F.find_logo(t, files) or Path("—")).name               # noqa: E731
+    assert trouve("PSV Eindhoven") == "psv.png" and trouve("FC Porto") == "porto.png"
+    assert trouve("Barcelona") == "barca_1.png"                                   # surnom (barça)
+    assert trouve("Nottingham Forest") == "Nottingham.png"
+    assert trouve("Real Madrid") == "real.png" and trouve("Real Betis") == "—"     # « real » seul : Real Madrid
+    assert trouve("Como") == "—" and trouve("Screenshot") == "—"
+    assert F._matches("Real Betis vs Como\n\n• Liverpool - FC Porto\nArsenal contre Real Madrid\nSeul") == [
+        ("Real Betis", "Como"), ("Liverpool", "FC Porto"), ("Arsenal", "Real Madrid"), ("Seul", "")]
+
+
+@pytest.mark.parametrize("fmt", ["9:16", "16:9", "1:1"])
+def test_modeles_matchs_du_jour_et_score(fmt):
+    from core import miniature_samples
+    Image.new("RGB", (80, 80), (0, 160, 0)).save(paths.MEDIA_DIR / "liverpool.png")
+    liste = "\n".join(f"Équipe {i} vs Liverpool" for i in range(12))
+    spec = {"modele": "matchs", "format": fmt, "titre": "Today's *matches*", "bandeau": "Mercredi · 09.12.2026",
+            "liste": liste, "images": miniature_samples.images_for("matchs")}
+    a = miniature.render(spec, scale=0.25, ss=1)
+    b = miniature.render({**spec, "liste": "Équipe 1 vs Liverpool"}, scale=0.25, ss=1)
+    assert a.size == b.size and a.tobytes() != b.tobytes()                       # une ligne par match
+    s = miniature.normalize({"modele": "matchs", "liste": "\n".join(["A vs B"] * 40)})
+    assert len(s["liste"].splitlines()) == 16                                       # liste bornée
+    sc = miniature.render({"modele": "score", "format": fmt, "label_a": "Liverpool", "label_b": "Como",
+                           "titre": "3 - 0", "badge": "Salah 12' · Núñez 50'", "images": []}, scale=0.25, ss=1)
+    sc2 = miniature.render({"modele": "score", "format": fmt, "label_a": "Liverpool", "label_b": "Como",
+                            "titre": "1 - 1", "badge": "", "images": []}, scale=0.25, ss=1)
+    assert sc.tobytes() != sc2.tobytes()
