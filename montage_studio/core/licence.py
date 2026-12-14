@@ -5,7 +5,7 @@ et jusqu'à quand (vide : licence permanente). Seul le vendeur, avec sa clé pri
 créer ; l'application ne contient que la clé publique.
 
 Les extras de la version pro (FEATURES : éditeur vidéo, export 4K, export en série, export vers Premiere Pro et
-DaVinci Resolve, miniatures Pro, Shorts automatiques)
+DaVinci Resolve, miniatures Pro, Shorts automatiques, traduction calée sur la voix, son en deux passes)
 demandent l'édition pro ET une licence active. Le reste de FilCutPush fonctionne sans licence.
 
 Limite : FilCutPush est écrit en Python, dont le code se lit et se modifie ; la clé décourage la copie sans l'empêcher
@@ -33,6 +33,8 @@ FEATURES = {
     "nle": "L'export vers Premiere Pro et DaVinci Resolve",
     "miniature": "Le créateur de miniatures Pro (modèles de tendance)",
     "shorts": "La création automatique de Shorts à partir d'une vidéo longue",
+    "traduction": "Le calage d'une traduction sur la voix",
+    "son": "La normalisation du son en deux passes",
 }
 
 

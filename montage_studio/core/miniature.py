@@ -167,6 +167,8 @@ NUMS = {"titre_taille": (0.4, 2.0), "titre_dx": (-45.0, 45.0), "titre_dy": (-45.
 LAYER_TYPES = ("texte", "emoji", "image")
 MAX_LAYERS = 12
 _TITLE = threading.local()      # titre et réglages du rendu en cours dans ce fil (lus par _text)
+_REC = threading.local()        # rendu en calques en cours dans ce fil : éléments collés par _paste mis de côté
+MAX_OBJECTS = 24                # éléments d'un modèle rendus en calques séparés (les suivants restent dans le fond)
 
 _examples_job: dict = {"etat": "rien", "progress": 0.0, "message": "", "erreur": ""}
 _sources: dict[str, tuple] = {}
@@ -423,7 +425,20 @@ def _rgb(hexa: str) -> tuple[int, int, int]:
 
 
 def _paste(canvas: Image.Image, im: Image.Image, x: float, y: float, shadow: float = 0.0) -> None:
-    """Colle un élément RGBA en (x, y), avec une ombre portée douce (shadow = taille en px)."""
+    """Colle un élément RGBA en (x, y), avec une ombre portée douce (shadow = taille en px).
+    Pendant un rendu en calques (render_layers), l'élément collé sur la miniature est mis de côté au lieu d'être
+    dessiné : il deviendra un calque à part dans le studio."""
+    rec = getattr(_REC, "on", None)
+    if rec is not None and canvas.size == rec["size"]:
+        k = rec["n"]
+        rec["n"] += 1
+        if k not in rec["skip"] and len(rec["items"]) < MAX_OBJECTS:
+            rec["items"].append((k, im, x, y, shadow))
+            return
+    _draw_paste(canvas, im, x, y, shadow)
+
+
+def _draw_paste(canvas: Image.Image, im: Image.Image, x: float, y: float, shadow: float = 0.0) -> None:
     x, y = round(x), round(y)
     if shadow:
         sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
@@ -653,6 +668,7 @@ def _pill(text: str, h: float, fill: str, ink: str = "#FFFFFF", radius: float = 
     for s, c in segs:
         d.text((x, (h + cap) / 2), s, font=font, fill=c, anchor="ls")
         x += font.getlength(s)
+    img.info["calque"] = "Étiquette"
     return img
 
 
@@ -667,7 +683,9 @@ def _arrow(length: float, thick: float, color: str, angle: float) -> Image.Image
     d.rectangle((0, cy - T / 2, L - head * 0.9, cy + T / 2), fill=color)
     d.polygon([(L - head * 1.05, 0), (L - 1, cy), (L - head * 1.05, head - 1)], fill=color)
     img = outline(img, max(2, int(T * 0.22)))
-    return img.rotate(angle, Image.BICUBIC, expand=True)
+    img = img.rotate(angle, Image.BICUBIC, expand=True)
+    img.info["calque"] = "Flèche"
+    return img
 
 
 def _emoji(emoji: str, size: float, angle: float = 0) -> Image.Image | None:
@@ -680,7 +698,9 @@ def _emoji(emoji: str, size: float, angle: float = 0) -> Image.Image | None:
         return None                                     # police emoji absente : la miniature se fait sans
     k = size / max(im.size)
     im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
-    return im.rotate(angle, Image.BICUBIC, expand=True) if angle else im
+    im = im.rotate(angle, Image.BICUBIC, expand=True) if angle else im
+    im.info["calque"] = "Emoji"
+    return im
 
 
 def _backdrop(canvas: Image.Image, cx: float, color: str, behind: Image.Image | None = None) -> None:
@@ -762,8 +782,9 @@ def _put_person(canvas: Image.Image, person: Image.Image, cx: float, height: flo
         ap[-n:] *= np.linspace(1, 0, n)[:, None]
         p.putalpha(Image.fromarray(ap.astype(np.uint8), "L"))
     x0, y0 = cx - p.width / 2, (H if bottom is None else bottom) - p.height + height * 0.02
-    _alpha_at(canvas, glow, round(x0), round(y0))
-    _alpha_at(canvas, _pop(p), round(x0), round(y0))
+    glow.alpha_composite(_pop(p))                        # lueur + personne : un seul élément (un calque au studio)
+    glow.info["calque"] = "Personne"
+    _paste(canvas, glow, round(x0), round(y0))
 
 
 def _edge(img: Image.Image, px: int) -> Image.Image:
@@ -1675,7 +1696,13 @@ for _style, _keys in STYLES.items():
 
 def _watermark(im: Image.Image) -> Image.Image:
     """Filigrane « APERÇU · FILCUTPUSH PRO » de l'aperçu sans licence."""
-    W, H = im.size
+    out = im.convert("RGBA")
+    out.alpha_composite(watermark_layer(*im.size))
+    return out.convert("RGB")
+
+
+def watermark_layer(W: int, H: int) -> Image.Image:
+    """Le filigrane seul (RGBA transparent), à poser aussi sur les objets d'un modèle rendus en calques."""
     side = int((W * W + H * H) ** 0.5)
     layer = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -1686,19 +1713,21 @@ def _watermark(im: Image.Image) -> Image.Image:
         for x in range(-step + (row % 2) * step // 2, side, step):
             d.text((x, y), txt, font=f, fill=(255, 255, 255, 70), stroke_width=1, stroke_fill=(0, 0, 0, 50))
     layer = layer.rotate(28, Image.BICUBIC)
-    out = im.convert("RGBA")
-    out.alpha_composite(layer.crop(((side - W) // 2, (side - H) // 2, (side - W) // 2 + W, (side - H) // 2 + H)))
-    return out.convert("RGB")
+    return layer.crop(((side - W) // 2, (side - H) // 2, (side - W) // 2 + W, (side - H) // 2 + H))
 
 
 def render(spec: dict, scale: float = 1.0, ss: int = SS, cutout: bool = True) -> Image.Image:
     """La miniature (RGB) ; scale < 1 pour un aperçu plus rapide ; cutout=False : jamais de détourage IA (vignettes
     d'exemple)."""
+    return _draw(_prepare(spec, scale, ss, cutout))
+
+
+def _prepare(spec: dict, scale: float = 1.0, ss: int = SS, cutout: bool = True) -> dict:
+    """Réglages et images sources (détourées si besoin) d'un rendu : préparés une fois, dessinés une ou plusieurs fois."""
     s = normalize(spec)
     bw, bh = SIZES[s["format"]]
     ow, oh = max(16, round(bw * scale)), max(16, round(bh * scale))
     W, H = ow * ss, oh * ss
-    u = min(W, H) / 720
     if cutout and s["modele"] in ALWAYS_CUTOUT:
         s["detourer"] = True
     if cutout and s["detourer"] and s["modele"] in CUTOUT and s["images"]:
@@ -1709,9 +1738,15 @@ def render(spec: dict, scale: float = 1.0, ss: int = SS, cutout: bool = True) ->
         srcs = [_source(it["path"], it["t"]) for it in s["images"]]
     if (s["luminosite"], s["contraste"], s["saturation"]) != (1.0, 1.0, 1.0):
         srcs = [(_adjust(im, s), f) for im, f in srcs]
+    return {"s": s, "W": W, "H": H, "ow": ow, "oh": oh, "ss": ss, "srcs": srcs}
+
+
+def _draw(p: dict) -> Image.Image:
+    s, W, H, ow, oh = dict(p["s"]), p["W"], p["H"], p["ow"], p["oh"]
+    u = min(W, H) / 720
     _TITLE.d = {"s": s, "W": W, "H": H, "u": u}
     try:
-        img = RENDERERS[s["modele"]](s, W, H, u, srcs)
+        img = RENDERERS[s["modele"]](s, W, H, u, list(p["srcs"]))
     finally:
         _TITLE.d = {}
     for layer in s["calques"]:
@@ -1722,6 +1757,147 @@ def render(spec: dict, scale: float = 1.0, ss: int = SS, cutout: bool = True) ->
         b = max(1, round(s["cadre_epaisseur"] / 100 * min(W, H) * 3))
         ImageDraw.Draw(img).rectangle((b // 2, b // 2, W - 1 - b // 2, H - 1 - b // 2), outline=_rgb(s["cadre"]), width=b)
     return img.convert("RGB").resize((ow, oh), Image.LANCZOS)
+
+
+def _object_layer(item: tuple, ss: int) -> dict | None:
+    """Un élément mis de côté (flèche, étiquette, emoji, personne détourée…) dessiné seul, avec son ombre, à la taille
+    de la miniature. Son origine tombe sur un pixel de la miniature : posé sur le fond, il redonne le même dessin."""
+    k, im, x, y, shadow = item
+    x, y = round(x), round(y)
+    pad = math.ceil(shadow * 3) + 2 * ss + 4                   # ombre floutée et décalée, noyau de la réduction
+    x0, y0 = (x - pad) // ss * ss, (y - pad) // ss * ss
+    w = -(-(x + im.width + pad - x0) // ss) * ss
+    h = -(-(y + im.height + pad - y0) // ss) * ss
+    big = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    _draw_paste(big, im, x - x0, y - y0, shadow)
+    small = big.resize((w // ss, h // ss), Image.LANCZOS)
+    box = small.getchannel("A").point(lambda a: 255 if a > 2 else 0).getbbox()
+    if not box:
+        return None
+    opaque = im.mode != "RGBA" or im.getchannel("A").getextrema()[0] == 255
+    name = im.info.get("calque") or ("Image" if opaque else "Élément")
+    return {"ks": [k], "im": small.crop(box), "x": x0 // ss + box[0], "y": y0 // ss + box[1], "name": name}
+
+
+def _group(layers: list[dict]) -> list[dict]:
+    """Un élément collé juste après un autre et tout entier dedans (photo dans son cadre, étiquette sur la photo)
+    fait partie de lui : un seul calque, qui se déplace d'un bloc."""
+    out: list[dict] = []
+    for lay in layers:
+        host = out[-1] if out else None
+        if host and host["x"] - 2 <= lay["x"] and host["y"] - 2 <= lay["y"]                 and lay["x"] + lay["im"].width <= host["x"] + host["im"].width + 2                 and lay["y"] + lay["im"].height <= host["y"] + host["im"].height + 2:
+            im = host["im"].copy()
+            _alpha_at(im, lay["im"], lay["x"] - host["x"], lay["y"] - host["y"])
+            host["im"] = im
+            host["ks"] += lay["ks"]
+            if lay["name"] == "Image" or host["name"] == "Image":
+                host["name"] = "Image"
+            continue
+        out.append(lay)
+    return out
+
+
+def _lift(bg: Image.Image, layers: list[dict], want: np.ndarray) -> np.ndarray:
+    """Pose les calques sur le fond, du plus bas au plus haut, et renvoie l'image obtenue (int16, RGB). Ce que le
+    modèle dessine sur un élément après l'avoir collé (dégradé, vignettage, fil d'une punaise…) est repris dans le
+    calque : sa couleur est tirée de la miniature d'origine (`want`) là où il est assez opaque et où aucun calque
+    plus haut ne le recouvre. Il garde ainsi son aspect exact, à sa place comme une fois déplacé."""
+    Hh, Ww = want.shape[:2]
+
+    def box(lay: dict) -> tuple[int, int, int, int]:
+        return (max(0, lay["x"]), max(0, lay["y"]), min(Ww, lay["x"] + lay["im"].width),
+                min(Hh, lay["y"] + lay["im"].height))
+
+    def rgba(lay: dict, b: tuple) -> np.ndarray:
+        x0, y0, x1, y1 = b
+        return np.asarray(lay["im"].convert("RGBA"), np.float32)[y0 - lay["y"]:y1 - lay["y"], x0 - lay["x"]:x1 - lay["x"]]
+
+    # du plus haut au plus bas : ce que chaque calque doit redonner une fois ceux du dessus posés (la part de leurs
+    # bords et ombres légères est retirée de la miniature d'origine) ; zone qu'ils recouvrent nettement
+    target = want.astype(np.float32)
+    covered = np.zeros((Hh, Ww), bool)
+    goals = []
+    for lay in reversed(layers):
+        x0, y0, x1, y1 = b = box(lay)
+        if x1 <= x0 or y1 <= y0:
+            goals.append(None)
+            continue
+        goals.append((target[y0:y1, x0:x1].copy(), covered[y0:y1, x0:x1].copy()))
+        sub = rgba(lay, b)
+        a = sub[..., 3:4] / 255.0
+        light = a < 0.3
+        peeled = (target[y0:y1, x0:x1] - a * sub[..., :3]) / np.maximum(1 - a, 0.7)
+        target[y0:y1, x0:x1] = np.where(light, peeled, target[y0:y1, x0:x1])
+        covered[y0:y1, x0:x1] |= ~light[..., 0]
+    goals.reverse()
+    comp = np.asarray(bg.convert("RGB"), np.float32).copy()
+    for lay, goal in zip(layers, goals):
+        if goal is None:
+            continue
+        x0, y0, x1, y1 = box(lay)
+        ref, cov = goal
+        arr = np.asarray(lay["im"].convert("RGBA"), np.float32).copy()
+        sub = arr[y0 - lay["y"]:y1 - lay["y"], x0 - lay["x"]:x1 - lay["x"]]
+        a = sub[..., 3:4] / 255.0
+        under = comp[y0:y1, x0:x1]
+        # ombre et bords légers : même couleur, transparence ajustée (une ombre que le modèle a recouverte s'efface)
+        light = (a[..., 0] > 0) & (a[..., 0] < 0.3) & ~cov
+        dc = sub[..., :3] - under
+        den = (dc * dc).sum(-1)
+        fit = np.clip(((ref - under) * dc).sum(-1) / np.maximum(den, 1.0), 0, a[..., 0])
+        sub[..., 3] = np.where(light & (den > 300), fit * 255, sub[..., 3])
+        a = sub[..., 3:4] / 255.0
+        m = (a[..., 0] >= 0.3) & ~cov
+        solved = np.clip((ref - (1 - a) * under) / np.maximum(a, 0.3), 0, 255)
+        sub[..., :3][m] = solved[m]
+        comp[y0:y1, x0:x1] = sub[..., :3] * a + under * (1 - a)
+        lay["im"] = Image.fromarray(arr.round().astype(np.uint8), "RGBA")
+    return comp.round().astype(np.int16)
+
+
+def render_layers(spec: dict, cutout: bool = True) -> tuple[Image.Image, list[dict]]:
+    """La miniature en calques pour le studio : le fond (RGB) et les éléments collés par-dessus (flèches, étiquettes,
+    emojis, personnes détourées, photos encadrées…), chacun en RGBA avec sa place (x, y) en pixels du fond, du plus
+    bas au plus haut. Un élément recouvert ensuite par le dessin du modèle (dégradé, texte du fond…) changerait
+    d'aspect une fois au-dessus : il reste dans le fond. Le fond et ses calques redonnent la miniature d'origine."""
+    p = _prepare(spec, cutout=cutout)
+    ref = _draw(p)
+    want = np.asarray(ref, np.int16)
+    skip: set[int] = set()
+    for _round in range(4):
+        rec = {"size": (p["W"], p["H"]), "n": 0, "skip": skip, "items": []}
+        _REC.on = rec
+        try:
+            bg = _draw(p)
+        finally:
+            _REC.on = None
+        layers = _group([lay for it in rec["items"] if (lay := _object_layer(it, p["ss"]))])
+        layers = [lay for lay in layers if lay["x"] < bg.width and lay["y"] < bg.height
+                  and lay["x"] + lay["im"].width > 0 and lay["y"] + lay["im"].height > 0]
+        if not layers:
+            return (bg, []) if not rec["items"] else (ref, [])
+        comp = _lift(bg, layers, want)
+        diff = np.abs(comp - want).max(axis=2)
+        bad = set()
+        for lay in layers:
+            x0, y0 = max(0, lay["x"]), max(0, lay["y"])
+            zone = diff[y0:lay["y"] + lay["im"].height, x0:lay["x"] + lay["im"].width]
+            if zone.size and (zone.mean() > 2.0 or int((zone > 40).sum()) > 20):   # un trait dessiné dessus suffit
+                bad.update(lay["ks"])
+        if not bad:
+            if diff.mean() > 1.0:                                  # écart hors des éléments : on garde le dessin entier
+                return ref, []
+            total = {n: sum(1 for x in layers if x["name"] == n) for n in {x["name"] for x in layers}}
+            count: dict[str, int] = {}
+            for lay in layers:
+                n = lay["name"]
+                count[n] = count.get(n, 0) + 1
+                if total[n] > 1:
+                    lay["name"] = f"{n} {count[n]}"
+                del lay["ks"]
+            return bg, layers
+        skip |= bad
+    return ref, []
 
 
 def _adjust(im: Image.Image, s: dict) -> Image.Image:

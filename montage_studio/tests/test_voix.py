@@ -306,7 +306,7 @@ def test_tous_les_textes_affiches_sont_traduits():
     for f in ["app.py", "core/batch.py", "core/render.py", "core/voice.py", "core/ranking.py", "core/screenrec.py",
               "core/share.py", "core/denoise.py", "core/capture_unix.py", "core/scenecut.py",
               "core/splitscreen.py", "core/floatbar.py", "core/barapi.py", "core/djdeck.py",
-              "core/separation.py", "core/keying.py",
+              "core/separation.py", "core/keying.py", "core/interprete.py",
               "core/stabilize.py", "core/timeline.py"]:
         src = (ROOT / f).read_text(encoding="utf-8")
         for m in re.finditer(r'(?<![\w.])_\(\s*((?:"(?:[^"\\]|\\.)*"\s*)+)', src):

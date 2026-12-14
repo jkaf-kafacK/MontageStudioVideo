@@ -51,9 +51,9 @@ function newProject() {
   return {
     name: "mon_montage", format: "9:16", fit: "flou", fps: 30, quality: "haute", background: "#000000",
     clips: [], overlays: [], texts: [], effects: [], sfx: [], captions: [], voices: [], image_duration: 3, image_zoom: "aucun",
-    transition: { type: "aucune", duration: 0.4 }, normalize_audio: true,
+    transition: { type: "aucune", duration: 0.4 }, normalize_audio: true, loudness: { mode: "simple", target: -14 },
     subtitles: { source: "aucun", script: "", srt_path: "", max_words: 3, karaoke: true, animation: "aucune",
-      language: "fr", whisper_model: "small", style: {} },
+      language: "fr", whisper_model: "small", style: {}, translation: "" },
     lut: { name: "aucun", intensity: 1 }, adjust: {},
     music: { path: "", volume: 0.18, ducking: true, auto: "aucune" },
     voiceover: { path: "", volume: 1, offset: 0 },
@@ -1557,6 +1557,33 @@ async function autoCaptions() {
   } catch (e) { w.done(); toast("Sous-titres impossibles : " + e.message); }
 }
 
+// Traduction calée sur la voix : Whisper écoute le montage dans sa langue, puis chaque phrase du texte traduit est
+// placée là où elle est dite. Les sous-titres vont dans la piste, modifiables (sans karaoké : les mots ne
+// correspondent pas à ceux de la voix).
+async function translateCaptions() {
+  const P = S.P;
+  if (!(P.subtitles.translation || "").trim()) { toast("Colle d'abord le texte traduit."); return; }
+  if (!P.clips.length && !P.voiceover.path && !(P.voices || []).length) { toast("Ajoute d'abord un clip avec du son, une voix off ou un enregistrement au micro."); return; }
+  if ((P.captions || []).length && !(await MSV.question({ titre: "Remplacer les sous-titres ?", ico: "🌐", oui: "Remplacer",
+    texte: "La traduction va remplacer les sous-titres de la piste et tes corrections." }))) return;
+  const w = MSV.attente("Calage de la traduction…", "Whisper écoute le montage", { now: true, astuces: true });
+  try {
+    const { id } = await api("/api/editeur/traduction", { method: "POST", body: P });
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 700));
+      const st = await api(`/api/editeur/rendu/${id}`);
+      if (st.state === "en cours") { w.step("Calage de la traduction…", st.message || "Whisper écoute le montage"); w.progress(st.progress || 0); continue; }
+      w.done();
+      if (st.state === "erreur") { toast("Traduction impossible : " + st.error); return; }
+      if (!st.captions.length) { toast("Aucune parole trouvée dans le montage."); return; }
+      change(() => { S.P.captions = st.captions; S.P.subtitles.source = "liste"; S.P.subtitles.karaoke = false; S.sel = null; });
+      const warn = (st.log || "").split("\n").filter((l) => l.startsWith("⚠"));
+      toast(`${st.captions.length} sous-titres traduits ajoutés : clique sur l'un d'eux pour corriger le texte.` + (warn.length ? " " + warn[0] : ""));
+      return;
+    }
+  } catch (e) { w.done(); toast("Traduction impossible : " + e.message); }
+}
+
 // ------------------------------------------------------------------------------------------------ lecture
 
 function setTime(t) { S.t = clamp(t, 0, Math.max(0, totalDur())); }
@@ -2154,6 +2181,15 @@ function renderInspector() {
     subBtns.append(gen, add); f.append(subBtns);
     if ((P.captions || []).length) { const n = document.createElement("p"); n.className = "note"; n.textContent = `${P.captions.length} sous-titres dans la piste.`; f.append(n); }
     if (P.subtitles.source === "script") f.append(field("Script", inputText(P.subtitles.script, (v) => { P.subtitles.script = v; }, true)));
+    const tr = document.createElement("details"); tr.className = "bloc-traduction"; tr.open = !!(P.subtitles.translation || "").trim();
+    const trSum = document.createElement("summary"); trSum.textContent = "🌐 Traduction calée sur la voix"; tr.append(trSum);
+    tr.append(field("Langue parlée", inputSelect(P.subtitles.language ?? "fr", [["fr", "français"], ["en", "anglais"], ["it", "italien"], ["es", "espagnol"], ["de", "allemand"], ["", "détection automatique"]], (v) => { P.subtitles.language = v; })));
+    const trText = inputText(P.subtitles.translation, (v) => { P.subtitles.translation = v; }, true);
+    trText.rows = 6; trText.placeholder = "Colle ici le texte traduit (un paragraphe par idée). Un « | » force une coupure de sous-titre.";
+    tr.append(field("Texte traduit", trText));
+    const trGo = button("🌐 Caler la traduction", translateCaptions);
+    trGo.title = "Whisper écoute la voix dans la langue parlée, puis chaque phrase traduite est placée là où elle est dite";
+    tr.append(trGo); f.append(tr);
     f.append(field("Animation", inputSelect(P.subtitles.animation || "aucune", S.cfg.sub_animations, (v) => { P.subtitles.animation = v; })));
     f.append(field("Karaoké", inputCheck(P.subtitles.karaoke, (v) => { P.subtitles.karaoke = v; })));
     f.append(field("Mots / ligne", inputNum(P.subtitles.max_words, 1, (v) => { P.subtitles.max_words = v ?? 3; }, 1, 10)));
@@ -2166,6 +2202,14 @@ function renderInspector() {
     f.append(field("Musique", inputSelect(P.music.path, audiosList, (v) => { P.music.path = v; })));
     f.append(field("Volume musique", inputRange(num(P.music.volume, 0.18), 0, 1, 0.01, (v) => { P.music.volume = v; })));
     f.append(field("Voix off", inputSelect(P.voiceover.path, audiosList, (v) => { P.voiceover.path = v; })));
+    f.append(field("Normaliser le son", inputCheck(P.normalize_audio !== false, (v) => { P.normalize_audio = v; })));
+    if (P.normalize_audio !== false) {
+      const L = { mode: "simple", target: -14, ...(P.loudness || {}) };
+      const mode = inputSelect(L.mode, [["simple", "une passe"], ["deux passes", "deux passes, sans pompage sur la voix"]], (v) => { P.loudness = { ...L, mode: v }; });
+      mode.title = "Deux passes : le son est mesuré, doucement compressé, puis remis au niveau exact sans effet de pompage";
+      f.append(field("Méthode", mode));
+      f.append(field("Niveau visé", inputSelect(String(L.target), [["-14", "-14 LUFS (YouTube, réseaux)"], ["-16", "-16 LUFS (parole, podcast)"]], (v) => { P.loudness = { ...L, target: Number(v) }; })));
+    }
     return;
   }
   const kind = S.sel.kind, i = S.sel.i;

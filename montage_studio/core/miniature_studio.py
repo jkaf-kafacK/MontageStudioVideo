@@ -6,7 +6,7 @@ souris ; cadrage, réglages de couleur, ombres, lueurs, dégradés, bandeaux, st
 Ce module ne fait que ce que le navigateur ne sait pas faire :
   * image d'un média (photo, ou image d'une vidéo à un moment donné), réduite et avec les visages trouvés ;
   * détourage de la personne (MODNet, core/modnet.py) en PNG transparent, pour la profondeur (sujet devant le texte) ;
-  * fond d'un modèle de la page /miniature, avec ou sans ses textes (ceux-ci deviennent des calques modifiables) ;
+  * fond d'un modèle de la page /miniature, avec ou sans ses textes et ses objets (qui deviennent des calques) ;
   * export : l'image dessinée par la page est enregistrée dans les sorties (JPG de 2 Mo au plus, ou PNG) ;
   * projets : le contenu du studio enregistré pour être repris plus tard.
 
@@ -141,8 +141,10 @@ def cutout(path: str, t: float = 0.0) -> dict:
     return _store(cut, _key(p, t, "detoure"))
 
 
-def background(spec: dict, with_text: bool) -> dict:
-    """Le modèle de la page /miniature en grand, sans ses textes (with_text=False) : la page les pose en calques."""
+def background(spec: dict, with_text: bool, objects: bool = False) -> dict:
+    """Le modèle de la page /miniature en grand, sans ses textes (with_text=False) : la page les pose en calques.
+    objects : les éléments du modèle (flèches, étiquettes, emojis, personnes détourées, photos encadrées…) sont
+    rendus à part (« objets » : image, place x, y en pixels du fond, nom) pour être déplacés, rognés ou retournés."""
     s = miniature._check_images(spec)
     if not s["images"]:                                 # sans image choisie : les illustrations de FilCutPush
         from . import miniature_samples
@@ -153,12 +155,25 @@ def background(spec: dict, with_text: bool) -> dict:
             if f not in keep:
                 s[f] = ""
         s["calques"] = []
-    img = miniature.render(s)
+    img, layers = miniature.render_layers(s) if objects else (miniature.render(s), [])
     if not licence.allowed("miniature"):
+        wm = miniature.watermark_layer(*img.size)
         img = miniature._watermark(img)
-    key = hashlib.sha1(json.dumps(s, sort_keys=True, default=str).encode()
+        for lay in layers:                                 # les objets posés sur le fond portent aussi le filigrane
+            im = lay["im"].convert("RGBA")
+            alpha = im.getchannel("A")
+            miniature._alpha_at(im, wm, -lay["x"], -lay["y"])
+            im.putalpha(alpha)
+            lay["im"] = im
+    key = hashlib.sha1(json.dumps(s, sort_keys=True, default=str).encode() + str(bool(objects)).encode()
                        + str(licence.allowed("miniature")).encode()).hexdigest()[:20]
-    return _store(img, "modele_" + key)
+    res = _store(img, "modele_" + key)
+    res["objets"] = []
+    for i, lay in enumerate(layers):
+        o = _store(lay["im"], f"modele_{key}_objet{i}")
+        o.update({"x": lay["x"], "y": lay["y"], "name": lay["name"]})
+        res["objets"].append(o)
+    return res
 
 
 # --------------------------------------------------------------------------- export et projets
@@ -498,7 +513,7 @@ def router() -> APIRouter:
     @r.post("/api/miniature/studio/fond")
     def fond(body: dict):
         try:
-            return background(body.get("spec") or {}, bool(body.get("textes")))
+            return background(body.get("spec") or {}, bool(body.get("textes")), bool(body.get("objets")))
         except RuntimeError as e:
             raise HTTPException(400, str(e)[:400])
         except (OSError, ValueError) as e:

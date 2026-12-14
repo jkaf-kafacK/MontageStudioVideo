@@ -76,17 +76,15 @@ def sources(project: dict, log: list) -> list[dict]:
     return out
 
 
-def generate(project: dict, log: Optional[list] = None,
-             progress: Optional[Callable[[float, str], None]] = None) -> list[dict]:
-    """Sous-titres du montage (liste « captions »), triés dans le temps."""
-    log = log if log is not None else []
+def montage_words(project: dict, log: list, progress: Optional[Callable[[float, str], None]] = None,
+                  srcs: Optional[list[dict]] = None) -> list[tuple[str, float, float]]:
+    """Mots dits dans le montage (Whisper, langue subtitles.language), temps du montage, triés."""
     if not subs.whisper_available():
         raise RuntimeError(_("Whisper n'est pas installé. Lance : pip install faster-whisper"))
     st = project.get("subtitles") or {}
     language = str(st.get("language") or "fr")
     model = str(st.get("whisper_model") or "small")
-    max_words = max(1, min(10, int(st.get("max_words") or 3)))
-    srcs = sources(project, log)
+    srcs = sources(project, log) if srcs is None else srcs
     if not srcs:
         raise ValueError(_("Rien à écouter : ajoute un clip avec du son, une voix off ou un enregistrement au micro."))
     words: list[tuple[str, float, float]] = []
@@ -99,6 +97,75 @@ def generate(project: dict, log: Optional[list] = None,
                 continue
             words.append((w, s["t0"] + (ws - s["a"]) / s["speed"], s["t0"] + (we - s["a"]) / s["speed"]))
     words.sort(key=lambda w: w[1])
+    return words
+
+
+def _montage_levels(srcs: list[dict]):
+    """Niveau sonore (dB toutes les 10 ms, temps du montage) quand une seule source parle à vitesse normale (voix off,
+    clip unique) : il sert à caler le début des sous-titres sur l'attaque de la voix. None sinon."""
+    import numpy as np
+
+    from . import traduction
+
+    if len(srcs) != 1 or abs(float(srcs[0]["speed"]) - 1.0) > 1e-6:
+        return None
+    s = srcs[0]
+    try:
+        db = traduction.levels(s["path"])
+    except Exception:
+        return None
+    if not len(db):
+        return None
+    db = db[int(round(s["a"] * 100)):int(round(s["b"] * 100))]
+    pad = int(round(max(0.0, float(s["t0"])) * 100))
+    return np.concatenate([np.full(pad, float(db.min()) if len(db) else -90.0), db]) if pad else db
+
+
+def translate(project: dict, log: Optional[list] = None,
+              progress: Optional[Callable[[float, str], None]] = None) -> list[dict]:
+    """Traduction calée sur la voix (FilCutPush Pro, voir core/traduction.py) : sous-titres « captions » dont le
+    texte vient de subtitles.translation et le minutage de ce qui est dit dans le montage."""
+    from . import render, traduction
+    from .licence import require
+
+    require("traduction")
+    log = log if log is not None else []
+    p = render.merge_defaults(project)
+    text = str(p["subtitles"].get("translation") or "")
+    if not text.strip():
+        raise ValueError(_("Colle d'abord le texte traduit."))
+    srcs = sources(p, log)
+    words = montage_words(p, log, (lambda f, m: progress(f * 0.9, m)) if progress else None, srcs)
+    if progress:
+        progress(0.92, _("Calage de la traduction sur la voix"))
+    style = {**render.DEFAULT_STYLE, **(p["subtitles"].get("style") or {})}
+    W, H = render.FORMATS.get(p.get("format"), render.FORMATS["9:16"])
+    report: dict = {}
+    try:
+        cues = traduction.align(words, text, traduction.screen_fits(style, W, H), _montage_levels(srcs),
+                                report=report)
+    except ValueError:
+        raise ValueError(_("Aucune parole trouvée dans le son : vérifie la langue parlée choisie."))
+    info = traduction.stats(cues)
+    log.append(_("🌐 Traduction calée sur la voix : {n} sous-titres", n=info["n"]))
+    if info["rapides"]:
+        log.append(_("⚠ {n} sous-titres défilent vite (plus de 20 caractères par seconde) : raccourcis leur texte "
+                     "si besoin", n=info["rapides"]))
+    for dropped in report.get("ecartes", []):
+        log.append(_("⚠ Texte non placé, absent de la voix : {text}", text=dropped[:160]))
+    if progress:
+        progress(1.0, _("Terminé"))
+    return [{"start": round(c["start"], 3), "end": round(c["end"], 3), "text": c["text"], "words": []}
+            for c in cues]
+
+
+def generate(project: dict, log: Optional[list] = None,
+             progress: Optional[Callable[[float, str], None]] = None) -> list[dict]:
+    """Sous-titres du montage (liste « captions »), triés dans le temps."""
+    log = log if log is not None else []
+    st = project.get("subtitles") or {}
+    max_words = max(1, min(10, int(st.get("max_words") or 3)))
+    words = montage_words(project, log, progress)
     cues = subs.group_words(words, max_words=max_words)
     if progress:
         progress(1.0, _("Terminé"))

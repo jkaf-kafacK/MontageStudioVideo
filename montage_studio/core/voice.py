@@ -86,7 +86,8 @@ KOKORO_VOICES = {
     "Emma — femme, anglais UK · Kokoro ★": (KOKORO, 21, "Apache-2.0"),
     "George — homme, anglais UK · Kokoro ★": (KOKORO, 26, "Apache-2.0"),
 }
-KOKORO_LANG = {30: "fr", 35: "it", 36: "it", 28: "es", 29: "es", 3: "en-us", 16: "en-us", 21: "en-gb", 26: "en-gb"}
+# (espeak-ng appelle « en » l'anglais britannique : « en-gb » n'existe pas et faisait échouer Emma et George)
+KOKORO_LANG = {30: "fr", 35: "it", 36: "it", 28: "es", 29: "es", 3: "en-us", 16: "en-us", 21: "en", 26: "en"}
 PIPER_VOICES = {**KOKORO_VOICES, **PIPER_VOICES}   # voix locales : Kokoro en tête de liste (meilleure qualité)
 if ff.is_pro():   # édition pro : aucune voix sous licence GPL / AGPL (Tom)
     PIPER_VOICES = {k: v for k, v in PIPER_VOICES.items() if "GPL" not in v[2]}
@@ -353,7 +354,9 @@ def _write_wav(path: Path, samples, sr: int) -> None:
 
 
 def _threads() -> int:
-    return max(1, (os.cpu_count() or 2) // 2)
+    # Au-delà de 4 fils, Kokoro ralentit (mesuré sur un i7-13620H : 4 fils 16 s, 8 fils 30 s, 16 fils 61 s
+    # pour la même phrase) : les fils se disputent la mémoire et tombent sur les cœurs économes.
+    return max(1, min(4, (os.cpu_count() or 2) // 2))
 
 
 def _piper_engine(name: str):
@@ -368,7 +371,8 @@ def _piper_engine(name: str):
 
 
 def _kokoro_engine(lang: str):
-    """Moteur Kokoro pour une langue de lecture (fr, it, es, en-us, en-gb) : la langue fixe la phonétisation."""
+    """Moteur Kokoro pour une langue de lecture (fr, it, es, en-us, en = anglais britannique) : la langue fixe la
+    phonétisation."""
     import sherpa_onnx
 
     d = _kokoro_model()

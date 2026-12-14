@@ -417,3 +417,106 @@ def test_score_garde_les_noms_des_equipes_dans_le_fond(monkeypatch):
     assert vus[-1]["titre"] == "" and vus[-1]["badge"] == ""                    # ceux-là deviennent des calques
     js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
     assert ".garder || []" in js
+
+
+# --------------------------------------------------------------------------- objets d'un modèle en calques
+
+def _recompose(fond: Image.Image, objets: list[dict]) -> Image.Image:
+    out = fond.convert("RGBA")
+    for o in objets:
+        im = o["im"] if "im" in o else Image.open(Path(o["path"])).convert("RGBA")
+        miniature._alpha_at(out, im, o["x"], o["y"])
+    return out.convert("RGB")
+
+
+def _ecart(a: Image.Image, b: Image.Image) -> float:
+    import numpy as np
+    return float(np.abs(np.asarray(a, np.int16) - np.asarray(b, np.int16)).mean())
+
+
+def _modele_essai(monkeypatch, dessin):
+    """Modèle de test « _essai » dessiné par `dessin(canvas, W, H, u)`."""
+    def rendu(s, W, H, u, srcs):
+        c = Image.new("RGBA", (W, H), (30, 60, 120, 255))
+        dessin(c, W, H, u)
+        return c
+    monkeypatch.setitem(miniature.TEMPLATES, "_essai", {"name": "Essai", "ico": "?", "images": 0})
+    monkeypatch.setitem(miniature.RENDERERS, "_essai", rendu)
+    return {"modele": "_essai", "format": "16:9"}
+
+
+def test_objets_du_modele_en_calques_separes(client, monkeypatch):
+    """« Poser le modèle (textes modifiables) » : flèches, étiquettes, emojis, photos encadrées… deviennent des calques
+    (déplacer, rogner, retourner) ; posés sur le fond à leur place, ils redonnent la miniature d'origine."""
+    monkeypatch.setattr(licence, "allowed", lambda feature: True)         # sans filigrane : comparaison exacte
+    for modele in ("probleme_solution", "cercle_rouge"):
+        spec = {"modele": modele}
+        a_plat = client.post("/api/miniature/studio/fond", json={"spec": spec, "textes": False}).json()
+        assert a_plat["objets"] == []                                     # sans « objets » : un seul dessin
+        r = client.post("/api/miniature/studio/fond", json={"spec": spec, "textes": False, "objets": True}).json()
+        assert r["objets"] and any(o["name"] == "Flèche" for o in r["objets"]), modele
+        for o in r["objets"]:
+            assert {"url", "path", "width", "height", "x", "y", "name"} <= set(o)
+            assert client.get(o["url"]).status_code == 200
+            with Image.open(Path(o["path"])) as im:
+                assert (im.width, im.height) == (o["width"], o["height"])
+        fond = Image.open(Path(r["path"])).convert("RGB")
+        ref = Image.open(Path(a_plat["path"])).convert("RGB")
+        assert _ecart(fond, ref) > 0.5                                    # les objets ne sont plus dans le fond
+        assert _ecart(_recompose(fond, r["objets"]), ref) < 0.6           # … et reviennent à l'identique
+
+
+def test_dessin_par_dessus_un_objet_repris_dans_son_calque(monkeypatch):
+    """Ce que le modèle dessine sur un objet après l'avoir collé (trait, dégradé) suit l'objet ; le nom vient de
+    l'élément (flèche, étiquette) ; deux objets de même nom sont numérotés."""
+    from PIL import ImageDraw
+
+    def dessin(c, W, H, u):
+        carre = Image.new("RGBA", (int(W * 0.3), int(H * 0.4)), (220, 40, 40, 255))
+        miniature._paste(c, carre, W * 0.1, H * 0.2, shadow=u * 6)
+        ImageDraw.Draw(c).line((0, H * 0.35, W, H * 0.35), fill=(255, 255, 255), width=int(u * 6))   # fil
+        miniature._paste(c, miniature._pill("UN", u * 50, "#FFD60A"), W * 0.6, H * 0.1, shadow=u * 4)
+        miniature._paste(c, miniature._pill("DEUX", u * 50, "#FFD60A"), W * 0.6, H * 0.3)
+        miniature._arrow_to(c, u, "#FF0000", (W * 0.7, H * 0.8), 20)
+        miniature._shade(c, miniature._ramp(W, H, [(0, 0), (1, 0.5)], "x"))                         # dégradé
+    spec = _modele_essai(monkeypatch, dessin)
+    ref = miniature.render(spec)
+    fond, objets = miniature.render_layers(spec)
+    assert [o["name"] for o in objets] == ["Image", "Étiquette 1", "Étiquette 2", "Flèche"]
+    assert _ecart(_recompose(fond, objets), ref) < 0.3
+    carre = objets[0]
+    px = carre["im"].getpixel((carre["im"].width // 2, round(ref.height * 0.35) - carre["y"]))
+    assert min(px[:3]) > 150 and px[3] == 255                              # le fil est sur la photo déplaçable
+    assert carre["im"].getpixel((5, 5))[3] < 255                           # ombre douce : bords transparents
+
+
+def test_objet_transforme_ensuite_reste_dans_le_fond(monkeypatch):
+    """Un modèle qui floute ou déforme le dessin après avoir collé un objet : impossible à séparer sans changer
+    l'image, le modèle est posé d'un seul bloc comme avant."""
+    from PIL import ImageFilter
+
+    def dessin(c, W, H, u):
+        miniature._paste(c, miniature._pill("FLOU", u * 60, "#FF0000"), W * 0.3, H * 0.4)
+        c.paste(c.filter(ImageFilter.GaussianBlur(u * 8)))
+    spec = _modele_essai(monkeypatch, dessin)
+    fond, objets = miniature.render_layers(spec)
+    assert objets == [] and fond.tobytes() == miniature.render(spec).tobytes()
+
+
+def test_studio_pose_les_objets_du_modele():
+    js = (ROOT / "editeur" / "studio.js").read_text(encoding="utf-8")
+    for needle in ("objets: !withText", "templateObjects(img, res.objets", 'role: "modele-objet"',
+                   'x.role === "modele-objet"'):
+        assert needle in js, needle
+
+
+def test_objets_avec_filigrane_sans_pro(client, monkeypatch):
+    """Aperçu sans licence : les objets posés au-dessus du fond portent eux aussi le filigrane."""
+    spec = {"spec": {"modele": "cercle_rouge"}, "textes": False, "objets": True}
+    sans = client.post("/api/miniature/studio/fond", json=spec).json()["objets"]
+    monkeypatch.setattr(licence, "allowed", lambda feature: True)
+    avec = client.post("/api/miniature/studio/fond", json=spec).json()["objets"]
+    assert len(sans) == len(avec) == 1 and sans[0]["path"] != avec[0]["path"]
+    a, b = (Image.open(Path(o["path"])).convert("RGBA") for o in (sans[0], avec[0]))
+    assert a.getchannel("A").tobytes() == b.getchannel("A").tobytes()          # même forme…
+    assert _ecart(a.convert("RGB"), b.convert("RGB")) > 1                       # … marquée « APERÇU »

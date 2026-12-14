@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import speedcurve  # noqa: E402  (courbes de vitesse des clips)
-from . import clipops, colour, denoise, effects, ff, keyframes, layers, luts, reframe, rhythm, sfx, subanim, subs, voices
+from . import clipops, colour, denoise, effects, ff, keyframes, layers, loudness, luts, reframe, rhythm, sfx, subanim, subs, voices
 from .i18n import _
 from .textimg import DEFAULT_STYLE, blank, render_text
 import numpy as np
@@ -98,7 +98,10 @@ DEFAULT_PROJECT = {
     "fade_out": 0.0,
     "remove_silence": {"enabled": False, "threshold_db": -35, "min_silence": 0.45, "padding": 0.12},
     "normalize_audio": True,
-    "denoise": "aucune",               # réduction du bruit du son des clips : aucune | légère | forte (voix)
+    # normalisation : « simple » (loudnorm, une passe) ou « deux passes » (FilCutPush Pro, sans pompage, voir
+    # core/loudness.py) ; cible −14 LUFS (YouTube) ou −16 LUFS (parole)
+    "loudness": {"mode": "simple", "target": -14},
+    "denoise": "aucune",              # réduction du bruit du son des clips : aucune | légère | forte (voix)
     "image_duration": 3.0,
     "image_zoom": "zoom avant",        # voir MOTIONS ; une image peut avoir son propre mouvement (clip "zoom")
     "fit_images_to_voiceover": False,
@@ -109,7 +112,9 @@ DEFAULT_PROJECT = {
     "outro": {"enabled": False},       # scène animée de fin
     "title": {"text": "", "start": 0.0, "end": 3.0,
               "style": {"size": 96, "position": 0.18, "box": True, "uppercase": True}},
-    "subtitles": {"source": "aucun", "script": "", "srt_path": "", "max_words": 3,
+    # source « traduction » (FilCutPush Pro) : le texte traduit (translation) est calé sur la voix, dite dans la
+    # langue « language » (voir core/traduction.py)
+    "subtitles": {"source": "aucun", "script": "", "srt_path": "", "translation": "", "max_words": 3,
                   "karaoke": True, "animation": "aucune", "language": "fr", "whisper_model": "small",
                   "style": {}},
     "captions": [],                    # sous-titres de la timeline (source "liste"), voir core/autocaptions.py
@@ -661,10 +666,51 @@ def _embedded_cues(segs: list[dict], starts: list[float], language: str | None, 
     return sorted(out, key=lambda c: c["start"])
 
 
+def _translation_cues(p: dict, assembled: Path, T: float, work: Path, log: list, W: int, H: int) -> list[dict]:
+    """Traduction calée sur la voix (FilCutPush Pro, voir core/traduction.py) : Whisper écoute la voix off (sinon le
+    son du montage) dans sa langue, puis chaque phrase traduite est placée là où la phrase d'origine est dite."""
+    from . import traduction
+
+    st = p["subtitles"]
+    if not subs.whisper_available():
+        log.append(_("⚠ Whisper non installé (pip install faster-whisper) : sous-titres ignorés"))
+        return []
+    vo = p["voiceover"]
+    if vo.get("path"):
+        audio, off = str(vo["path"]), max(0.0, _f(vo.get("offset")))
+    else:
+        audio, off = str(work / "speech.wav"), 0.0
+        extract_audio(str(assembled), audio)
+    words = [(w, a + off, b + off) for w, a, b in
+             subs.transcribe_words(audio, st.get("language") or None, st.get("whisper_model") or "small")]
+    db = traduction.levels(audio)
+    if off and len(db):
+        db = np.concatenate([np.full(int(round(off * 100)), float(db.min())), db])
+    style = {**DEFAULT_STYLE, **(st.get("style") or {})}
+    report: dict = {}
+    try:
+        cues = traduction.align(words, st.get("translation") or "", traduction.screen_fits(style, W, H), db,
+                                end_time=T, report=report)
+    except ValueError:
+        log.append(_("⚠ Traduction : aucune parole trouvée dans le son, sous-titres ignorés"))
+        return []
+    info = traduction.stats(cues)
+    log.append(_("🌐 Traduction calée sur la voix : {n} sous-titres", n=info["n"]))
+    if info["rapides"]:
+        log.append(_("⚠ {n} sous-titres défilent vite (plus de 20 caractères par seconde) : raccourcis leur texte "
+                     "si besoin", n=info["rapides"]))
+    for text in report.get("ecartes", []):
+        log.append(_("⚠ Texte non placé, absent de la voix : {text}", text=text[:160]))
+    return cues
+
+
 def _build_cues(p: dict, assembled: Path, T: float, work: Path, log: list,
-                segs: list[dict] | None = None, starts: list[float] | None = None) -> list[dict]:
+                segs: list[dict] | None = None, starts: list[float] | None = None,
+                W: int = 1080, H: int = 1920) -> list[dict]:
     st = p["subtitles"]
     src = st.get("source", "aucun")
+    if src == "traduction" and (st.get("translation") or "").strip():
+        return _translation_cues(p, assembled, T, work, log, W, H)
     vo = p["voiceover"]
     vo_off = _f(vo.get("offset"))
     mw = int(st.get("max_words") or 3)
@@ -871,8 +917,10 @@ def _finalize(p: dict, assembled: Path, T: float, W: int, H: int, fps: int, q: d
     af += s_af
 
     achain = []
-    if p.get("normalize_audio", True):
-        achain.append("loudnorm=I=-14:TP=-1.5:LRA=11")
+    loud = loudness.norm(p.get("loudness"))
+    two_pass = bool(p.get("normalize_audio", True)) and loud["mode"] == "deux passes"
+    if p.get("normalize_audio", True) and not two_pass:
+        achain.append(f"loudnorm=I={loud['target']:g}:TP=-1.5:LRA=11")
     if fi > 0:
         achain.append(f"afade=t=in:d={fi:.2f}")
     if fo > 0:
@@ -883,9 +931,15 @@ def _finalize(p: dict, assembled: Path, T: float, W: int, H: int, fps: int, q: d
     fc = ";".join(vf + af)
     enc = None if ff.is_pro() else ENCODERS.get(p.get("encoder", "cpu (x264)"))   # pro : choix automatique
     venc = enc if (enc and p.get("quality") != "aperçu") else _final_encoder(q)
+    # deux passes : son gardé sans perte (PCM dans un MKV) le temps de le mesurer, puis normalisé dans le MP4 final
+    final_out = out
+    if two_pass:
+        out = work / "avant_son.mkv"
+        a_enc = ["-c:a", "pcm_s24le", "-ar", "48000", str(out)]
+    else:
+        a_enc = ["-c:a", "aac", "-b:a", q["abr"], "-ar", "48000", "-movflags", "+faststart", str(out)]
     tail = ["-filter_complex", fc, "-map", "[vout]", "-map", "[aout]", "-t", f"{T:.3f}", "-r", str(fps),
-            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", q["abr"], "-ar", "48000",
-            "-movflags", "+faststart", str(out)]
+            "-pix_fmt", "yuv420p", *a_enc]
     try:
         ff.run_ffmpeg([*args, *venc, *tail], duration=T, on_progress=on_p, log=log)
     except ff.FFmpegError:
@@ -898,6 +952,8 @@ def _finalize(p: dict, assembled: Path, T: float, W: int, H: int, fps: int, q: d
                           log=log)
         else:
             raise
+    if two_pass:
+        loudness.master_video(out, final_out, loud["target"], q["abr"], log)
 
 
 def _final_encoder(q: dict) -> list[str]:
@@ -942,6 +998,19 @@ def _add_scenes(p: dict, q: dict, fps: int, work: Path, log: list, prog) -> None
 
 # --------------------------------------------------------------------------- API publique
 
+def pro_features(project: dict) -> list[str]:
+    """Extras de FilCutPush Pro qu'un projet utilise (clés de core/licence.FEATURES)."""
+    p = merge_defaults(project)
+    out = []
+    if p.get("quality") in PRO_QUALITY:
+        out.append(PRO_QUALITY[p["quality"]])
+    if (p.get("subtitles") or {}).get("source") == "traduction":
+        out.append("traduction")
+    if p.get("normalize_audio", True) and loudness.norm(p.get("loudness"))["mode"] == "deux passes":
+        out.append("son")
+    return out
+
+
 def render_project(project: dict, out_path: str | Path, progress: Progress = None,
                    quality: str | None = None, keep_temp: bool = False) -> dict:
     """Rend un projet. Renvoie {"video", "srt", "duration", "seconds", "log"}."""
@@ -949,9 +1018,9 @@ def render_project(project: dict, out_path: str | Path, progress: Progress = Non
     p = merge_defaults(project)
     if quality:
         p["quality"] = quality
-    if p["quality"] in PRO_QUALITY:              # 4K : édition pro avec une licence active
+    for feature in pro_features(p):              # 4K, traduction calée, son en deux passes : édition pro + licence
         from .licence import require
-        require(PRO_QUALITY[p["quality"]])
+        require(feature)
     q = QUALITY.get(p["quality"], QUALITY["haute"])
     W0, H0 = FORMATS.get(p["format"], (1080, 1920))
     W, H = _even(W0 * q["scale"]), _even(H0 * q["scale"])
@@ -1002,7 +1071,7 @@ def render_project(project: dict, out_path: str | Path, progress: Progress = Non
         rhythm.beat_effects(p, T, log)                       # effets sur les temps de la musique
 
         prog(0.61, _("Sous-titres"))
-        cues = _build_cues(p, assembled, T, work, log, segs, starts)
+        cues = _build_cues(p, assembled, T, work, log, segs, starts, W, H)
         sub_track = _subtitle_track(cues, p, W, H, T, work, fps) if cues else None
         srt_out = None
         if cues:

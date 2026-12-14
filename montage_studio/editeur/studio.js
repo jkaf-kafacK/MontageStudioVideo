@@ -1275,24 +1275,38 @@
     const tname = (S.cfg.templates[spec.modele] || {}).name || spec.modele;
     const w = busy("Dessin du modèle…", tname, { tips: true });
     try {
-      const res = await api("/api/miniature/studio/fond", { method: "POST", body: { spec: { ...spec, images: spec.images || [] }, textes: withText } });
+      const res = await api("/api/miniature/studio/fond", { method: "POST", body: { spec: { ...spec, images: spec.images || [] }, textes: withText, objets: !withText } });
       w.step(withText ? "Pose du modèle…" : "Mise en place des textes…", withText ? tname : "Chaque texte devient un calque modifiable");
-      for (const o of canvas.getObjects().filter((x) => x.role === "modele" || x.role === "modele-texte")) canvas.remove(o);
+      for (const o of canvas.getObjects().filter((x) => x.role === "modele" || x.role === "modele-texte" || x.role === "modele-objet")) canvas.remove(o);
       const t = S.cfg.templates[spec.modele];
       const img = await addImage(res, { pose: "calque", role: "modele", name: `Modèle : ${t ? t.name : spec.modele}`, select: false });
       cover(img);
       canvas.sendObjectToBack(img);
       img.set({ locked: true }); controls(img);
+      await templateObjects(img, res.objets || []);
       S.accent = spec.accent; S.badge = spec.badge_color;
       if (!withText) await templateTexts(spec);
       canvas.discardActiveObject();
       canvas.requestRenderAll();
       commit();
       msg(withText ? "Modèle posé tel quel (textes figés). Ajoute tes calques par-dessus." :
-        "Modèle posé : ses textes sont des calques à part, place-les où tu veux. Le fond est verrouillé (onglet « Calques » pour le déverrouiller).", false, 9000);
+        (res.objets || []).length ? "Modèle posé : ses textes et ses objets (flèches, étiquettes, photos, personnes…) sont des calques à part : déplace-les, rogne-les (Cadrage) ou retourne-les (Miroir). Le fond est verrouillé (onglet « Calques » pour le déverrouiller)." :
+        "Modèle posé : ses textes sont des calques à part, place-les où tu veux. Le fond est verrouillé (onglet « Calques » pour le déverrouiller).", false, 10000);
     } catch (e) { msg(e.message, true); }
     w.done();
     btns.forEach((b) => { b.disabled = false; });
+  }
+  /* Objets du modèle (flèches, étiquettes, emojis, personnes détourées, photos encadrées) : un calque chacun, posé
+     exactement où le modèle le dessinait (x, y en pixels du fond), à la même échelle que le fond. */
+  async function templateObjects(bg, list) {
+    const k = bg.scaleX, x0 = bg.left - bg.width * k / 2, y0 = bg.top - bg.height * k / 2;
+    for (const o of list) {
+      const it = await F.FabricImage.fromURL(o.url, { crossOrigin: "anonymous" });
+      it.set({ srcPath: o.path || "", srcT: 0, faces: [], adj: {}, role: "modele-objet", name: o.name,
+        scaleX: k, scaleY: k, left: x0 + (o.x + it.width / 2) * k, top: y0 + (o.y + it.height / 2) * k });
+      canvas.add(it);
+      controls(it);
+    }
   }
   async function templateTexts(spec) {
     const fam = S.families[spec.police] || "Anton";

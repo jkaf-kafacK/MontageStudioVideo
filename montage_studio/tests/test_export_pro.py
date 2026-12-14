@@ -73,7 +73,8 @@ def test_extras_verrouilles_sans_pro(client):
         r = client.post(url, json=body)
         assert r.status_code == 403 and "FilCutPush Pro" in r.json()["detail"], url
     assert client.get("/api/editeur/config").json()["extras"] == {"editeur": False, "4k": False, "serie": False,
-                                                                 "nle": False, "miniature": False, "shorts": False}
+                                                                 "nle": False, "miniature": False, "shorts": False,
+                                                                 "traduction": False, "son": False}
 
 
 def test_editeur_verrouille_sans_pro(client):

@@ -42,9 +42,9 @@ from core import a_propos  # noqa: E402  (page /a-propos : liens du pied de page
 from core import autoshorts, licence  # noqa: E402  (Long → Shorts automatique, extras Pro)
 from core import logo_anime  # noqa: E402  (logo FilCutPush animé : accueil, logo des vidéos)
 from core import regles_montage  # noqa: E402  (Créer → Bande défilante : règles de montage JSON)
-from core import (audiostudio, barapi, batch, beats, denoise, djdeck, editor, effects, errors, ff, keyframes, keying,
-                  layers, luts, paths, ranking, rhythm, scenecut, scenes, screenrec, separation, sfx, share, splitscreen,
-                  stabilize, stickers, subanim, subs, timeline, tools, voice)
+from core import (audiostudio, barapi, batch, beats, denoise, djdeck, editor, effects, errors, ff, interprete,
+                  keyframes, keying, layers, luts, paths, ranking, rhythm, scenecut, scenes, screenrec, separation, sfx,
+                  share, splitscreen, stabilize, stickers, subanim, subs, timeline, tools, voice)
 from core.errors import UserError
 from core.i18n import DEFAULT_LANG, LANG, LANGS, _, help_sections, opts, pick_lang
 from core.render import (ENCODERS, FACE, FORMATS, MAX_CROP, MOTIONS, QUALITY, TRANSITIONS,
@@ -1305,6 +1305,42 @@ def tool_denoise(file, level, progress=gr.Progress()):
         return str(denoise.clean_file(file, OUT_DIR, level, lambda f: progress(f, desc=msg)))
     except Exception as e:
         raise fail(e)
+
+
+# --------------------------------------------------------------------------- voix d'interprète
+
+def tool_interpreter(files, engine, voice_label, el_key, el_voice, el_model, lag, duck, max_speed, lexicon,
+                     progress=gr.Progress()):
+    """Audio → Voix d'interprète : une voix off traduite sur chaque vidéo (avec son .srt du même nom)."""
+    paths = [f if isinstance(f, str) else getattr(f, "name", "") for f in (files or [])]
+    try:
+        pairs = interprete.pair_files([p for p in paths if p])
+        interprete.check_engine(engine, el_voice)
+    except Exception as e:
+        raise fail(e)
+    out_dir = OUT_DIR / "voix_interprete"
+    outs, lines = [], []
+    for k, (video, srt) in enumerate(pairs):
+        name = Path(video).name
+
+        def step(f, msg, k=k, name=name):
+            progress((k + f) / len(pairs), desc=f"{name} — {msg}")
+
+        try:
+            r = interprete.dub(video, srt, interprete.output_path(video, out_dir), voice_label, float(lag),
+                               float(duck), float(max_speed), lexicon or "", progress=step, engine=engine,
+                               el_voice=el_voice, el_key=(el_key or "").strip() or None,
+                               el_model=voice.ELEVEN_MODELS.get(el_model, el_model))
+        except Exception as e:
+            raise fail(e)
+        outs += [r["video"], r["srt"]]
+        line = f"✅ `{Path(r['video']).name}` : " + _("{n} phrases, dont {f} accélérées", n=r["sentences"],
+                                                     f=r["fast"])
+        if r["late"]:
+            line += "  \n⚠ " + _("{n} phrases débordent sur la suivante : raccourcis leur texte dans le .srt "
+                                 "ou augmente l'accélération maximale", n=r["late"])
+        lines.append(line)
+    return outs[0], outs, "  \n".join(lines) + f"  \n📁 `{out_dir}`"
 
 
 # --------------------------------------------------------------------------- découper en scènes
@@ -3143,6 +3179,20 @@ THEME = gr.themes.Base(
 def quality_choices() -> list[tuple[str, str]]:
     """Qualités d'export ; la 4K est marquée « ⭐ Pro » dans l'édition libre (elle demande FilCutPush Pro et sa licence)."""
     return [(_(q) + (" ⭐ Pro" if q == "4K" and not ff.is_pro() else ""), q) for q in QUALITY]
+
+
+def subtitle_source_choices() -> list[tuple[str, str]]:
+    """Sources des sous-titres ; « traduction » (texte traduit calé sur la voix) est marquée « ⭐ Pro » dans l'édition
+    libre."""
+    pro = "" if ff.is_pro() else " ⭐ Pro"
+    return [(_(v) + (pro if v == "traduction" else ""), v) for v in ["aucun", "script", "srt", "whisper", "vidéo",
+                                                                     "traduction"]]
+
+
+def loudness_mode_choices() -> list[tuple[str, str]]:
+    """Normalisation en une passe (loudnorm) ou en deux passes sans pompage (FilCutPush Pro, voir core/loudness.py)."""
+    pro = "" if ff.is_pro() else " ⭐ Pro"
+    return [(_("une passe"), "simple"), (_("deux passes, sans pompage sur la voix") + pro, "deux passes")]
 
 
 def editor_link(lang: str) -> str:
@@ -5740,10 +5790,15 @@ def _build_ui(lang: str) -> gr.Blocks:
                                 reg("title.style.box", gr.Checkbox(value=TITLE_STYLE["box"], label=_("Fond derrière le titre")))
                             with gr.Group():
                                 section("2", "Sous-titres", "script, .srt, Whisper ou ceux de la vidéo")
-                                reg("subtitles.source", gr.Radio(opts(["aucun", "script", "srt", "whisper", "vidéo"]), value="aucun",
+                                reg("subtitles.source", gr.Radio(subtitle_source_choices(), value="aucun",
                                                                  label=_("Source")))
                                 reg("subtitles.script", gr.Textbox(label=_("Script (mode « script »)"), lines=4,
                                                                    placeholder=_("Colle ici le texte lu par la voix off.")))
+                                reg("subtitles.translation", gr.Textbox(
+                                    label=_("Texte traduit (mode « traduction »)"), lines=4,
+                                    placeholder=_("Colle ici la traduction de ce que dit la voix : chaque phrase sera "
+                                                  "placée là où elle est dite (choisis la langue parlée plus bas). "
+                                                  "Un « | » force une coupure de sous-titre.")))
                                 reg("subtitles.srt_path", gr.File(label=_("Fichier .srt (mode « srt »)"), type="filepath",
                                                                   height=DROP_H, file_types=[".srt"]))
                                 with gr.Row():
@@ -5805,7 +5860,15 @@ def _build_ui(lang: str) -> gr.Blocks:
                                                            label="🔇 " + _("Réduction du bruit (son des clips)"),
                                                            info=_("légère : souffle constant ; forte : garde la voix et retire "
                                                                   "ventilateur, clavier, climatisation")))
-                                reg("normalize_audio", gr.Checkbox(value=True, label=_("Normaliser le volume (-14 LUFS, cible YouTube)")))
+                                with gr.Row():
+                                    reg("normalize_audio", gr.Checkbox(value=True, label=_("Normaliser le volume")))
+                                    reg("loudness.mode", gr.Dropdown(loudness_mode_choices(), value="simple",
+                                                                     label=_("Méthode"),
+                                                                     info=_("deux passes : mesuré, doucement compressé "
+                                                                            "puis remis au niveau exact")))
+                                    reg("loudness.target", gr.Dropdown(
+                                        [(_("-14 LUFS (YouTube, réseaux)"), -14), (_("-16 LUFS (parole, podcast)"), -16)],
+                                        value=-14, label=_("Niveau visé")))
                                 reg("remove_silence.enabled", gr.Checkbox(value=False, label=_("Couper les silences automatiquement")))
                                 with gr.Row():
                                     reg("remove_silence.threshold_db", gr.Slider(-60, -20, value=-35, step=1,
@@ -6627,6 +6690,63 @@ def _build_ui(lang: str) -> gr.Blocks:
                             rv_btn = gr.Button("🔁 " + _("Poser la nouvelle voix"), variant="primary")
                             rv_out_v = gr.Video(label=_("Résultat"), height=320)
                             rv_out = gr.File(label=_("Télécharger"))
+                with gr.Tab("🎧 " + _("Voix d'interprète"), id="au-interprete"):
+                    gr.Markdown(_("Une voix off traduite, comme à la télévision : la voix d'origine reste audible, "
+                                  "plus bas, et une voix de synthèse neutre lit la traduction phrase par phrase, au "
+                                  "moment où elle est dite. Il faut la vidéo et ses sous-titres traduits (.srt) calés "
+                                  "sur la voix, par exemple ceux du mode « traduction » de l'onglet Montage."))
+                    ip_voice0 = (interprete.DEFAULT_VOICE if interprete.DEFAULT_VOICE in voice.PIPER_VOICES
+                                 else next(iter(voice.PIPER_VOICES)))
+                    with gr.Row(equal_height=False):
+                        with gr.Column():
+                            section("1", "Vidéos et sous-titres traduits",
+                                    "chaque vidéo avec son .srt du même nom")
+                            ip_files = gr.File(label=_("Vidéos et fichiers .srt"), file_count="multiple",
+                                               type="filepath", height=DROP_H,
+                                               file_types=sorted(interprete.VIDEO_EXT | interprete.SRT_EXT))
+                            section("2", "Voix de l'interprète")
+                            ip_local_ok = not voice.piper_problem()
+                            ip_engine = gr.Radio([(_("Voix locale (gratuite, sur ton PC)"), interprete.LOCAL),
+                                                  (_("ElevenLabs (payant, une requête par phrase)"),
+                                                   interprete.ELEVEN)],
+                                                 value=interprete.LOCAL if ip_local_ok else interprete.ELEVEN,
+                                                 label=_("Moteur"))
+                            with gr.Group(visible=ip_local_ok) as ip_g_local:
+                                ip_voice = gr.Dropdown(opts(list(voice.PIPER_VOICES)), value=ip_voice0,
+                                                       label=_("Voix"))
+                                ip_lic = gr.Markdown(piper_licence(ip_voice0), elem_classes="sr-note")
+                            with gr.Group(visible=not ip_local_ok) as ip_g_el:
+                                ip_key = gr.Textbox(label=_("Clé API"), type="password",
+                                                    placeholder=_("vide = clé mémorisée dans l'onglet Voix off"))
+                                with gr.Row(equal_height=True):
+                                    ip_el = gr.Dropdown([], label=_("Voix"), interactive=True, scale=3)
+                                    ip_load = gr.Button(_("Charger mes voix"), size="sm", scale=1)
+                                ip_model = gr.Dropdown(list(voice.ELEVEN_MODELS), value=list(voice.ELEVEN_MODELS)[0],
+                                                       label=_("Modèle"))
+                            with gr.Row():
+                                ip_lag = gr.Slider(0, 1.5, value=interprete.LAG, step=0.05,
+                                                   label=_("Décalage de l'interprète (s)"),
+                                                   info=_("temps entre le début de la phrase d'origine et sa "
+                                                          "traduction"))
+                                ip_duck = gr.Slider(0, 0.6, value=interprete.DUCK, step=0.05,
+                                                    label=_("Volume de la voix d'origine"),
+                                                    info=_("pendant la traduction ; 0,2 ≈ −14 dB, 0 = coupée"))
+                            ip_speed = gr.Slider(1.0, 1.5, value=interprete.MAX_SPEED, step=0.05,
+                                                 label=_("Accélération maximale"),
+                                                 info=_("quand une phrase traduite est plus longue que l'originale"))
+                            ip_lex = gr.Textbox(label=_("Prononciation des noms"), lines=3,
+                                                placeholder="Burkinabè = Burkina-bay\nFaso = Fasso",
+                                                info=_("une ligne « mot = prononciation » par nom mal lu"))
+                            ip_btn = gr.Button("🎧 " + _("Créer la voix d'interprète"), variant="primary")
+                            gr.Markdown(_("Calcul sur ton PC : compte quelques minutes par minute de vidéo. La "
+                                          "voix ne cherche pas à imiter la personne filmée ; signale-la dans la "
+                                          "description (« voix d'interprète de synthèse »)."), elem_classes="sr-note")
+                        with gr.Column():
+                            section("3", "Résultat")
+                            ip_out_v = gr.Video(label=_("Résultat"), height=420, interactive=False)
+                            ip_out = gr.File(label=_("Télécharger"), file_count="multiple", interactive=False,
+                                             height=80)
+                            ip_log = gr.Markdown(elem_classes="sr-note")
                 with gr.Tab("🧹 " + _("Réduire le bruit"), id="au-bruit"):
                     with gr.Row(equal_height=False):
                         with gr.Column():
@@ -7161,6 +7281,12 @@ def _build_ui(lang: str) -> gr.Blocks:
                      [ml_vid, ml_out, ml_info])
         dn_prev_btn.click(L(tool_denoise_preview), [dn_file, dn_level, dn_start], [dn_before, dn_after])
         dn_btn.click(L(tool_denoise), [dn_file, dn_level], dn_out)
+        ip_voice.change(L(piper_licence), ip_voice, ip_lic)
+        ip_engine.change(lambda e: (gr.Group(visible=e == interprete.LOCAL), gr.Group(visible=e == interprete.ELEVEN)),
+                         ip_engine, [ip_g_local, ip_g_el])
+        ip_load.click(L(lambda key: load_el_voices(key, False)), ip_key, ip_el)
+        ip_btn.click(L(tool_interpreter), [ip_files, ip_engine, ip_voice, ip_key, ip_el, ip_model, ip_lag, ip_duck,
+                                           ip_speed, ip_lex], [ip_out_v, ip_out, ip_log])
 
         cut_mode.change(cut_mode_changed, cut_mode, [cut_every_row, cut_tune_row])
         cut_btn.click(L(cut_detect), [cut_file, cut_mode, cut_sens, cut_min, cut_every, cut_snap],

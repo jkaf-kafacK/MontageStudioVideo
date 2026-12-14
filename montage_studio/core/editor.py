@@ -209,11 +209,12 @@ def _run_render(job: dict, project: dict, out: Path) -> None:
         job.update(state="erreur", error=str(e)[-1500:])
 
 
-def _run_captions(job: dict, project: dict) -> None:
+def _run_captions(job: dict, project: dict, translated: bool = False) -> None:
     from . import autocaptions
     try:
         log: list[str] = []
-        cues = autocaptions.generate(project, log, progress=lambda f, msg: job.update(progress=round(f, 3), message=msg))
+        make = autocaptions.translate if translated else autocaptions.generate
+        cues = make(project, log, progress=lambda f, msg: job.update(progress=round(f, 3), message=msg))
         job.update(state="fini", progress=1.0, captions=cues, log="\n".join(log)[-4000:])
     except Exception as e:
         job.update(state="erreur", error=str(e)[-1500:])
@@ -530,14 +531,13 @@ def router() -> APIRouter:
 
     @r.post("/api/editeur/rendu")
     def rendu(project: dict):
-        from .render import merge_defaults
-        from .render import PRO_QUALITY
+        from .render import merge_defaults, pro_features
         _need("editeur")
         proj = merge_defaults(project)
         if not proj.get("clips"):
             raise HTTPException(400, _("La timeline est vide : ajoute au moins un clip."))
-        if proj.get("quality") in PRO_QUALITY:      # 4K : FilCutPush Pro avec licence
-            _need(PRO_QUALITY[proj["quality"]])
+        for feature in pro_features(proj):          # 4K, traduction calée, son en deux passes : licence active
+            _need(feature)
         named = export_path(paths.OUT_DIR / "editeur", str(project.get("nom_export") or ""), ".mp4")
         out = named[0] if named else \
             paths.OUT_DIR / "editeur" / f"{_slug(proj.get('name'))}_{time.strftime('%Y%m%d_%H%M%S')}.mp4"
@@ -560,6 +560,24 @@ def router() -> APIRouter:
         jid = uuid.uuid4().hex[:12]
         job = _render_jobs[jid] = {"state": "en cours", "progress": 0.0, "message": ""}
         threading.Thread(target=_run_captions, args=(job, proj), daemon=True).start()
+        return {"id": jid}
+
+    @r.post("/api/editeur/traduction")
+    def traduction(project: dict):
+        """Traduction calée sur la voix (FilCutPush Pro) : Whisper écoute le montage dans sa langue
+        (subtitles.language), puis chaque phrase de subtitles.translation est placée là où elle est dite. Les
+        sous-titres vont dans la piste, modifiables. Suivi comme un rendu : GET /api/editeur/rendu/{id}."""
+        from .render import merge_defaults
+        _need("editeur")
+        _need("traduction")
+        if not subs.whisper_available():
+            raise HTTPException(400, _("Whisper n'est pas installé. Lance : pip install faster-whisper"))
+        proj = merge_defaults(project)
+        if not str(proj["subtitles"].get("translation") or "").strip():
+            raise HTTPException(400, _("Colle d'abord le texte traduit."))
+        jid = uuid.uuid4().hex[:12]
+        job = _render_jobs[jid] = {"state": "en cours", "progress": 0.0, "message": ""}
+        threading.Thread(target=_run_captions, args=(job, proj, True), daemon=True).start()
         return {"id": jid}
 
     @r.post("/api/editeur/serie")
