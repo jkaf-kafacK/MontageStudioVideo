@@ -31,9 +31,16 @@ LOCK_PRO = APP / "requirements-pro.lock"       # édition pro (sans GPL), suit r
 CONFIG = APP / "securite.json"
 
 
+def ignorees() -> list[str]:
+    """Failles sans aucune version corrective publiée, ignorées jusqu'à leur correctif (securite.json, « ignorer »)."""
+    return list(json.loads(CONFIG.read_text(encoding="utf-8")).get("ignorer", {}))
+
+
 def audit() -> dict[str, list[str]]:
     """Renvoie {paquet: [versions correctives]} pour chaque paquet vulnérable du fichier figé."""
     cmd = [sys.executable, "-m", "pip_audit", "-r", str(LOCK), "--no-deps", "--disable-pip", "-f", "json"]
+    for i in ignorees():
+        cmd += ["--ignore-vuln", i]
     res = subprocess.run(cmd, capture_output=True, text=True)
     try:
         data = json.loads(res.stdout)
@@ -132,6 +139,7 @@ def main() -> None:
     ap.add_argument("--audit", action="store_true", help="vérifier seulement, sans rien modifier")
     ap.add_argument("--pro", action="store_true", help="refaire seulement requirements-pro.lock (édition pro)")
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")       # ✅ ⚠ ❌ lisibles même redirigés (console Windows en cp1252)
     cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
     if args.pro:
         compiler_pro(cfg)
@@ -139,6 +147,9 @@ def main() -> None:
         return
 
     vuln = audit()
+    if ignorees():
+        print(f"ℹ {len(ignorees())} numéro(s) de faille sans correctif publié ignoré(s) (securite.json, "
+              "« ignorer ») : à retirer dès qu'une version corrective existe.")
     if not vuln:
         print("✅ Aucune faille connue dans requirements.lock")
         return
@@ -151,7 +162,8 @@ def main() -> None:
     sans_correctif = [p for p, lst in vuln.items() if any(not fix for _, fix in lst)]
     if sans_correctif:
         print(f"⚠ Aucune version corrective publiée pour : {', '.join(sans_correctif)}. "
-              "Il faudra attendre un correctif ou retirer ce paquet.")
+              "Il faudra attendre un correctif ou retirer ce paquet ; en attendant, après vérification du risque, "
+              "ajoute ces numéros de faille à « ignorer » dans montage_studio/securite.json (avec la raison).")
     a_corriger = [p for p in vuln if p not in sans_correctif]
     for p in a_corriger:
         cible = version_minimale(vuln[p])
@@ -170,7 +182,7 @@ def main() -> None:
     reste = audit()
     if reste:
         sys.exit(f"❌ Il reste des failles : {', '.join(reste)}")
-    print("\n✅ Plus aucune faille connue. Lance les tests, puis commit et push :")
+    print("\n Plus aucune faille connue. Lance les tests, puis commit et push :")
     print("   git add montage_studio/requirements.lock montage_studio/requirements-pro.lock montage_studio/securite.json")
     print('   git commit -m "Sécurité : mise à jour des dépendances vulnérables"')
     print("   git push")

@@ -1,5 +1,5 @@
 {
-  "_explication": "Réglages de requirements.lock. 'exclude_newer' : seuls les paquets publiés avant cette date sont utilisés (protection contre les paquets piégés tout juste publiés). 'exceptions' : paquets autorisés plus récents, uniquement pour des correctifs de sécurité. Fichier mis à jour par outils/maj_securite.py.",
+  "_explication": "Réglages de requirements.lock. 'exclude_newer' : seuls les paquets publiés avant cette date sont utilisés (protection contre les paquets piégés tout juste publiés). 'exceptions' : paquets autorisés plus récents, uniquement pour des correctifs de sécurité. Fichier mis à jour par outils/maj_securite.py. 'ignorer' : failles sans aucune version corrective publiée, ignorées par pip-audit (CI et outils/maj_securite.py) jusqu'à la sortie d'un correctif ; à retirer dès qu'il existe.",
   "exclude_newer": "2026-10-02",
   "exceptions": {
     "pillow": "2026-10-23",
@@ -7,5 +7,15 @@
     "brotli": "2026-10-23",
     "opentelemetry-api": "2026-10-30",
     "filelock": "2026-11-23"
+  },
+  "ignorer": {
+    "PYSEC-2026-4403": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "PYSEC-2026-4404": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "PYSEC-2026-4405": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "PYSEC-2026-4406": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "GHSA-8w9h-qcf8-jg86": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "GHSA-gxwc-9pfr-x84p": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "GHSA-xx49-6mph-j9xm": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement.",
+    "GHSA-x24x-6cph-g679": "orjson (dépendance de Gradio) : toutes les versions jusqu'à 3.13.0 touchées, aucun correctif publié (avis du 8 au 10/12/2026). FilCutPush n'appelle pas orjson directement."
   }
 }
